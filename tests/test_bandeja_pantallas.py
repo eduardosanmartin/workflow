@@ -184,7 +184,7 @@ def test_mnp_ofrece_matricular_y_no_cambiar_la_ruta(app, admin, staff, proceso):
     with app.app_context():
         expediente = iniciar(admin)
     html = texto(staff.get(f"/bandeja/{expediente.id}/finalizar"))
-    assert "queda Matriculado" in html and 'name="orden_' not in html
+    assert "queda con «Proceso terminado»" in html and 'name="orden_' not in html
 
 
 def test_fase_final_del_flujo_alternativo(app, admin, staff, proceso):
@@ -214,5 +214,5 @@ def test_expediente_sin_atencion_en_curso(app, admin, staff, proceso):
     staff.post(f"/bandeja/{expediente.id}/finalizar",
                data={"version": version(expediente), "resultado": "completado", "sin_atender": "on"})
     respuesta = staff.get(f"/bandeja/{expediente.id}/finalizar", follow_redirects=True)
-    assert "ya está matriculado" in texto(respuesta)
+    assert "ya terminó su proceso" in texto(respuesta)
     assert staff.get("/bandeja/999999/finalizar").status_code == 404

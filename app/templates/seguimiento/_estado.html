@@ -4,7 +4,7 @@
 <span class="{{ clase }}"{% if t.en_curso %} data-segundos="{{ t.segundos }}"{% endif %}>{{ t.texto }}</span>
 {%- endmacro %}
 {% set anuncio = 'Este proceso ha finalizado.' if finalizado else
-                 ('Ya estás matriculado.' if matriculado else
+                 ('Proceso terminado.' if matriculado else
                   ('Tu atención quedó en pausa.' if en_pausa else instruccion or '')) %}
 <span hidden data-anuncio="{{ anuncio }}"></span>
 {% if finalizado %}
@@ -49,6 +49,6 @@
 
 {# RF-20 y RNF-07: mensaje fijo con texto e ícono, no solo color #}
 <div class="estado-fijo {{ 'estado-matriculado' if matriculado else 'estado-pendiente' }}" role="status">
-  {% if matriculado %}<span aria-hidden="true">🟢</span> Matriculado{% else %}<span aria-hidden="true">🔴</span> No matriculado aún{% endif %}
+  {% if matriculado %}<span aria-hidden="true">🟢</span> Proceso terminado{% else %}<span aria-hidden="true">🔴</span> Proceso en curso{% endif %}
 </div>
 {% endif %}

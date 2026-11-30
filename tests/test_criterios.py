@@ -52,7 +52,7 @@ def test_matriculado_con_observaciones_el_postulante_ve_matriculado(app, admin, 
         finalizar(expediente, admin, sin_atender="on")
         assert m.Expediente.get_by_id(expediente.id).con_observaciones
     html = ver_seguimiento(app, expediente)
-    assert "Matriculado" in html and "observaci" not in html.lower() and "Falta firma" not in html
+    assert "Proceso terminado" in html and "observaci" not in html.lower() and "Falta firma" not in html
 
 
 # ── Flujos alternativos ──
@@ -141,3 +141,19 @@ def test_cada_accion_genera_exactamente_un_registro(app, admin, proceso):
     cliente = app.test_client()
     cliente.post("/login", data={"email": "admin@unach.cl", "password": "incorrecta-123"})
     assert cuantos("LOGIN_FALLIDO") == 1
+
+
+def test_sin_textos_de_matriculado():
+    """Lo que ven usuarios y postulantes dice "Proceso terminado" / "Proceso en curso": ningún
+    texto visible (plantillas y cadenas de los servicios) dice "Matriculado" ni "No matriculado"."""
+    import pathlib
+    import re
+    for archivo in [*pathlib.Path("app/templates").rglob("*.*"), *pathlib.Path("app/services").rglob("*.py"),
+                    *pathlib.Path("app/blueprints").rglob("*.py")]:
+        texto = archivo.read_text(encoding="utf-8")
+        if archivo.suffix == ".py":  # solo cadenas, no nombres de variables ni constantes
+            texto = " ".join(re.findall(r'"[^"\n]*"', texto))
+        else:  # sin la lógica de Jinja ni los atributos class (variables y clases CSS)
+            texto = re.sub(r"{%.*?%}|{{.*?}}|{#.*?#}|class=\"[^\"]*\"", " ", texto, flags=re.S)
+        visibles = re.findall(r"(?<![A-Z_.'\"])[Mm]atriculad[oa]s?\b(?![_\"'])", texto)
+        assert not visibles, f"{archivo}: {visibles}"

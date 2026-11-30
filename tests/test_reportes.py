@@ -113,14 +113,14 @@ def test_sin_procesos_no_hay_filtros(admin):
 
 def test_estado_de_los_postulantes(escenario, proceso):
     resultado = generar("estado", proceso)
-    assert indicadores(resultado) == {"Expedientes": 5, "Pendientes": 2, "Matriculados": 3,
+    assert indicadores(resultado) == {"Expedientes": 5, "Pendientes": 2, "Procesos terminados": 3,
                                       "De ellos, con observaciones": 1}
     assert textos(tabla(resultado, "Pendientes")["filas"]) == [["En curso", "1"], ["Abandonó", "1"],
                                                                ["Proceso pendiente", "0"]]
-    assert textos(tabla(resultado, "Matriculados por tipo de cierre")["filas"]) == [
+    assert textos(tabla(resultado, "Terminados por tipo de cierre")["filas"]) == [
         ["Cierre digital (MNP)", "2"], ["Cierre manual · Pago en efectivo", "1"]]
     filas = tabla(resultado, "Expedientes")["filas"]
-    assert [f[4] for f in filas] == ["Matriculado", "Matriculado con observaciones", "Abandonó", "En curso", "Matriculado"]
+    assert [f[4] for f in filas] == ["Proceso terminado", "Proceso terminado con observaciones", "Abandonó", "En curso", "Proceso terminado"]
     assert textos(filas)[4][:2] + textos(filas)[4][5:7] == ["M-0005", "Juan Andrés Pérez Soto", "Caja", "Pago en efectivo"]
     assert filas[0][1].postulante_id == escenario["e1"].postulante_id
 
@@ -236,7 +236,7 @@ def test_correos_fallidos_muestra_el_ultimo_envio_si_fallo(escenario, proceso):
     filas = tabla(resultado, "Correos con envío fallido")["filas"]
     assert len(filas) == 5  # en las pruebas no hay SMTP: todos fallan
     tipos = {str(f[1]): f[4] for f in filas}
-    assert tipos["M-0001"] == "Matrícula completada" and tipos["M-0003"] == "Inicio"
+    assert tipos["M-0001"] == "Proceso terminado" and tipos["M-0003"] == "Inicio"
     m.EnvioCorreo.create(expediente=escenario["e1"].id, tipo="REENVIO", destinatario="x@y.cl", estado="ENVIADO")
     assert indicadores(generar("correos", proceso))["Envíos fallidos"] == 4
 
@@ -268,7 +268,7 @@ def test_exportar_excel(escenario, admin, proceso):
     contenido, tipo, nombre = r.exportar("estado", filtros(proceso, ruta="DIRECTA"), "xlsx", admin)
     assert nombre.endswith(".xlsx") and "spreadsheetml" in tipo
     libro = openpyxl.load_workbook(io.BytesIO(contenido))
-    assert libro.sheetnames == ["Resumen", "Pendientes", "Matriculados por tipo de cierre", "Expedientes"]
+    assert libro.sheetnames == ["Resumen", "Pendientes", "Terminados por tipo de cierre", "Expedientes"]
     resumen = [fila for fila in libro["Resumen"].iter_rows(values_only=True)]
     assert resumen[0][0] == "Estado de los postulantes" and ("Ruta: Directa",) in [f[:1] for f in resumen]
     expedientes = list(libro["Expedientes"].iter_rows(values_only=True))

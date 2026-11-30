@@ -2,10 +2,12 @@
 
 from urllib.parse import urlencode
 
-from flask import Blueprint, Response, abort, g, render_template, request
+from flask import Blueprint, Response, abort, g, render_template, request, url_for
 
 from app import models as m
 from app.blueprints.admin import NOMBRE_ESTADO
+from app.services import dashboard as tablero
+from app.services import graficos
 from app.services import reportes as r
 from app.services import retencion, tiempo
 
@@ -53,6 +55,31 @@ def indice():
         return vacio
     conservado = retencion.resumen(filtros.proceso.id) if filtros.proceso.datos_eliminados_en else None
     return render_template("reportes/indice.html", conservado=conservado, **_contexto(filtros))
+
+
+@bp.get("/dashboard")
+def dashboard():
+    filtros, vacio = _filtros_o_vacio()
+    if vacio:
+        return vacio
+    responsables = tablero.responsables_del_proceso(filtros.proceso.id)
+    extra = tablero.leer_extra(request.args, {u.id for u in responsables})
+    datos = tablero.generar(filtros, extra)
+    args = {k: v for k, v in request.args.items() if v}
+
+    def url_con(**cambios):
+        """URL del dashboard con los filtros actuales y estos cambios (None quita el filtro)."""
+        nuevos = {**args, **{k: v for k, v in cambios.items()}}
+        return url_for("reportes.dashboard", **{k: v for k, v in nuevos.items() if v not in (None, "")})
+
+    return render_template(
+        "reportes/dashboard.html", d=datos, svg=tablero.graficos_de(datos, url_con), extra=extra, url_con=url_con,
+        graficos=graficos,
+        VIAS=tablero.VIAS, responsables=responsables, duracion=tablero._dur,
+        carreras=m.Carrera.select().order_by(m.Carrera.nombre),
+        fases=m.Fase.select().where(m.Fase.proceso == filtros.proceso.id).order_by(m.Fase.orden),
+        **_contexto(filtros),
+    )
 
 
 @bp.get("/<slug>")

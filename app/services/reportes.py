@@ -28,9 +28,9 @@ DIRECTA, CON_CONSULTAS = RUTAS["DIRECTA"], RUTAS["CONSULTAS"]
 
 ESTADOS = {
     wf.EN_CURSO: "En curso", wf.ABANDONO: "Abandonó", wf.PROCESO_PENDIENTE: "Proceso pendiente",
-    wf.MATRICULADO: "Matriculado",
+    wf.MATRICULADO: "Proceso terminado",
 }
-CON_OBSERVACIONES = "Matriculado con observaciones"
+CON_OBSERVACIONES = "Proceso terminado con observaciones"
 ORIGENES = {"CARGA_MANUAL": "Carga manual", "CARGA_MASIVA": "Carga masiva"}
 VIAS = {"QR": "QR", "STAFF": "Staff"}
 
@@ -328,7 +328,7 @@ def _estado(d: _Datos) -> dict:
     indicadores = [
         ("Expedientes", len(expedientes)),
         ("Pendientes", pendientes),
-        ("Matriculados", conteo[wf.MATRICULADO]),
+        ("Procesos terminados", conteo[wf.MATRICULADO]),
         ("De ellos, con observaciones", observados),
     ]
     tablas = [
@@ -337,9 +337,9 @@ def _estado(d: _Datos) -> dict:
             ["Abandonó", conteo[wf.ABANDONO]],
             ["Proceso pendiente", conteo[wf.PROCESO_PENDIENTE]],
         ]),
-        _tabla("Matriculados por tipo de cierre", ["Tipo de cierre", "Matriculados"],
+        _tabla("Terminados por tipo de cierre", ["Tipo de cierre", "Procesos terminados"],
                sorted(([k, v] for k, v in cierres.items()), key=lambda f: (not f[0].startswith("Cierre digital"), f[0])),
-               vacio="Aún no hay matriculados."),
+               vacio="Aún no hay procesos terminados."),
     ]
     if detenidos:
         orden = {f.nombre: f.orden for f in d.fases.values()}
@@ -503,10 +503,10 @@ def _recorrido(d: _Datos) -> dict:
     filas = [[ruta, len(t), *_estadisticas(t)] for ruta, t in sorted(grupos.items(), key=lambda p: (orden.get(p[0], 2), p[0]))]
     todos = [s for t in grupos.values() for s in t]
     return {
-        "indicadores": [("Matriculados", len(todos)), ("Tiempo total mediano", _estadisticas(todos)[1])],
+        "indicadores": [("Procesos terminados", len(todos)), ("Tiempo total mediano", _estadisticas(todos)[1])],
         "tablas": [_tabla("Tiempo total del recorrido por tipo de ruta",
-                          ["Ruta", "Matriculados", "Promedio", "Mediana", "Máximo"], filas,
-                          vacio="Aún no hay matriculados.",
+                          ["Ruta", "Procesos terminados", "Promedio", "Mediana", "Máximo"], filas,
+                          vacio="Aún no hay procesos terminados.",
                           nota="Desde la creación del expediente hasta la matrícula. Los flujos alternativos "
                                "terminan en un cierre manual.")],
         "fechas": "Las fechas filtran por el día de la matrícula.",
@@ -616,8 +616,8 @@ def _carreras(d: _Datos) -> dict:
     return {
         "indicadores": [("Carreras", len(grupos))],
         "tablas": [_tabla("Por carrera de primera preferencia",
-                          ["Carrera", "Expedientes", "Matriculados", "De ellos, con observaciones", "Pendientes",
-                           "Matriculados (%)"], filas)],
+                          ["Carrera", "Expedientes", "Procesos terminados", "De ellos, con observaciones", "Pendientes",
+                           "Procesos terminados (%)"], filas)],
         "fechas": "Las fechas filtran por el día de inicio del expediente. El filtro de carrera considera "
                   "las tres preferencias.",
     }
@@ -739,7 +739,7 @@ class Reporte:
 
 REPORTES = {r.slug: r for r in (
     Reporte("estado", "Estado de los postulantes",
-            "Pendientes, matriculados y matriculados con observaciones, por tipo de cierre. Al cierre, la fase en "
+            "Pendientes, procesos terminados y terminados con observaciones, por tipo de cierre. Al cierre, la fase en "
             "que quedó detenido cada uno.", _estado, ("fechas", "carrera", "fase", "ruta")),
     Reporte("espera", "Postulantes en espera",
             "En tiempo real, por fase: número de atención, tiempo esperando y fase de la que vienen.", _espera,
@@ -758,7 +758,7 @@ REPORTES = {r.slug: r for r in (
             "Derivados, entradas, devoluciones al flujo principal y detalle de los cierres manuales.", _flujos,
             ("fechas", "carrera")),
     Reporte("carreras", "Por carrera",
-            "Matriculados y pendientes por carrera de primera preferencia.", _carreras, ("fechas", "carrera", "ruta")),
+            "Procesos terminados y pendientes por carrera de primera preferencia.", _carreras, ("fechas", "carrera", "ruta")),
     Reporte("inicios", "Inicios de proceso", "Por vía (QR o staff), por día y por hora.", _inicios),
     Reporte("productividad", "Productividad por responsable",
             "Atenciones, derivaciones e inicios de proceso por usuario.", _productividad),

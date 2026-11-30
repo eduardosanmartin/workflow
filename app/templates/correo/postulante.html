@@ -18,7 +18,8 @@
     <p style="margin:0 0 8px;font-size:16px;">Hola, {{ primer_nombre }}.</p>
     {% if matriculado %}
     <p style="margin:0 0 16px;padding:12px 16px;background:#e6f4ea;border-left:4px solid #1e7e34;color:#14532d;font-size:18px;font-weight:bold;">
-      &#127881; ¡Ya estás matriculado!</p>
+      &#127881; Proceso terminado</p>
+    <p style="margin:0 0 16px;">Completaste tu proceso de matrícula.</p>
     <p style="margin:0 0 4px;font-size:14px;color:#52606d;">Tu número de atención fue</p>
     {% else %}
     <p style="margin:0 0 4px;font-size:14px;color:#52606d;">Tu número de atención es</p>
@@ -38,10 +39,15 @@
     <p style="margin:16px 0 8px;font-size:16px;font-weight:bold;">{{ 'Fases recorridas' if matriculado else 'Tu recorrido' }}</p>
     <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 16px;font-size:15px;">
       {% for paso in pasos %}
-      {% set marca = {'hecho': '✓', 'actual': '→', 'pendiente': '○'}[paso.estado] %}
+      {% set marca = {'hecho': '✓', 'actual': '→', 'pendiente': '○', 'interrumpido': '↷'}[paso.estado] %}
       <tr><td style="padding:4px 0;{% if paso.estado == 'actual' %}font-weight:bold;color:#0b4f8a;{% elif paso.estado == 'hecho' %}color:#1e7e34;{% else %}color:#52606d;{% endif %}">
-        {{ marca }} {{ paso.fase }}{% if paso.estado == 'actual' %} (fase actual){% endif %}</td></tr>
+        {{ marca }} {{ paso.fase }}{% if paso.estado == 'actual' %} (fase actual){% elif paso.estado == 'interrumpido' %} · interrumpida{% endif %}</td>
+        {% if matriculado %}<td style="padding:4px 0 4px 24px;text-align:right;color:#52606d;white-space:nowrap;">{{ paso.tiempo.texto if paso.tiempo else '' }}</td>{% endif %}</tr>
       {% endfor %}
+      {% if matriculado and total %}
+      <tr><td style="padding:8px 0 4px;border-top:1px solid #d9e2ec;font-weight:bold;">Tiempo total</td>
+        <td style="padding:8px 0 4px 24px;border-top:1px solid #d9e2ec;text-align:right;font-weight:bold;white-space:nowrap;">{{ total.texto }}</td></tr>
+      {% endif %}
     </table>
 
     {% if carreras %}

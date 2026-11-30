@@ -1,0 +1,259 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block titulo %}Dashboard{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>{% endblock %}
+
+{% macro leyenda(items) -%}
+<ul class="leyenda" aria-hidden="true">
+  {% for nombre, clase in items %}<li><span class="muestra {{ clase }}"></span>{{ nombre }}</li>{% endfor %}
+</ul>
+{%- endmacro %}
+
+{% macro sin_datos(texto='Sin datos para los filtros elegidos.') -%}
+<p class="nota sin-datos">{{ texto }}</p>
+{%- endmacro %}
+
+{% block contenido %}
+<p class="miga"><a href="{{ url_for('reportes.indice', proceso=filtros.proceso.id) }}">Reportes</a> › Dashboard</p>
+<div class="encabezado">
+  <h1>Dashboard</h1>
+  <div class="acciones-fila nota">
+    Actualizado: {{ d.generado }} ·
+    <a href="{{ url_con() }}">Actualizar</a> ·
+    <label class="en-linea"><input type="checkbox" id="auto-actualizar"> cada minuto</label>
+  </div>
+</div>
+{% include "reportes/_cabecera.html" %}
+
+{% for error in filtros.errores %}
+<div class="mensaje mensaje-error" role="alert"><span class="icono" aria-hidden="true">✖</span><span>{{ error }}</span></div>
+{% endfor %}
+
+<form method="get" class="tarjeta filtros separada" id="filtros-dashboard" aria-label="Filtros del dashboard">
+  <div>
+    <label for="proceso">Proceso</label>
+    <select id="proceso" name="proceso">
+      {% for p in procesos %}<option value="{{ p.id }}" {% if p.id == filtros.proceso.id %}selected{% endif %}>{{ p.nombre }}</option>{% endfor %}
+    </select>
+  </div>
+  <div><label for="desde">Desde</label><input id="desde" name="desde" type="date" value="{{ filtros.desde or '' }}"></div>
+  <div><label for="hasta">Hasta</label><input id="hasta" name="hasta" type="date" value="{{ filtros.hasta or '' }}"></div>
+  <div>
+    <label for="fase">Fase</label>
+    <select id="fase" name="fase">
+      <option value="">Todas</option>
+      {% for f in fases %}<option value="{{ f.id }}" {% if filtros.fase_id == f.id %}selected{% endif %}>{{ f.nombre }}</option>{% endfor %}
+    </select>
+  </div>
+  <div>
+    <label for="responsable">Responsable</label>
+    <select id="responsable" name="responsable">
+      <option value="">Todos</option>
+      {% for u in responsables %}<option value="{{ u.id }}" {% if extra.responsable_id == u.id %}selected{% endif %}>{{ u.nombre }}</option>{% endfor %}
+    </select>
+  </div>
+  <div>
+    <label for="carrera">Carrera</label>
+    <select id="carrera" name="carrera">
+      <option value="">Todas</option>
+      {% for c in carreras %}<option value="{{ c.codigo }}" {% if filtros.carrera == c.codigo %}selected{% endif %}>{{ c.nombre }}</option>{% endfor %}
+    </select>
+  </div>
+  <div>
+    <label for="ruta">Tipo de ruta</label>
+    <select id="ruta" name="ruta">
+      <option value="">Todas</option>
+      {% for valor, texto in RUTAS.items() %}<option value="{{ valor }}" {% if filtros.ruta == valor %}selected{% endif %}>{{ texto }}</option>{% endfor %}
+    </select>
+  </div>
+  <div>
+    <label for="via">Vía de inicio</label>
+    <select id="via" name="via">
+      <option value="">Todas</option>
+      {% for valor, texto in VIAS.items() %}<option value="{{ valor }}" {% if extra.via == valor %}selected{% endif %}>{{ texto }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="acciones">
+    <button type="submit" class="secundario">Aplicar</button>
+    <a href="{{ url_for('reportes.dashboard', proceso=filtros.proceso.id) }}">Limpiar filtros</a>
+  </div>
+</form>
+<p class="nota">Las fechas filtran por el día de inicio del expediente. La fase y el responsable acotan las métricas de
+  atención. Haga clic en una barra de fase o de responsable para filtrar todo el dashboard.</p>
+
+{% if d.vacio %}
+<section class="tarjeta separada">{{ sin_datos('No hay expedientes para los filtros elegidos.') }}</section>
+{% else %}
+
+<dl class="indicadores indicadores-dashboard">
+  {% for i in d.indicadores %}
+  <div class="tarjeta"><dt>{{ i.etiqueta }}</dt><dd>{{ i.valor }}</dd>{% if i.nota %}<small>{{ i.nota }}</small>{% endif %}</div>
+  {% endfor %}
+</dl>
+
+{% if d.cuello or (d.cola_mayor and d.cola_mayor.en_espera > 1) %}
+<div class="mensaje mensaje-aviso" role="status">
+  <span class="icono" aria-hidden="true">⚠</span>
+  <span>
+    {% if d.cuello %}<strong>Cuello de botella: {{ d.cuello.fase.nombre }}</strong>, la fase con mayor espera mediana
+      ({{ duracion(d.cuello.espera_mediana) }}; 9 de cada 10 esperan menos de {{ duracion(d.cuello.espera_p90) }}).{% endif %}
+    {% if d.cola_mayor and d.cola_mayor.en_espera > 1 %} Ahora, la cola más larga está en <strong>{{ d.cola_mayor.fase.nombre }}</strong>:
+      {{ d.cola_mayor.en_espera }} en espera{% if d.cola_mayor.espera_actual_max %}, el primero hace {{ duracion(d.cola_mayor.espera_actual_max) }}{% endif %}.{% endif %}
+  </span>
+</div>
+{% endif %}
+
+<div class="tablero">
+  <section class="tarjeta panel">
+    <h2>Tiempo por fase (mediana)</h2>
+    <p class="nota">Espera y atención de cada fase. La barra más larga es el cuello de botella.</p>
+    {{ leyenda([('Espera', 'serie-1'), ('Atención', 'serie-2')]) }}
+    {% if d.por_fase | selectattr('atenciones') | list %}
+    {{ svg.tiempo_fase }}
+    {% else %}{{ sin_datos() }}{% endif %}
+  </section>
+
+  <section class="tarjeta panel">
+    <h2>Cola en este momento</h2>
+    <p class="nota">Postulantes en espera y en atención por fase.</p>
+    {{ leyenda([('En espera', 'serie-1'), ('En atención', 'serie-2')]) }}
+    {% if svg.cola %}
+    {{ svg.cola }}
+    {% else %}{{ sin_datos('No hay postulantes en espera ni en atención.') }}{% endif %}
+  </section>
+
+  <section class="tarjeta panel ancho-completo">
+    <h2>Detalle por fase</h2>
+    <div class="tabla-desplazable">
+    <table class="tabla-apilable">
+      <thead><tr><th scope="col">Fase</th><th scope="col">Atenciones</th><th scope="col">Espera mediana</th>
+        <th scope="col">9 de cada 10 esperan menos de</th><th scope="col">Atención mediana</th><th scope="col">En espera ahora</th>
+        <th scope="col">Espera actual más larga</th><th scope="col">Responsables</th><th scope="col">Abandonos</th></tr></thead>
+      <tbody>
+      {% for p in d.por_fase %}
+      <tr {% if d.cuello and p.fase.id == d.cuello.fase.id %}class="fila-destacada"{% endif %}>
+        <td><a href="{{ url_con(fase=p.fase.id) }}">{{ p.fase.nombre }}</a>
+          {% if d.cuello and p.fase.id == d.cuello.fase.id %}<span class="etiqueta-aviso">⚠ cuello de botella</span>{% endif %}</td>
+        <td data-etiqueta="Atenciones" class="numero">{{ p.atenciones }}</td>
+        <td data-etiqueta="Espera mediana" class="sin-corte">{{ duracion(p.espera_mediana) }}</td>
+        <td data-etiqueta="9 de cada 10 esperan menos de" class="sin-corte">{{ duracion(p.espera_p90) }}</td>
+        <td data-etiqueta="Atención mediana" class="sin-corte">{{ duracion(p.atencion_mediana) }}</td>
+        <td data-etiqueta="En espera ahora" class="numero">{{ p.en_espera }}</td>
+        <td data-etiqueta="Espera actual más larga" class="sin-corte">{{ duracion(p.espera_actual_max) }}</td>
+        <td data-etiqueta="Responsables" class="numero">{{ p.responsables }}</td>
+        <td data-etiqueta="Abandonos" class="numero">{{ p.abandonos }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <section class="tarjeta panel ancho-completo">
+    <h2>Espera mediana por fase y hora de llegada</h2>
+    <p class="nota">Más oscuro, más espera. Muestra en qué horas se forma cada cuello de botella.</p>
+    {% if d.mapa.filas %}
+    <div class="tabla-desplazable">
+    <table class="mapa-calor">
+      <thead><tr><th scope="col">Fase</th>{% for h in d.mapa.horas %}<th scope="col">{{ '%02d' % h }}:00</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for fila in d.mapa.filas %}
+      <tr><th scope="row">{{ fila.fase.nombre }}</th>
+        {% for c in fila.celdas %}
+        {% set color, claro = graficos.color_de(c.mediana, d.mapa.maximo) %}
+        <td {% if color %}style="background:{{ color }}"{% endif %} class="{{ 'texto-claro' if claro }}" tabindex="0"
+            data-tip="{{ fila.fase.nombre }}, {{ '%02d' % c.hora }}:00 a {{ '%02d' % c.hora }}:59 · espera mediana {{ duracion(c.mediana) }} · {{ c.n }} atenciones">
+          {%- if c.n %}{{ duracion(c.mediana) | replace('menos de 1 min', '<1 min') }}{% else %}·{% endif -%}
+        </td>
+        {% endfor %}
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% else %}{{ sin_datos() }}{% endif %}
+  </section>
+
+  <section class="tarjeta panel">
+    <h2>Actividad por día</h2>
+    {{ leyenda([('Inicios', 'serie-1'), ('Procesos terminados', 'serie-2'), ('Abandonos', 'serie-3')]) }}
+    {% if d.dias.etiquetas %}
+    {{ svg.dias }}
+    {% else %}{{ sin_datos() }}{% endif %}
+  </section>
+
+  <section class="tarjeta panel">
+    <h2>Llegadas y atenciones por hora del día</h2>
+    {{ leyenda([('Llegadas (inicios)', 'serie-1'), ('Atenciones iniciadas', 'serie-2')]) }}
+    {% if d.horas.etiquetas %}
+    {{ svg.horas }}
+    {% else %}{{ sin_datos() }}{% endif %}
+  </section>
+
+  <section class="tarjeta panel">
+    <h2>Tiempo total de los procesos terminados</h2>
+    <p class="nota">Cuántos postulantes tardaron cada tramo, desde que llegaron hasta «Proceso terminado».</p>
+    {% if d.histograma.valores %}
+    {{ svg.histograma }}
+    {% else %}{{ sin_datos('Aún no hay procesos terminados.') }}{% endif %}
+  </section>
+
+  <section class="tarjeta panel">
+    <h2>Estado de los expedientes</h2>
+    {{ svg.estados }}
+    <h2>Tipo de ruta</h2>
+    {{ svg.rutas }}
+  </section>
+
+  <section class="tarjeta panel ancho-completo">
+    <h2>Por responsable</h2>
+    <p class="nota">Atenciones realizadas. Haga clic en una barra para ver solo las de ese responsable.</p>
+    {% if d.responsables %}
+    <div class="dos-columnas">
+      <div>{{ svg.responsables }}</div>
+      <div class="tabla-desplazable">
+      <table class="tabla-apilable">
+        <thead><tr><th scope="col">Responsable</th><th scope="col">Atenciones</th><th scope="col">Atención mediana</th>
+          <th scope="col">Espera mediana de sus atendidos</th><th scope="col">Fases</th></tr></thead>
+        <tbody>
+        {% for u in d.responsables %}
+        <tr><td><a href="{{ url_con(responsable=u.id) }}">{{ u.nombre }}</a></td>
+          <td data-etiqueta="Atenciones" class="numero">{{ u.atenciones }}</td>
+          <td data-etiqueta="Atención mediana" class="sin-corte">{{ duracion(u.atencion_mediana) }}</td>
+          <td data-etiqueta="Espera mediana de sus atendidos" class="sin-corte">{{ duracion(u.espera_mediana) }}</td>
+          <td data-etiqueta="Fases">{{ u.fases | join(', ') }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </div>
+    {% else %}{{ sin_datos('Aún no hay atenciones.') }}{% endif %}
+  </section>
+
+  <section class="tarjeta panel ancho-completo">
+    <h2>Postulantes con mayor tiempo total
+      <span class="contador">{{ d.postulantes | length }}{% if d.total_postulantes > d.postulantes | length %} de {{ d.total_postulantes }}{% endif %}</span></h2>
+    <p class="nota">Los que siguen en curso cuentan hasta ahora. Espera y atención suman todas sus fases.</p>
+    <div class="tabla-desplazable">
+    <table class="tabla-apilable">
+      <thead><tr><th scope="col">Número</th><th scope="col">Postulante</th><th scope="col">Estado</th><th scope="col">Fase</th>
+        <th scope="col">Tiempo total</th><th scope="col">Espera</th><th scope="col">Atención</th><th scope="col">Atenciones</th></tr></thead>
+      <tbody>
+      {% for p in d.postulantes %}
+      <tr><td class="sin-corte">{{ p.numero }}</td>
+        <td data-etiqueta="Postulante"><a href="{{ url_for('ficha.ver', postulante_id=p.postulante.postulante_id) }}">{{ p.postulante }}</a></td>
+        <td data-etiqueta="Estado">{{ p.estado }}</td>
+        <td data-etiqueta="Fase">{{ p.fase }}{% if p.en_curso %} <small>(actual)</small>{% endif %}</td>
+        <td data-etiqueta="Tiempo total" class="sin-corte"><strong>{{ duracion(p.total) }}</strong></td>
+        <td data-etiqueta="Espera" class="sin-corte">{{ duracion(p.espera) }}</td>
+        <td data-etiqueta="Atención" class="sin-corte">{{ duracion(p.atencion) }}</td>
+        <td data-etiqueta="Atenciones" class="numero">{{ p.fases }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+</div>
+{% endif %}
+<div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+{% endblock %}

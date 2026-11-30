@@ -248,7 +248,7 @@ def _entero(valor, mensaje) -> int:
 def _mensaje(expediente, rec) -> str:
     numero = numero_visible(m.Proceso.get_by_id(expediente.proceso_id), expediente.numero_atencion)
     if rec.estado == wf.MATRICULADO:
-        return f"{numero} quedó Matriculado" + (" (cierre manual)" if rec.tipo_cierre == wf.MANUAL else "")
+        return f"{numero}: Proceso terminado" + (" (cierre manual)" if rec.tipo_cierre == wf.MANUAL else "")
     if rec.estado == wf.ABANDONO:
         return f"{numero} quedó en «Abandonó» y salió de la fila"
     actual = rec.actual

@@ -221,7 +221,7 @@ def pendientes_al_cerrar(proceso_id) -> int:
 
 
 def cerrar_proceso(proceso_id, por):
-    """RF-01: los expedientes no matriculados quedan como "Proceso pendiente" y todos se cierran."""
+    """RF-01: los expedientes sin «Proceso terminado» quedan como "Proceso pendiente" y todos se cierran."""
     with db.atomic():
         proceso = m.Proceso.select().where(m.Proceso.id == proceso_id).for_update().first()
         if proceso is None:

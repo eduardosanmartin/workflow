@@ -176,7 +176,7 @@ def test_qr_rut_nuevo_redirige_al_seguimiento(publico, proceso):
 
     seguimiento = publico.get(respuesta.headers["Location"])
     html = texto(seguimiento)
-    assert "M-0001" in html and "Dirígete a: Iniciado" in html and "No matriculado aún" in html
+    assert "M-0001" in html and "Dirígete a: Iniciado" in html and "Proceso en curso" in html
     assert "Becas" in html
     for dato in ("12345678-5", "juan.perez@gmail.com", "56912345678", "Pérez"):
         assert dato not in html

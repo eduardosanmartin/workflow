@@ -5,7 +5,7 @@ Revisión del 17-10-2026: **73 de 73 criterios cubiertos**. Todas las pruebas pa
 
 Revisión del 27-11-2026 (SPEC v0.9): se agregan los 15 criterios de la pantalla de llamados (RF-30). **88 de 88 criterios con prueba asociada.**
 
-Revisión del 30-11-2026 (SPEC v0.10): se agregan los 6 criterios de las preguntas de dudas configurables y el de los tiempos en el seguimiento. **95 de 95 criterios con prueba asociada.**
+Revisión del 30-11-2026 (SPEC v0.10): se agregan los 6 criterios de las preguntas de dudas configurables y el de los tiempos en el seguimiento. Luego, 2 criterios de "Proceso terminado" y del correo final, y 3 del dashboard. **100 de 100 criterios con prueba asociada.**
 
 ## Permisos
 
@@ -112,6 +112,9 @@ Revisión del 30-11-2026 (SPEC v0.10): se agregan los 6 criterios de las pregunt
 
 | Criterio | Prueba |
 |---|---|
+| Dashboard solo para Administrador y Gestor; indicadores, tiempos por fase, cola, mapa de calor, actividad, distribución, responsables y postulantes; los inicios por staff no distorsionan los tiempos | `test_dashboard_pantallas::test_permisos`, `test_dashboard_pantallas::test_contenido_y_enlace_desde_reportes`, `test_dashboard::test_indicadores`, `test_dashboard::test_tiempos_y_cola_por_fase`, `test_dashboard::test_mapa_de_calor_por_fase_y_hora`, `test_dashboard::test_actividad_histograma_estado_y_rutas`, `test_dashboard::test_responsables_y_postulantes` |
+| Cuello de botella: fase de mayor espera mediana con al menos 3 atenciones | `test_dashboard::test_cuello_de_botella_es_la_fase_con_mayor_espera_mediana` |
+| Filtros del dashboard y filtrado por clic | `test_dashboard::test_filtros`, `test_dashboard::test_leer_filtros_propios`, `test_dashboard_pantallas::test_clic_en_una_fase_filtra_el_dashboard`, `test_dashboard_pantallas::test_filtros_invalidos_se_ignoran` |
 | Estado: pendientes, matriculados, con observaciones, por tipo de cierre y flujo | `test_reportes::test_estado_de_los_postulantes` |
 | En espera: por fase, con el tiempo de cada uno | `test_reportes::test_postulantes_en_espera_en_tiempo_real` |
 | Atención por fase: cantidad y tiempos (promedio, mediana, máximo), por fase y responsable | `test_reportes::test_atencion_por_fase_y_responsable` |
@@ -136,6 +139,8 @@ Revisión del 30-11-2026 (SPEC v0.10): se agregan los 6 criterios de las pregunt
 | Criterio | Prueba |
 |---|---|
 | Al crear el expediente se envía el correo con resumen y enlace, registrado | `test_correo::test_correo_de_inicio_con_resumen_y_enlace`, `test_correo::test_correo_de_inicio_por_qr` |
+| Correo final con "Proceso terminado" y las mismas fases del móvil (interrumpidas, tiempos y total); en curso, sin tiempos | `test_correo::test_correo_final_repite_el_recorrido_del_movil_con_interrumpidas_y_tiempos`, `test_correo::test_correo_en_curso_no_muestra_tiempos`, `test_seguimiento_tiempos::test_el_correo_no_lista_la_fase_interrumpida` |
+| Se informa "Proceso terminado" / "Proceso en curso", nunca "Matriculado" | `test_criterios::test_sin_textos_de_matriculado` |
 | Correo de matrícula una única vez (digital o manual) | `test_correo::test_correo_de_matricula_completada_una_sola_vez`, `test_correo::test_correo_de_matricula_por_cierre_manual` |
 | Remitente `SMTP_FROM_EMAIL` | `test_correo::test_correo_de_inicio_con_resumen_y_enlace` |
 | Si el SMTP falla, el expediente se crea y el envío queda ERROR en la ficha | `test_correo::test_falla_del_smtp_queda_registrada`, `test_correo::test_ficha_muestra_el_error_del_envio` |

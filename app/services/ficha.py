@@ -56,10 +56,10 @@ def ver(postulante_id, usuario, ahora=None) -> dict:
 
 def _estado_global(rec) -> str:
     if rec.estado == wf.MATRICULADO:
-        return "Matriculado con observaciones" if rec.con_observaciones else "Matriculado"
+        return "Proceso terminado con observaciones" if rec.con_observaciones else "Proceso terminado"
     if rec.estado == wf.PROCESO_PENDIENTE:
         return "Proceso pendiente (abandonó)" if rec.hubo_abandono else "Proceso pendiente"
-    return {wf.EN_CURSO: "No matriculado aún", wf.ABANDONO: "Abandonó"}[rec.estado]
+    return {wf.EN_CURSO: "Proceso en curso", wf.ABANDONO: "Abandonó"}[rec.estado]
 
 
 def _vista_expediente(expediente, usuario, ahora) -> dict:

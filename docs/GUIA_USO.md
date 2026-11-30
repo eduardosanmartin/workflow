@@ -18,7 +18,7 @@ rol y los pasos típicos de un día de matrícula.
 1. **Inicio:** el postulante escanea el QR «Inicia aquí» o lo inicia el staff. Recibe su
    número y un enlace de seguimiento por correo.
 2. **Fases de consulta** (si tiene dudas): Becas, Finanzas u otras, en el orden de su ruta.
-3. **MNP:** completa la matrícula en la plataforma, asistido en un tótem. Queda **Matriculado**.
+3. **MNP:** completa la matrícula en la plataforma, asistido en un tótem. Queda con **«Proceso terminado»**.
 
 Si el caso no puede terminar en MNP (ej.: pago en efectivo), se deriva a un **flujo
 alternativo**: una secuencia fija de fases que termina con un **cierre manual**.
@@ -92,7 +92,7 @@ puede hacer el responsable de la fase en que abandonó, o el de «Iniciado»).
 
 La secuencia de fases es fija: **Finalizar** lo pasa a la fase siguiente del flujo. En la
 última fase, el botón es **Cerrar matrícula manualmente**: escriba el detalle del cierre (ej.:
-número de boleta) y confírmelo. El postulante queda Matriculado.
+número de boleta) y confírmelo. El postulante queda con «Proceso terminado».
 
 Si el caso cambia, use **Devolver al flujo principal**, con el motivo y la nueva ruta.
 
@@ -115,7 +115,7 @@ muestra números de atención, fases y módulos, nunca nombres ni RUT).
 Usa la **Bandeja** como cualquier fase.
 
 1. **Atender** al postulante y acompañarlo en la plataforma MNP.
-2. **Finalizar y derivar** → **Completar la matrícula**. El postulante queda **Matriculado**,
+2. **Finalizar y derivar** → **Completar la matrícula**. El postulante queda con **«Proceso terminado»**,
    lo ve en su celular y recibe el correo de matrícula completada.
 
 Si en MNP surge una duda, use **Derivar ahora** hacia la fase de consulta. MNP se vuelve a
@@ -159,7 +159,7 @@ Puede hacer todo lo del Gestor, y además configura el sistema:
   y sus flujos alternativos; asignar responsables a cada fase; activarlo y cerrarlo.
   - Solo puede haber un proceso activo.
   - Cuando el proceso tiene su primer expediente, ya no se pueden agregar ni quitar fases.
-  - Al cerrarlo, quienes no quedaron matriculados pasan a «Proceso pendiente».
+  - Al cerrarlo, quienes no terminaron su proceso pasan a «Proceso pendiente».
 - **Usuarios:** crear cuentas (con contraseña temporal), asignar rol y fases, dar el permiso de
   carga manual, desactivar y restablecer contraseñas.
 - **Carreras:** el catálogo que se usa en todas las vías de registro.

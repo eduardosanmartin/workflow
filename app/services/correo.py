@@ -28,7 +28,7 @@ from app.services import workflow as wf
 from app.services.postulantes import enmascarar_correo
 
 INICIO, MATRICULADO, REENVIO, REENVIO_QR = "INICIO", "MATRICULADO", "REENVIO", "REENVIO_QR"
-TIPOS = {INICIO: "Inicio", MATRICULADO: "Matrícula completada", REENVIO: "Reenvío manual",
+TIPOS = {INICIO: "Inicio", MATRICULADO: "Proceso terminado", REENVIO: "Reenvío manual",
          REENVIO_QR: "Reenvío por QR"}
 ESTADOS = {"ENVIADO": "Enviado", "ERROR": "Error"}
 SIN_SMTP = "SMTP no configurado"
@@ -85,14 +85,17 @@ def construir(expediente, postulante) -> EmailMessage:
     curso, o el resumen final si ya quedó Matriculado."""
     config = current_app.config
     datos = seguimiento.vista(expediente)
-    # El correo no muestra tiempos: las atenciones interrumpidas solo se listan en la vista web
-    datos["pasos"] = [p for p in datos["pasos"] if p["estado"] != "interrumpido"]
+    # El correo final repite el recorrido del móvil, con las atenciones interrumpidas y los
+    # tiempos. Los correos en curso no muestran tiempos (quedarían desactualizados) ni las
+    # interrumpidas.
+    if not datos["matriculado"]:
+        datos["pasos"] = [p for p in datos["pasos"] if p["estado"] != "interrumpido"]
     datos.update(
         enlace=f"{config['APP_BASE_URL']}/seguimiento/{expediente.token_seguimiento}",
         contacto=config.get("CONTACTO_MATRICULA") or "",
     )
     if datos["matriculado"]:
-        asunto = f"{datos['proceso']} · Ya estás Matriculado ({datos['numero']})"
+        asunto = f"{datos['proceso']} · Proceso terminado ({datos['numero']})"
     else:
         asunto = f"{datos['proceso']} · Tu número de atención es {datos['numero']}"
 
