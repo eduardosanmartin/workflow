@@ -53,6 +53,7 @@ class Proceso(Base):
     fecha_fin = DateField()
     prefijo_atencion = CharField(max_length=10, default="M")
     enmascarar_datos_qr = BooleanField(default=True)
+    preguntar_dudas = BooleanField(default=True)
     estado = CharField(max_length=10, default="BORRADOR")
     ultimo_numero_atencion = IntegerField(default=0)
     fecha_cierre = DateTimeField(null=True)

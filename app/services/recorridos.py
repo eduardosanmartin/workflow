@@ -32,7 +32,8 @@ def estructura_del_proceso(proceso_id) -> wf.Estructura:
         wf.FlujoAlternativo(f.id, f.nombre, tuple(secuencias.get(f.id, ())), f.activo)
         for f in m.FlujoAlternativo.select().where(m.FlujoAlternativo.proceso == proceso_id)
     ]
-    return wf.Estructura(fases, flujos)
+    proceso = m.Proceso.get_by_id(proceso_id)
+    return wf.Estructura(fases, flujos, dudas_en_inicio=proceso.preguntar_dudas)
 
 
 def _datos(atencion: wf.Atencion):

@@ -76,11 +76,16 @@ class FlujoAlternativo:
 
 
 class Estructura:
-    """Fases y flujos alternativos de un proceso."""
+    """Fases y flujos alternativos de un proceso.
 
-    def __init__(self, fases, flujos=()):
+    `dudas_en_inicio`: si es falso, ni el QR ni la fase inicial preguntan por dudas; el
+    postulante va directo a MNP y allí se le pregunta (RF-14).
+    """
+
+    def __init__(self, fases, flujos=(), dudas_en_inicio=True):
         self.fases = list(fases)
         self.flujos = list(flujos)
+        self.dudas_en_inicio = dudas_en_inicio
         self._fases = {f.id: f for f in self.fases}
         self._flujos = {f.id: f for f in self.flujos}
 
@@ -108,8 +113,16 @@ class Estructura:
         except KeyError:
             raise ReglaVioladaError("El flujo alternativo no pertenece al proceso", 404) from None
 
-    def consultas_qr(self):
+    def temas_de_duda(self):
+        """Fases de consulta que se ofrecen como tema de duda (`mostrar_en_qr`)."""
         return [f for f in self.fases if f.tipo == CONSULTA and f.mostrar_en_qr]
+
+    def consultas_qr(self):
+        return self.temas_de_duda() if self.dudas_en_inicio else []
+
+
+_SIN_DUDAS_EN_INICIO = ("El proceso no pregunta por dudas al iniciar: el postulante va directo "
+                        "a Admisión (MNP) y allí se consultan sus dudas")
 
 
 def validar_flujo(estructura: Estructura, flujo: FlujoAlternativo):
@@ -221,6 +234,8 @@ class Recorrido:
         if flujo_id is not None:
             rec._entrar_a_flujo(flujo_id, fase_entrada_id, usuario, ahora)
         else:
+            if consultas and not estructura.dudas_en_inicio:
+                raise ReglaVioladaError(_SIN_DUDAS_EN_INICIO, 400)
             rec._planificar_principal(consultas, usuario)
             rec._activar_siguiente(ahora)
         return rec
@@ -290,8 +305,12 @@ class Recorrido:
 
         if self.en_flujo_alternativo and consultas is not None:
             raise ReglaVioladaError("En un flujo alternativo la secuencia de fases es fija")
+        if fase.tipo == INICIAL and not self.estructura.dudas_en_inicio:
+            if consultas:
+                raise ReglaVioladaError(_SIN_DUDAS_EN_INICIO, 400)
+            consultas = []  # descarta lo que haya quedado planificado: va directo a MNP
         if fase.tipo == CIERRE_DIGITAL and consultas:
-            raise ReglaVioladaError("Para enviarlo a una consulta desde MNP use «Derivar ahora»")
+            raise ReglaVioladaError("Para enviarlo a una consulta desde Admisión (MNP) use «Derivar ahora»")
         if es_final_manual and not _texto(detalle_cierre):
             raise ReglaVioladaError("Debe ingresar el detalle del cierre manual", 400)
         if detalle_cierre and not es_final_manual:
@@ -313,19 +332,24 @@ class Recorrido:
             self._planificar_principal(consultas, usuario)
         self._activar_siguiente(ahora)
 
-    def derivar_ahora(self, destino_id, usuario, ahora):
-        """Deriva a una consulta antes de terminar; la fase interrumpida se replanifica después."""
+    def derivar_ahora(self, destinos, usuario, ahora):
+        """Deriva a una o más consultas antes de terminar, en ese orden; la fase interrumpida
+        se replanifica después de ellas. `destinos` es un id de fase o una lista de ids."""
+        destinos = [destinos] if isinstance(destinos, int) else list(destinos)
         actual = self._exigir_actual()
         self._exigir_principal()
         if self.estructura.fase(actual.fase_id).tipo == INICIAL:
             raise ReglaVioladaError("En la fase inicial se define la ruta al finalizar")
-        self._validar_consultas([destino_id])
+        if not destinos:
+            raise ReglaVioladaError("Elija al menos una fase de consulta", 400)
+        self._validar_consultas(destinos)
         self._interrumpir(actual, ahora)
-        nueva = Atencion(destino_id, EN_ESPERA, en_espera_desde=ahora,
+        nueva = Atencion(destinos[0], EN_ESPERA, en_espera_desde=ahora,
                          planificada_por=usuario, derivada_desde=actual)
+        siguientes = [Atencion(f, PLANIFICADA, planificada_por=usuario) for f in destinos[1:]]
         replanificada = Atencion(actual.fase_id, PLANIFICADA, planificada_por=usuario)
         posicion = self._posicion_activa()
-        self.ruta[posicion:posicion] = [nueva, replanificada]
+        self.ruta[posicion:posicion] = [nueva, *siguientes, replanificada]
 
     def marcar_abandono(self, usuario, ahora):
         actual = self._exigir_actual()
@@ -387,7 +411,7 @@ class Recorrido:
         if not _texto(motivo):
             raise ReglaVioladaError("Debe ingresar el motivo", 400)
         if self.fase_actual.tipo == CIERRE_DIGITAL and consultas:
-            raise ReglaVioladaError("Para enviarlo a una consulta desde MNP use «Derivar ahora»")
+            raise ReglaVioladaError("Para enviarlo a una consulta desde Admisión (MNP) use «Derivar ahora»")
         self._validar_consultas(consultas)
         self._quitar_planificadas()
         self._planificar_principal(consultas, usuario)

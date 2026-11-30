@@ -54,7 +54,7 @@ def test_ficha_con_recorrido_y_fase_actual(admin, proceso):
     assert exp["siguiente"] == "Finanzas"
     filas = exp["atenciones"]
     assert [(f["fase"], f["estado"]) for f in filas] == [
-        ("Iniciado", "Completado"), ("Becas", "En atención"), ("Finanzas", "Planificada"), ("MNP", "Planificada")]
+        ("Iniciado", "Completado"), ("Becas", "En atención"), ("Finanzas", "Planificada"), ("Admisión (MNP)", "Planificada")]
     assert filas[0]["responsable"] == "Admin" and filas[0]["fin"] == "15-01 10:00"
     assert filas[1]["actual"] and filas[1]["espera"] == "2 min"
     assert exp["puede_actuar"]  # Becas es su fase
@@ -145,7 +145,7 @@ def test_opciones_de_reactivacion(admin, proceso):
     expediente = abandonado(admin)
     opciones = ficha.opciones_reactivar(expediente.id, admin)
     assert opciones["fase_id"] == fase(proceso, "BEC").id
-    assert [f.nombre for f in opciones["fases"]] == ["Becas", "Finanzas", "Caja", "MNP"]
+    assert [f.nombre for f in opciones["fases"]] == ["Becas", "Finanzas", "Caja", "Admisión (MNP)"]
 
 
 # ── Correcciones (RF-27) ──
@@ -161,7 +161,7 @@ def test_gestor_corrige_la_ruta(admin, proceso):
                                         **orden(proceso, "CAJA")}, g)
     assert ruta_de(expediente)[2:] == [("CAJA", wf.PLANIFICADA), ("MNP", wf.PLANIFICADA)]
     registro = auditorias("CORREGIR_RUTA")[0]
-    assert registro.valor_anterior["ruta"] == ["Finanzas", "MNP"] and registro.valor_nuevo["motivo"] == "Error de digitación"
+    assert registro.valor_anterior["ruta"] == ["Finanzas", "Admisión (MNP)"] and registro.valor_nuevo["motivo"] == "Error de digitación"
 
 
 def test_usuario_de_fase_no_corrige_ni_reabre(admin, proceso):

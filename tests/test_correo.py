@@ -96,7 +96,7 @@ def test_correo_de_matricula_completada_una_sola_vez(admin, proceso, smtp):
     texto, html = cuerpos(smtp[-1])
     assert "Matriculado" in smtp[-1]["Subject"]
     for cuerpo in (texto, html):
-        assert "Ya estás matriculado" in cuerpo and "✓ MNP" in cuerpo.replace("&#10003;", "✓")
+        assert "Ya estás matriculado" in cuerpo and "✓ Admisión (MNP)" in cuerpo.replace("&#10003;", "✓")
         assert "Dirígete" not in cuerpo
 
     # Se reabre MNP y se vuelve a completar: no se reenvía automáticamente

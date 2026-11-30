@@ -56,7 +56,7 @@ ACCIONES = {
     # Expedientes
     "INICIAR_PROCESO": "Inicio de proceso", "LLAMAR": "Llamado a módulo", "VOLVER_A_LLAMAR": "Nuevo llamado a módulo",
     "CANCELAR_LLAMADO": "Llamado cancelado", "ATENDER": "Atender", "FINALIZAR_ATENCION": "Finalizar y derivar",
-    "DERIVAR_AHORA": "Derivar ahora", "DERIVAR_A_FLUJO": "Derivación a flujo alternativo",
+    "DERIVAR_AHORA": "Derivar ahora", "DERIVAR_POR_DUDAS": "Derivación por dudas (Admisión (MNP))", "DERIVAR_A_FLUJO": "Derivación a flujo alternativo",
     "DEVOLVER_A_PRINCIPAL": "Devolución al flujo principal", "CIERRE_MANUAL": "Cierre manual de matrícula",
     "ABANDONO": "Abandonó", "REACTIVAR": "Reactivación", "CORREGIR_RUTA": "Corrección de ruta",
     "REABRIR_ATENCION": "Reapertura de atención", "ENVIAR_CORREO": "Envío de correo",
@@ -65,7 +65,7 @@ ACCIONES = {
 # Acciones sobre expedientes, postulantes y cargas: las que ve el Gestor
 ACCIONES_GESTOR = (
     "CREAR_POSTULANTE", "EDITAR_POSTULANTE", "COMPLETAR_POSTULANTE", "CAMBIAR_ESTADO_POSTULANTE", "CONSULTA_RUT_QR",
-    "CARGA_MASIVA", "INICIAR_PROCESO", "LLAMAR", "VOLVER_A_LLAMAR", "CANCELAR_LLAMADO", "ATENDER", "FINALIZAR_ATENCION", "DERIVAR_AHORA", "DERIVAR_A_FLUJO",
+    "CARGA_MASIVA", "INICIAR_PROCESO", "LLAMAR", "VOLVER_A_LLAMAR", "CANCELAR_LLAMADO", "ATENDER", "FINALIZAR_ATENCION", "DERIVAR_AHORA", "DERIVAR_POR_DUDAS", "DERIVAR_A_FLUJO",
     "DEVOLVER_A_PRINCIPAL", "CIERRE_MANUAL", "ABANDONO", "REACTIVAR", "CORREGIR_RUTA", "REABRIR_ATENCION",
     "ENVIAR_CORREO", "REENVIO_QR_LIMITADO", "PURGAR_DATOS",
 )

@@ -203,6 +203,10 @@ def ruta_desde_formulario(form, estructura) -> dict:
     - `dudas=flujo`: `entrada=<flujo_id>:<fase_id>`, un flujo alternativo desde una de sus fases.
     """
     dudas = (form.get("dudas") or "").strip()
+    if not estructura.dudas_en_inicio and dudas == "":
+        dudas = "no"  # no se pregunta: va directo a MNP
+    if dudas == "si" and not estructura.dudas_en_inicio:
+        raise _invalido("El proceso no pregunta por dudas al iniciar: el postulante va directo a Admisión (MNP)")
     if dudas not in DUDAS:
         raise _invalido("Indique si el postulante tiene dudas")
     if dudas == "no":

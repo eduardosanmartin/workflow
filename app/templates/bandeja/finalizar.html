@@ -2,6 +2,7 @@
 {% import "_macros.html" as ui with context %}
 {% set titulo = 'Cerrar matrícula manualmente' if final_manual else 'Finalizar y derivar' %}
 {% block titulo %}{{ titulo }}{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/finalizar.js') }}" defer></script>{% endblock %}
 {% block contenido %}
 <p class="miga"><a href="{{ volver }}">Bandeja</a> › {{ titulo }}</p>
 <section class="tarjeta media">
@@ -89,6 +90,21 @@
         {% if es_mnp %}
         <label class="casilla"><input type="radio" name="accion" value="seguir" {% if accion == 'seguir' %}checked{% endif %}>
           <span><strong>Completar la matrícula:</strong> el postulante queda Matriculado.</span></label>
+        {% if not preguntar_dudas and temas %}
+        <label class="casilla opcion-automatica"><input type="radio" name="accion" value="dudas" {% if accion == 'dudas' %}checked{% endif %}
+               aria-describedby="ayuda-dudas">
+          <span><strong>El postulante tiene dudas:</strong> interrumpe la atención, visita los temas marcados y vuelve a {{ fase.nombre }}.</span></label>
+        <small id="ayuda-dudas" class="subopciones">Se marca sola al elegir los temas de duda.</small>
+        <fieldset class="subopciones sin-borde">
+          <legend class="oculto">Temas de duda</legend>
+          {% for f in temas %}
+          <label class="casilla"><input type="checkbox" name="dudas" value="{{ f.id }}" {% if form.get('dudas') == f.id|string %}checked{% endif %}> {{ f.nombre }}</label>
+          {% endfor %}
+        </fieldset>
+        {% endif %}
+        {% elif es_inicial and not preguntar_dudas %}
+        <label class="casilla"><input type="radio" name="accion" value="seguir" {% if accion == 'seguir' %}checked{% endif %}>
+          <span><strong>Continuar:</strong> pasa directo a {{ mnp.nombre }}, donde se le preguntan sus dudas.</span></label>
         {% else %}
         <label class="casilla"><input type="radio" name="accion" value="seguir" {% if accion == 'seguir' %}checked{% endif %}>
           <span><strong>Continuar la ruta</strong> y terminar en {{ mnp.nombre }}</span></label>

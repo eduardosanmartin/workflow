@@ -15,7 +15,7 @@ from app.services import workflow as wf
 from app.services.inicio import consultas_numeradas, numero_visible, opciones_de_flujo
 
 RESULTADOS = ("completado", "observaciones")
-ACCIONES = ("seguir", "derivar", "flujo", "devolver")
+ACCIONES = ("seguir", "derivar", "dudas", "flujo", "devolver")
 
 
 # ── Fases y permisos ────────────────────────────────────────────────
@@ -210,6 +210,8 @@ def detalle(expediente_id, usuario) -> dict:
         "orden": orden,
         "ruta": [{"fase": nombres[a.fase_id], "estado": a.estado, "actual": a is actual} for a in rec.ruta],
         "consultas": [f for f in estructura.fases if f.tipo == wf.CONSULTA],
+        "preguntar_dudas": estructura.dudas_en_inicio,
+        "temas": estructura.temas_de_duda(),
         "flujos": opciones_de_flujo(estructura, nombres),
         "mnp": estructura.mnp,
     }
@@ -301,6 +303,14 @@ def marcar_abandono(expediente_id, version, usuario, ahora=None) -> str:
     return _operar(expediente_id, version, usuario, "ABANDONO", lambda rec: rec.marcar_abandono(usuario.id, ahora))
 
 
+def _marcadas(form, campo) -> set:
+    """Valores de un grupo de casillas (MultiDict del request o dict con lista)."""
+    valores = form.getlist(campo) if hasattr(form, "getlist") else form.get(campo) or []
+    if isinstance(valores, str):
+        valores = [valores]
+    return {str(v).strip() for v in valores if str(v).strip()}
+
+
 def finalizar(expediente_id, form, usuario, ahora=None) -> str:
     """Pantalla 7b. `accion`:
 
@@ -309,6 +319,8 @@ def finalizar(expediente_id, form, usuario, ahora=None) -> str:
       (sin ninguna, va directo a MNP). En la fase final de un flujo alternativo, exige
       `detalle_cierre` y `confirmar_cierre`.
     - `derivar`: «Derivar ahora» a la fase de consulta `destino`, interrumpiendo la atención.
+    - `dudas`: solo en MNP, cuando el proceso no pregunta por dudas al iniciar. Deriva a los
+      temas de duda marcados (`dudas`, uno o más), en el orden de las fases, y vuelve a MNP.
     - `flujo`: deriva al flujo alternativo `entrada=<flujo_id>:<fase_id>`.
     - `devolver`: devuelve al flujo principal con `motivo` y la nueva ruta.
     """
@@ -357,6 +369,18 @@ def finalizar(expediente_id, form, usuario, ahora=None) -> str:
             destino = _entero(form.get("destino"), "Elija la fase de destino")
             rec.derivar_ahora(destino, usuario.id, ahora)
             return {"accion": "DERIVAR_AHORA"}
+
+        if accion == "dudas":
+            if estructura.fase(actual.fase_id).tipo != wf.CIERRE_DIGITAL:
+                raise wf.ReglaVioladaError("Las dudas se registran así solo en la fase de cierre digital", 400)
+            marcadas = _marcadas(form, "dudas")
+            temas = [f for f in estructura.temas_de_duda() if str(f.id) in marcadas]
+            if len(temas) != len(marcadas):
+                raise wf.ReglaVioladaError("Tema de duda no disponible", 400)
+            if not temas:
+                raise wf.ReglaVioladaError("Marque al menos un tema de duda", 422)
+            rec.derivar_ahora([f.id for f in temas], usuario.id, ahora)
+            return {"accion": "DERIVAR_POR_DUDAS", "dudas": [f.nombre for f in temas]}
 
         if accion == "flujo":
             try:

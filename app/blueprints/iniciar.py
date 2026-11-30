@@ -41,6 +41,7 @@ def _formulario(datos, errores=None, ruta=None, existe=False):
         consultas=[f for f in estructura.fases if f.tipo == wf.CONSULTA],
         flujos=inicio.opciones_de_flujo(estructura, nombres),
         mnp=estructura.mnp,
+        preguntar_dudas=estructura.dudas_en_inicio,
     ), 422 if errores else 200
 
 

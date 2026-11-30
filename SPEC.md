@@ -1,6 +1,12 @@
 # SPEC — Sistema WorkFlow
 
-> Versión: 0.9 · Fecha: 2026-11-27 · Estado: refleja el sistema construido (el código es la fuente de verdad)
+> Versión: 0.10 · Fecha: 2026-11-30 · Estado: refleja el sistema construido (el código es la fuente de verdad)
+>
+> **Cambios v0.10 (preguntas de dudas configurables):**
+> - Nuevo atributo del proceso `preguntar_dudas` (sí/no, **por defecto sí**), que edita el Administrador (RF-01).
+> - Con `preguntar_dudas = no`, ni el formulario QR (RF-10) ni la fase inicial (RF-14) preguntan por dudas: el postulante va directo a MNP. En MNP, el responsable marca en casillas los temas de duda del postulante; este visita esas consultas y vuelve a MNP (RF-14).
+> - La fase de cierre digital se crea con el nombre **"Admisión (MNP)"** (antes "MNP"; identificador `MNP` sin cambios). En esta especificación se sigue llamando MNP (RF-03).
+> - Auditoría: nueva acción `DERIVAR_POR_DUDAS` (RF-24). Modelo de datos: columna `proceso.preguntar_dudas` (migración 004).
 >
 > **Cambios v0.9 (alineación con lo construido):**
 > - **Pantalla de llamados del hall de espera (RF-30), pública.** El responsable indica su **módulo** en la bandeja y **llama** al postulante en espera. La pantalla `/pantalla/`, sin login, muestra el número, la fase y el módulo, y lo anuncia con campanilla y voz. Si no se presenta, el aviso se repite cada 30 s, hasta 3 veces. También muestra los números en atención con su fase y módulo. No muestra datos personales.
@@ -193,7 +199,7 @@ El caso de uso inicial es el **proceso de matrícula**. Aun así, el modelo debe
 ### 5.1 Configuración de procesos y fases (Administrador)
 
 **RF-01 — Gestión de procesos.** El Administrador puede crear, editar, activar y cerrar procesos (ej.: "Matrícula 2027").
-- Atributos: `código`, `nombre`, `descripción`, `fecha_inicio`, `fecha_fin`, `prefijo_atencion`, `enmascarar_datos_qr` (sí/no, **por defecto sí**, ver RF-10) y `estado`.
+- Atributos: `código`, `nombre`, `descripción`, `fecha_inicio`, `fecha_fin`, `prefijo_atencion`, `enmascarar_datos_qr` (sí/no, **por defecto sí**, ver RF-10), `preguntar_dudas` (sí/no, **por defecto sí**, ver RF-14) y `estado`.
 - Estados del proceso:
   - **BORRADOR**: en configuración. No acepta inicios de proceso.
   - **ACTIVO**: acepta inicios de proceso.
@@ -315,7 +321,7 @@ Flujo:
    - Si sus datos están incorrectos, se le indica que los corrija con el staff.
 3. **Si el RUT no existe:** el postulante completa el formulario con todos los campos de RF-06.
 4. **Si el postulante ya tiene expediente** en el proceso activo, no se crea otro. Se le reenvía el enlace **a su correo registrado** y se le muestra el mensaje *"Te enviamos tu enlace a j\*\*\*@gmail.com"*. El enlace no se muestra en pantalla, para no exponer el expediente a quien solo conoce el RUT.
-5. Antes de enviar, el formulario pregunta *"¿Tienes dudas sobre alguno de estos temas?"* y muestra las fases de consulta del proceso con `mostrar_en_qr = sí`, con un nombre comprensible para el postulante (ej.: Becas, Beneficios, Pago). El postulante puede marcar una o más, o indicar que no tiene dudas.
+5. Antes de enviar, el formulario pregunta *"¿Tienes dudas sobre alguno de estos temas?"* y muestra las fases de consulta del proceso con `mostrar_en_qr = sí`, con un nombre comprensible para el postulante (ej.: Becas, Beneficios, Pago). El postulante puede marcar una o más, o indicar que no tiene dudas. **Si el proceso tiene `preguntar_dudas = no`, esta pregunta no se muestra** y el postulante va directo a MNP, donde se le preguntan sus dudas (RF-14).
 6. Al enviar, se crea el expediente (RF-11) y se redirige al postulante a su enlace de seguimiento (RF-20), que muestra su número de atención. **Es el mismo enlace que recibe por correo.**
 7. El postulante queda `EN_ESPERA` en la fase inicial, con una **ruta propuesta** según lo que marcó. Un responsable de "Iniciado" lo atiende, revisa con él sus dudas y **confirma o ajusta la ruta** (RF-14). Su vista de seguimiento le indica que se dirija a la fase inicial.
 
@@ -371,6 +377,10 @@ Un postulante puede tener **un solo expediente por proceso**.
   - **No:** la ruta queda directa a MNP.
   - **Sí:** el responsable elige una o más fases de consulta según las dudas (becas, beneficios, pago, etc.), en el orden en que debe visitarlas. MNP queda al final.
   - Si el postulante inició por QR, la pantalla muestra preseleccionadas las fases que él marcó (RF-10, paso 5). El responsable las confirma o las ajusta.
+- **Preguntas de dudas deshabilitadas** (`preguntar_dudas = no`, RF-01):
+  - Ni el postulante (formulario QR) ni el responsable de la fase inicial ven la pregunta de dudas. Al iniciar o al finalizar en "Iniciado", la ruta queda directa a MNP; el responsable de "Iniciado" solo puede, además, derivar a un flujo alternativo (RF-29).
+  - Si había postulantes inscritos por QR con dudas marcadas antes del cambio, al finalizar en "Iniciado" esas fases se descartan y van directo a MNP.
+  - **En MNP se pregunta por las dudas:** la pantalla *"Finalizar y derivar"* ofrece *"El postulante tiene dudas"* con una casilla por cada tema de duda (fases de consulta con `mostrar_en_qr = sí`). El responsable marca uno o más: la atención de MNP queda `DERIVADA`, el postulante pasa a la primera consulta marcada, las demás quedan planificadas en el orden de las fases del proceso y MNP se vuelve a planificar al final. Queda auditado como `DERIVAR_POR_DUDAS`.
 - **Al finalizar una atención en cualquier fase**, el responsable confirma o modifica el resto de la ruta: puede agregar, quitar o reordenar las fases de consulta `PLANIFICADA`. Por defecto se propone la ruta que ya estaba planificada. También puede derivarlo a un **flujo alternativo** si el caso no puede terminar en MNP (RF-29).
 - **Durante una atención**, el responsable también puede derivar al postulante a una fase de consulta antes de terminarla. **Si en MNP el postulante no logra completar la matrícula en el tótem** (ej.: falta un documento o surge una duda sobre el pago), el responsable de MNP lo deriva a la fase apropiada. La atención actual queda `DERIVADA`, la nueva fase pasa a `EN_ESPERA` y la fase interrumpida se vuelve a planificar a continuación. Esto permite, por ejemplo, que desde MNP se envíe al postulante a Finanzas y que luego vuelva a MNP.
 - En el flujo principal, MNP no se puede quitar de la ruta planificada y siempre queda al final de ella. Solo sale de la ruta al derivar a un flujo alternativo (RF-29).
@@ -730,7 +740,8 @@ usuario (id, email UNIQUE, nombre, rol[ADMIN|GESTOR|USUARIO_FASE], password_hash
          google_sub NULL UNIQUE, intentos_fallidos, bloqueado_hasta NULL, activo, creado_en,
          modulo NULL)                                   -- módulo donde atiende; lo indica en la bandeja (RF-30)
 proceso (id, codigo UNIQUE, nombre, descripcion, fecha_inicio, fecha_fin, prefijo_atencion,
-         enmascarar_datos_qr DEFAULT true, estado[BORRADOR|ACTIVO|CERRADO],
+         enmascarar_datos_qr DEFAULT true, preguntar_dudas DEFAULT true,  -- false: dudas en MNP (RF-14)
+         estado[BORRADOR|ACTIVO|CERRADO],
          ultimo_numero_atencion DEFAULT 0,                    -- contador; se bloquea al asignar (RF-19)
          fecha_cierre NULL, fecha_eliminacion DEFAULT 30-11 del año de fecha_inicio, datos_eliminados_en NULL,
          creado_en)
@@ -1154,6 +1165,14 @@ stateDiagram-v2
 - [ ] En un proceso con al menos un expediente, agregar o eliminar fases, o cambiar su tipo, es rechazado (respuesta 409), aunque se intente por API.
 - [ ] En un proceso sin expedientes, se pueden agregar, eliminar y reordenar fases.
 - [ ] No se puede activar un proceso sin exactamente una fase inicial y una fase MNP.
+
+**Preguntas de dudas deshabilitadas (`preguntar_dudas = no`)**
+- [ ] El Administrador habilita o deshabilita las preguntas de dudas del proceso, y el cambio queda auditado.
+- [ ] El formulario QR no muestra la pregunta de dudas y rechaza temas enviados; el postulante queda con ruta directa a MNP.
+- [ ] El responsable de "Iniciado" no ve la pregunta de dudas ni puede elegir fases de consulta, al iniciar ni al finalizar; el postulante va directo a MNP. Sí puede derivar a un flujo alternativo.
+- [ ] Los postulantes que marcaron dudas por QR antes del cambio van directo a MNP al finalizar en "Iniciado".
+- [ ] En MNP, el responsable ve las casillas de temas de duda; al marcarlas, el postulante visita esas consultas en el orden de las fases y vuelve a MNP. Exige al menos un tema y solo acepta temas de duda.
+- [ ] Con las preguntas habilitadas, MNP no muestra las casillas de dudas.
 
 **Flujos alternativos**
 - [ ] Un proceso puede tener varios flujos alternativos, cada uno con su secuencia de fases. Una fase de consulta puede estar en el flujo principal y en varios flujos alternativos.

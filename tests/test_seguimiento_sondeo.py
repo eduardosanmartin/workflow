@@ -28,7 +28,7 @@ def test_estado_parcial_sin_cambios_responde_304(staff, publico, proceso):
     respuesta = publico.get(f"{url}/estado")
     assert respuesta.status_code == 200
     html = texto(respuesta)
-    assert "<html" not in html and "M-0001" in html and "Dirígete a: MNP" in html
+    assert "<html" not in html and "M-0001" in html and "Dirígete a: Admisión (MNP)" in html
     etiqueta = respuesta.headers["ETag"]
     assert etiqueta == f'"{seguimiento.firma(expediente.token_seguimiento)}"'
     assert respuesta.headers["Cache-Control"] == "no-store"
@@ -44,7 +44,7 @@ def test_un_cambio_del_recorrido_cambia_la_firma(app, staff, publico, admin, pro
         bandeja.atender(expediente.id, version(expediente), admin)
     respuesta = publico.get(f"{url}/estado", headers={"If-None-Match": etiqueta})
     assert respuesta.status_code == 200 and respuesta.headers["ETag"] != etiqueta
-    assert "Estás siendo atendido en: MNP" in texto(respuesta)
+    assert "Estás siendo atendido en: Admisión (MNP)" in texto(respuesta)
 
 
 def test_firma_cambia_al_editar_datos_y_al_cerrar_el_proceso(app, staff, publico, admin, proceso):

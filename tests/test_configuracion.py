@@ -139,7 +139,7 @@ def test_activar_exige_responsables_en_todas_las_fases(proceso, admin):
     with pytest.raises(cfg.ConfiguracionInvalidaError) as error:
         cfg.activar_proceso(proceso.id, admin)
     assert error.value.errores == [
-        "La fase «Iniciado» no tiene responsables", "La fase «MNP» no tiene responsables",
+        "La fase «Iniciado» no tiene responsables", "La fase «Admisión (MNP)» no tiene responsables",
     ]
     listo_para_activar(proceso, admin)
     cfg.activar_proceso(proceso.id, admin)

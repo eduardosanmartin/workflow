@@ -10,11 +10,11 @@
     {{ ui.csrf() }}
     <input type="hidden" name="version" value="{{ exp.version }}">
     {% if exp.es_mnp %}
-    <p class="nota">El postulante está en MNP: para enviarlo a una consulta use «Derivar ahora» desde la bandeja.</p>
+    <p class="nota">El postulante está en Admisión (MNP): para enviarlo a una consulta use «Derivar ahora» desde la bandeja.</p>
     {% else %}
     <fieldset>
       <legend>Fases de consulta planificadas</legend>
-      <small>Numere 1, 2, 3… las fases que debe visitar después de la actual. En blanco, va directo a MNP.</small>
+      <small>Numere 1, 2, 3… las fases que debe visitar después de la actual. En blanco, va directo a Admisión (MNP).</small>
       {% for f in exp.consultas %}
       <label class="posicion"><input type="number" min="1" max="{{ exp.consultas|length }}" name="orden_{{ f.id }}"
              value="{{ form.get('orden_' ~ f.id, '') }}" aria-label="Orden de {{ f.nombre }}"> {{ f.nombre }}</label>

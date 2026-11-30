@@ -31,13 +31,19 @@
   </section>
 
   <section class="tarjeta separada">
+    {% if preguntar_dudas %}
     <h2 id="titulo-dudas">¿El postulante tiene dudas?</h2>
     <p class="nota">Becas, beneficios, pago u otros temas. Define la ruta del postulante.</p>
+    {% else %}
+    <h2 id="titulo-dudas">Ruta</h2>
+    <p class="nota">El postulante va directo a {{ mnp.nombre }}, donde se le preguntan sus dudas.</p>
+    {% endif %}
     <fieldset aria-labelledby="titulo-dudas">
       <legend class="oculto">Ruta</legend>
-      <label class="casilla"><input type="radio" name="dudas" value="no" required {% if ruta.get('dudas') == 'no' %}checked{% endif %}>
-        <span><strong>No:</strong> ruta directa a {{ mnp.nombre }}</span></label>
+      <label class="casilla"><input type="radio" name="dudas" value="no" required {% if ruta.get('dudas') == 'no' or (not preguntar_dudas and ruta.get('dudas') != 'flujo') %}checked{% endif %}>
+        <span>{% if preguntar_dudas %}<strong>No:</strong> ruta directa a {{ mnp.nombre }}{% else %}<strong>Directo a {{ mnp.nombre }}</strong>{% endif %}</span></label>
 
+      {% if preguntar_dudas %}
       <label class="casilla"><input type="radio" name="dudas" value="si" {% if ruta.get('dudas') == 'si' %}checked{% endif %}>
         <span><strong>Sí:</strong> pasa por fases de consulta y termina en {{ mnp.nombre }}</span></label>
       {% if consultas %}
@@ -50,6 +56,7 @@
       </div>
       {% else %}
       <p class="nota subopciones">El proceso no tiene fases de consulta.</p>
+      {% endif %}
       {% endif %}
 
       {% if flujos %}

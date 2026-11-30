@@ -356,7 +356,7 @@ def test_vista_de_seguimiento_no_expone_datos_personales(admin, proceso):
     assert vista["instruccion"] == "Dirígete a: Becas"
     assert vista["carreras"] == ["Enfermería", "Kinesiología"]
     assert [(p["fase"], p["estado"]) for p in vista["pasos"]] == [
-        ("Iniciado", "hecho"), ("Becas", "actual"), ("MNP", "pendiente")]
+        ("Iniciado", "hecho"), ("Becas", "actual"), ("Admisión (MNP)", "pendiente")]
     assert not vista["matriculado"]
     texto = repr(vista)
     for dato in ("12345678-5", "juan.perez@gmail.com", "56912345678", "Pérez"):
