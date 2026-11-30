@@ -115,7 +115,7 @@ def test_iniciado_ve_en_espera_a_los_del_qr_con_su_ruta_propuesta(admin, proceso
     inicio.iniciar_por_qr(datos(), [str(fase(proceso, "BEC").id)], ahora=T0)
     responsable = m.Usuario.get(m.Usuario.email == "ini-MAT2027@unach.cl")
     fila = bandeja.listar(responsable, proceso, fase_id=fase(proceso, "INI").id, ahora=T0)["en_espera"][0]
-    assert fila["via_qr"] and fila["ruta_propuesta"] == ["Becas", "MNP"]
+    assert fila["via_qr"] and fila["ruta_propuesta"] == ["Becas", "Admisión (MNP)"]
     assert fila["viene_de"] is None
 
 
@@ -193,7 +193,7 @@ def test_finalizar_con_la_ruta_modificada(admin, proceso):
     registro = auditorias("FINALIZAR_ATENCION")[0]
     assert registro.valor_anterior["fase_actual"] == "Becas"
     assert registro.valor_nuevo["fase_actual"] == "Finanzas" and registro.valor_nuevo["origen"] == "Becas"
-    assert registro.valor_nuevo["ruta"] == ["Becas", "MNP"]
+    assert registro.valor_nuevo["ruta"] == ["Becas", "Admisión (MNP)"]
 
 
 def test_finalizar_sin_fases_va_directo_a_mnp(admin, proceso):
@@ -259,7 +259,7 @@ def test_derivar_ahora_desde_mnp_y_volver(admin, proceso):
     assert mensaje == "M-0001 debe dirigirse a: Finanzas"
     assert ruta_de(expediente)[1:] == [("MNP", wf.DERIVADA), ("FIN", wf.EN_ESPERA), ("MNP", wf.PLANIFICADA)]
     registro = auditorias("DERIVAR_AHORA")[0]
-    assert registro.valor_nuevo["origen"] == "MNP" and registro.valor_nuevo["fase_actual"] == "Finanzas"
+    assert registro.valor_nuevo["origen"] == "Admisión (MNP)" and registro.valor_nuevo["fase_actual"] == "Finanzas"
 
 
 def test_derivar_ahora_exige_destino(admin, proceso):
@@ -277,7 +277,7 @@ def test_derivar_a_flujo_alternativo(admin, proceso):
     assert ruta_de(expediente) == [("INI", wf.COMPLETADO), ("BEC", wf.COMPLETADO),
                                    ("FIN", wf.EN_ESPERA), ("CAJA", wf.PLANIFICADA)]
     registro = auditorias("DERIVAR_A_FLUJO")[0]
-    assert registro.valor_nuevo["flujo"] == "Pago en efectivo" and registro.valor_nuevo["quitadas"] == ["MNP"]
+    assert registro.valor_nuevo["flujo"] == "Pago en efectivo" and registro.valor_nuevo["quitadas"] == ["Admisión (MNP)"]
 
 
 def test_derivar_a_flujo_interrumpiendo_la_atencion(admin, proceso):

@@ -79,7 +79,7 @@ def _foto(objeto, campos):
 
 _CAMPOS_PROCESO = (
     "codigo", "nombre", "descripcion", "fecha_inicio", "fecha_fin", "prefijo_atencion",
-    "enmascarar_datos_qr", "fecha_eliminacion",
+    "enmascarar_datos_qr", "preguntar_dudas", "fecha_eliminacion",
 )
 # No se pueden cambiar una vez iniciado: identifican el proceso y sus números de atención
 _BLOQUEADOS_AL_INICIAR = ("codigo", "prefijo_atencion", "fecha_inicio")
@@ -120,6 +120,7 @@ def _validar_proceso(datos, proceso_id=None):
         "codigo": codigo, "nombre": nombre, "descripcion": descripcion, "fecha_inicio": inicio,
         "fecha_fin": fin, "prefijo_atencion": prefijo,
         "enmascarar_datos_qr": _bool(datos.get("enmascarar_datos_qr")),
+        "preguntar_dudas": _bool(datos.get("preguntar_dudas", True)),
         "fecha_eliminacion": eliminacion,
     }
 
@@ -131,7 +132,7 @@ def crear_proceso(datos, por):
         proceso = m.Proceso.create(estado="BORRADOR", **valores)
         m.Fase.create(proceso=proceso, identificador="INI", nombre="Iniciado", tipo=wf.INICIAL,
                       orden=1, mostrar_en_qr=False)
-        m.Fase.create(proceso=proceso, identificador="MNP", nombre="MNP", tipo=wf.CIERRE_DIGITAL,
+        m.Fase.create(proceso=proceso, identificador="MNP", nombre="Admisión (MNP)", tipo=wf.CIERRE_DIGITAL,
                       orden=2, mostrar_en_qr=False,
                       descripcion="Matrícula No Presencial (cierre digital)")
         auditoria.registrar("CREAR_PROCESO", "proceso", proceso.id,
@@ -180,7 +181,8 @@ def fases_con_responsable(proceso_id) -> set:
 
 def errores_de_activacion(proceso_id) -> list:
     estructura = recorridos.estructura_del_proceso(proceso_id)
-    solo_activos = wf.Estructura(estructura.fases, [f for f in estructura.flujos if f.activo])
+    solo_activos = wf.Estructura(estructura.fases, [f for f in estructura.flujos if f.activo],
+                                 estructura.dudas_en_inicio)
     return wf.validar_activacion(solo_activos, fases_con_responsable(proceso_id))
 
 
@@ -320,7 +322,7 @@ def eliminar_fase(fase_id, por):
     with db.atomic():
         fase = _obtener(m.Fase, fase_id, "La fase")
         if fase.tipo != wf.CONSULTA:
-            raise wf.ReglaVioladaError("Las fases de sistema (inicial y MNP) no se pueden eliminar")
+            raise wf.ReglaVioladaError("Las fases de sistema (inicial y Admisión (MNP)) no se pueden eliminar")
         _exigir_estructura_libre(fase.proceso)
         flujos = [
             f.nombre for f in m.FlujoAlternativo.select().join(m.FlujoAlternativoFase)

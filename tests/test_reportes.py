@@ -163,7 +163,7 @@ def test_espera_incluye_a_los_que_estan_en_atencion(escenario, proceso):
 def test_atencion_por_fase_y_responsable(escenario, proceso):
     resultado = generar("atencion", proceso)
     por_fase = {f[0]: f for f in tabla(resultado, "Por fase")["filas"]}
-    assert por_fase["MNP"][1:] == [2, 0, Duracion(450), Duracion(450), Duracion(600),
+    assert por_fase["Admisión (MNP)"][1:] == [2, 0, Duracion(450), Duracion(450), Duracion(600),
                                    Duracion(600), Duracion(600), Duracion(600)]
     assert por_fase["Caja"][1:3] == [1, 1] and por_fase["Caja"][6] == "—"  # sin tiempo de atención
     por_responsable = {f[0]: f[1] for f in tabla(resultado, "Por responsable")["filas"]}
@@ -194,8 +194,8 @@ def test_rutas_y_derivaciones(escenario, proceso):
     assert textos(tabla(resultado, "Fases de consulta más visitadas")["filas"]) == [
         ["Becas", "1", "1"], ["Caja", "1", "1"], ["Finanzas", "1", "1"]]
     assert textos(tabla(resultado, "Derivaciones entre fases")["filas"]) == [
-        ["Iniciado", "Becas", "4"], ["Becas", "Finanzas", "1"], ["Becas", "MNP", "1"],
-        ["Finanzas", "Caja", "1"], ["Iniciado", "MNP", "1"]]
+        ["Iniciado", "Becas", "4"], ["Becas", "Admisión (MNP)", "1"], ["Becas", "Finanzas", "1"],
+        ["Finanzas", "Caja", "1"], ["Iniciado", "Admisión (MNP)", "1"]]
 
 
 def test_flujos_alternativos(escenario, proceso):

@@ -21,6 +21,7 @@ ESTADO_ATENCION = {
 ACCIONES_HISTORIAL = {
     "FINALIZAR_ATENCION": "Finalizó y derivó",
     "DERIVAR_AHORA": "Derivó ahora",
+    "DERIVAR_POR_DUDAS": "Derivó a consultas por dudas",
     "DERIVAR_A_FLUJO": "Derivó a flujo alternativo",
     "DEVOLVER_A_PRINCIPAL": "Devolvió al flujo principal",
     "CIERRE_MANUAL": "Cerró la matrícula manualmente",

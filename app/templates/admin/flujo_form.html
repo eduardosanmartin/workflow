@@ -7,7 +7,7 @@
   {{ flujo.nombre if flujo else 'Nuevo flujo alternativo' }}</p>
 <section class="tarjeta media">
   <h1>{{ 'Flujo ' ~ flujo.nombre if flujo else 'Nuevo flujo alternativo' }}</h1>
-  <p class="nota">Secuencia fija de fases para los casos que no pueden terminar en MNP.
+  <p class="nota">Secuencia fija de fases para los casos que no pueden terminar en Admisión (MNP).
     La <strong>última fase</strong> es la fase final manual, donde se registra el cierre de la matrícula.</p>
   {% if iniciado %}
   <p class="mensaje mensaje-aviso"><span class="icono" aria-hidden="true">⚠</span>

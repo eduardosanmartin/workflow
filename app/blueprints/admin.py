@@ -85,12 +85,12 @@ def procesos():
 
 @bp.route("/procesos/nuevo", methods=["GET", "POST"])
 def proceso_nuevo():
-    datos = {"prefijo_atencion": "M", "enmascarar_datos_qr": "on"}
+    datos = {"prefijo_atencion": "M", "enmascarar_datos_qr": "on", "preguntar_dudas": "on"}
     if request.method == "POST":
-        datos = _casillas("enmascarar_datos_qr")
+        datos = _casillas("enmascarar_datos_qr", "preguntar_dudas")
         proceso, ok = _ejecutar(cfg.crear_proceso, datos, g.usuario)
         if ok:
-            flash(f"Proceso «{proceso.nombre}» creado en borrador, con sus fases Iniciado y MNP.", "exito")
+            flash(f"Proceso «{proceso.nombre}» creado en borrador, con sus fases Iniciado y Admisión (MNP).", "exito")
             return redirect(url_for("admin.proceso", proceso_id=proceso.id))
     return render_template("admin/proceso_form.html", datos=datos, proceso=None, iniciado=False)
 
@@ -123,8 +123,9 @@ def proceso_editar(proceso_id):
     iniciado = cfg.proceso_iniciado(proceso.id)
     datos = {campo: getattr(proceso, campo) for campo in cfg._CAMPOS_PROCESO}
     datos["enmascarar_datos_qr"] = "on" if proceso.enmascarar_datos_qr else ""
+    datos["preguntar_dudas"] = "on" if proceso.preguntar_dudas else ""
     if request.method == "POST":
-        datos = _casillas("enmascarar_datos_qr")
+        datos = _casillas("enmascarar_datos_qr", "preguntar_dudas")
         _, ok = _ejecutar(cfg.editar_proceso, proceso.id, datos, g.usuario)
         if ok:
             flash("Proceso actualizado.", "exito")

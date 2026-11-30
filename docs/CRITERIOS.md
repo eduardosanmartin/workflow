@@ -5,6 +5,8 @@ Revisión del 17-10-2026: **73 de 73 criterios cubiertos**. Todas las pruebas pa
 
 Revisión del 27-11-2026 (SPEC v0.9): se agregan los 15 criterios de la pantalla de llamados (RF-30). **88 de 88 criterios con prueba asociada.**
 
+Revisión del 30-11-2026 (SPEC v0.10): se agregan los 6 criterios de las preguntas de dudas configurables. **94 de 94 criterios con prueba asociada.**
+
 ## Permisos
 
 | Criterio | Prueba |
@@ -61,6 +63,17 @@ Revisión del 27-11-2026 (SPEC v0.9): se agregan los 15 criterios de la pantalla
 | Con expedientes, cambiar la estructura es 409 | `test_configuracion::test_proceso_iniciado_bloquea_la_estructura` |
 | Sin expedientes, se agregan, eliminan y reordenan fases | `test_configuracion::test_eliminar_fase`, `test_configuracion::test_reordenar_consultas_sin_mover_las_de_sistema` |
 | No se activa sin una fase inicial y una MNP | `test_workflow::test_activacion_exige_una_inicial_y_una_mnp` |
+
+## Preguntas de dudas deshabilitadas (`preguntar_dudas = no`)
+
+| Criterio | Prueba |
+|---|---|
+| El Administrador las habilita o deshabilita, y queda auditado | `test_dudas::test_el_administrador_deshabilita_las_preguntas_y_queda_auditado`, `test_dudas_pantallas::test_administrador_ve_y_cambia_la_opcion` |
+| El QR no muestra la pregunta, rechaza temas y deja ruta directa a MNP | `test_dudas::test_qr_no_ofrece_temas_de_duda`, `test_dudas::test_qr_rechaza_dudas_y_va_directo_a_mnp`, `test_dudas_pantallas::test_qr_sin_preguntas_de_dudas` |
+| "Iniciado" no ve la pregunta ni elige consultas; va directo a MNP; puede derivar a flujo alternativo | `test_dudas::test_inicio_por_staff_va_directo_a_mnp`, `test_dudas::test_inicio_por_staff_rechaza_fases_de_consulta`, `test_dudas::test_finalizar_en_iniciado_va_directo_a_mnp`, `test_dudas::test_inicio_por_staff_puede_derivar_a_flujo_alternativo`, `test_dudas_pantallas::test_iniciado_no_ve_la_pregunta_de_dudas`, `test_dudas_pantallas::test_finalizar_en_iniciado_no_ofrece_consultas` |
+| Las dudas marcadas por QR antes del cambio se descartan al finalizar en "Iniciado" | `test_dudas::test_deshabilitar_con_postulantes_en_espera_descarta_sus_dudas_del_qr` |
+| MNP ve las casillas; deriva a las consultas marcadas en orden y vuelve a MNP; exige un tema y solo acepta temas de duda | `test_dudas::test_mnp_deriva_a_las_dudas_marcadas_y_vuelve_a_mnp`, `test_dudas::test_tras_las_consultas_vuelve_a_mnp_y_se_matricula`, `test_dudas::test_mnp_exige_marcar_al_menos_un_tema`, `test_dudas::test_mnp_solo_acepta_temas_de_duda`, `test_dudas::test_las_dudas_solo_se_registran_en_mnp`, `test_dudas_pantallas::test_mnp_ve_las_casillas_de_dudas` |
+| Con las preguntas habilitadas, MNP no muestra las casillas | `test_dudas_pantallas::test_mnp_sin_casillas_si_se_pregunta_al_iniciar`, `test_dudas_pantallas::test_qr_con_preguntas_de_dudas` |
 
 ## Flujos alternativos
 

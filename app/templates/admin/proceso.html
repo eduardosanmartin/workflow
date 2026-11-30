@@ -15,6 +15,7 @@
     <div><dt>Código</dt><dd>{{ proceso.codigo }}</dd></div>
     <div><dt>Periodo</dt><dd>{{ proceso.fecha_inicio.strftime('%d-%m-%Y') }} al {{ proceso.fecha_fin.strftime('%d-%m-%Y') }}</dd></div>
     <div><dt>Número de atención</dt><dd>{{ proceso.prefijo_atencion }}-0001</dd></div>
+    <div><dt>Dudas</dt><dd>{{ 'Se preguntan al iniciar' if proceso.preguntar_dudas else 'Se preguntan en Admisión (MNP) (no al iniciar)' }}</dd></div>
     <div><dt>Datos en el QR</dt><dd>{{ 'Enmascarados' if proceso.enmascarar_datos_qr else 'Completos' }}</dd></div>
     <div><dt>Eliminación de datos</dt><dd>{{ proceso.fecha_eliminacion.strftime('%d-%m-%Y') }}</dd></div>
     <div><dt>Estructura</dt><dd>{{ 'Bloqueada (tiene expedientes)' if iniciado else 'Editable (sin expedientes)' }}</dd></div>
@@ -104,6 +105,6 @@
 </table>
 </div>
 {% else %}
-<p class="nota">Sin flujos alternativos. Úselos para los casos que no pueden terminar en MNP (ej.: pago en efectivo y contrato en papel).</p>
+<p class="nota">Sin flujos alternativos. Úselos para los casos que no pueden terminar en Admisión (MNP) (ej.: pago en efectivo y contrato en papel).</p>
 {% endif %}
 {% endblock %}
