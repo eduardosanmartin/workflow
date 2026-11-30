@@ -60,6 +60,30 @@
       });
   }
 
+  // Tiempos en curso: avanzan cada 15 s desde los segundos que informó el servidor al armar
+  // la vista (no depende de la hora del teléfono). Mismo formato que tiempo.duracion.
+  var armadoEn = Date.now();
+
+  function duracion(segundos) {
+    var minutos = Math.floor(Math.max(0, segundos) / 60);
+    if (minutos < 1) return "menos de 1 min";
+    if (minutos < 60) return minutos + " min";
+    var resto = minutos % 60;
+    return Math.floor(minutos / 60) + " h " + (resto < 10 ? "0" : "") + resto + " min";
+  }
+
+  function avanzarTiempos() {
+    var extra = (Date.now() - armadoEn) / 1000;
+    var relojes = contenedor.querySelectorAll("[data-segundos]");
+    for (var i = 0; i < relojes.length; i++) {
+      relojes[i].textContent = duracion(Number(relojes[i].getAttribute("data-segundos")) + extra);
+    }
+  }
+
+  new MutationObserver(function () { armadoEn = Date.now(); })
+    .observe(contenedor, { childList: true });
+  setInterval(avanzarTiempos, 15000);
+
   if (contenedor.querySelector("[data-finalizado]")) return;
   temporizador = setInterval(actualizar, 10000);
   // Al volver a la pestaña o desbloquear el teléfono, actualiza de inmediato

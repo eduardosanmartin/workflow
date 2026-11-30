@@ -1,4 +1,8 @@
 {# Contenido que se actualiza cada 10 s (RF-20); la página lo incluye y el sondeo lo reemplaza #}
+{# Tiempo transcurrido; si sigue en curso, seguimiento.js lo hace avanzar a partir de data-segundos #}
+{% macro reloj(t, clase='') -%}
+<span class="{{ clase }}"{% if t.en_curso %} data-segundos="{{ t.segundos }}"{% endif %}>{{ t.texto }}</span>
+{%- endmacro %}
 {% set anuncio = 'Este proceso ha finalizado.' if finalizado else
                  ('Ya estás matriculado.' if matriculado else
                   ('Tu atención quedó en pausa.' if en_pausa else instruccion or '')) %}
@@ -25,13 +29,18 @@
   <h2>Tu recorrido</h2>
   <ol class="recorrido">
     {% for paso in pasos %}
-    <li class="paso-{{ paso.estado }}">
-      <span class="marca-paso" aria-hidden="true">{{ {'hecho': '✓', 'actual': '➜', 'pendiente': '○'}[paso.estado] }}</span>
-      <span>{{ paso.fase }}</span>
-      <span class="oculto">({{ {'hecho': 'completada', 'actual': 'fase actual', 'pendiente': 'pendiente'}[paso.estado] }})</span>
+    {# Sin tachar (como en la bandeja): para el postulante es tiempo que sí pasó en esa fase #}
+    <li class="paso-{{ 'derivado' if paso.estado == 'interrumpido' else paso.estado }}">
+      <span class="marca-paso" aria-hidden="true">{{ {'hecho': '✓', 'actual': '➜', 'pendiente': '○', 'interrumpido': '↷'}[paso.estado] }}</span>
+      <span>{{ paso.fase }}{% if paso.estado == 'interrumpido' %} <small>· interrumpida</small>{% endif %}</span>
+      {% if paso.estado != 'interrumpido' %}<span class="oculto">({{ {'hecho': 'completada', 'actual': 'fase actual', 'pendiente': 'pendiente'}[paso.estado] }})</span>{% endif %}
+      {% if paso.tiempo %}{{ reloj(paso.tiempo, 'tiempo-paso') }}{% endif %}
     </li>
     {% endfor %}
   </ol>
+  {% if total %}
+  <p class="tiempo-total">Tiempo total: <strong>{{ reloj(total) }}</strong></p>
+  {% endif %}
   {% if carreras %}
   <h2>Carreras de interés</h2>
   <ol>{% for c in carreras %}<li>{{ c }}</li>{% endfor %}</ol>

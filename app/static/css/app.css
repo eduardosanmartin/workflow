@@ -283,3 +283,7 @@ details summary { cursor: pointer; color: var(--primario); }
 .insignia-llamado { background: var(--info-fondo); color: var(--info-texto); }
 .insignia-sin-respuesta { background: var(--aviso-fondo); color: var(--aviso-texto); }
 label.opcion-automatica { cursor: default; }
+.recorrido .tiempo-paso { margin-left: auto; font-weight: 400; font-size: .9rem; color: var(--texto-suave); white-space: nowrap; }
+.paso-actual .tiempo-paso { color: inherit; }
+.tiempo-total { margin: 0 0 1rem; text-align: right; }
+.paso-derivado { color: var(--texto-suave); }

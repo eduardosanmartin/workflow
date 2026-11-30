@@ -85,6 +85,8 @@ def construir(expediente, postulante) -> EmailMessage:
     curso, o el resumen final si ya quedó Matriculado."""
     config = current_app.config
     datos = seguimiento.vista(expediente)
+    # El correo no muestra tiempos: las atenciones interrumpidas solo se listan en la vista web
+    datos["pasos"] = [p for p in datos["pasos"] if p["estado"] != "interrumpido"]
     datos.update(
         enlace=f"{config['APP_BASE_URL']}/seguimiento/{expediente.token_seguimiento}",
         contacto=config.get("CONTACTO_MATRICULA") or "",
