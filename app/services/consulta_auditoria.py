@@ -179,7 +179,7 @@ VALORES = {
     "PLANIFICADA": "Planificada", "EN_ESPERA": "En espera", "EN_ATENCION": "En atención",
     "COMPLETADO": "Completado", "COMPLETADO_CON_OBSERVACIONES": "Completado con observaciones",
     "DERIVADA": "Derivada", "ABANDONADA": "Abandonó", "EN_CURSO": "En curso", "ABANDONO": "Abandonó",
-    "MATRICULADO": "Matriculado", "PROCESO_PENDIENTE": "Proceso pendiente", "ENVIADO": "Enviado", "ERROR": "Error",
+    "MATRICULADO": "Proceso terminado", "PROCESO_PENDIENTE": "Proceso pendiente", "ENVIADO": "Enviado", "ERROR": "Error",
 }
 
 

@@ -56,7 +56,7 @@ def test_menu_y_busqueda_para_todos(app, admin, proceso):
     respuesta = cliente.post("/ficha/buscar", data={"rut": "12.345.678-5"})
     assert respuesta.status_code == 302 and respuesta.headers["Location"] == f"/ficha/{exp.postulante_id}"
     html = texto(cliente.get(respuesta.headers["Location"]))
-    assert "Juan Andrés Pérez Soto" in html and "M-0001" in html and "No matriculado aún" in html
+    assert "Juan Andrés Pérez Soto" in html and "M-0001" in html and "Proceso en curso" in html
     assert "Becas" in html and "Atender" not in html  # Finanzas no actúa sobre Becas
 
 

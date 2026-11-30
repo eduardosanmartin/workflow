@@ -59,7 +59,7 @@
       {% if flujo %}
         {% if final_manual %}
         <label class="casilla"><input type="radio" name="accion" value="seguir" {% if accion == 'seguir' %}checked{% endif %}>
-          <span><strong>Cerrar matrícula manualmente:</strong> fase final de «{{ flujo }}». El postulante queda Matriculado.</span></label>
+          <span><strong>Cerrar matrícula manualmente:</strong> fase final de «{{ flujo }}». El postulante queda con «Proceso terminado».</span></label>
         <div class="subopciones">
           <label for="detalle_cierre">Detalle del cierre</label>
           <textarea id="detalle_cierre" name="detalle_cierre" rows="3" maxlength="2000"
@@ -89,7 +89,7 @@
       {% else %}
         {% if es_mnp %}
         <label class="casilla"><input type="radio" name="accion" value="seguir" {% if accion == 'seguir' %}checked{% endif %}>
-          <span><strong>Completar la matrícula:</strong> el postulante queda Matriculado.</span></label>
+          <span><strong>Completar la matrícula:</strong> el postulante queda con «Proceso terminado».</span></label>
         {% if not preguntar_dudas and temas %}
         <label class="casilla opcion-automatica"><input type="radio" name="accion" value="dudas" {% if accion == 'dudas' %}checked{% endif %}
                aria-describedby="ayuda-dudas">

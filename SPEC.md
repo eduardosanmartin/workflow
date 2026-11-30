@@ -7,6 +7,9 @@
 > - Con `preguntar_dudas = no`, ni el formulario QR (RF-10) ni la fase inicial (RF-14) preguntan por dudas: el postulante va directo a MNP. En MNP, el responsable marca en casillas los temas de duda del postulante; este visita esas consultas y vuelve a MNP (RF-14).
 > - La fase de cierre digital se crea con el nombre **"Admisión (MNP)"** (antes "MNP"; identificador `MNP` sin cambios). En esta especificación se sigue llamando MNP (RF-03).
 > - Seguimiento del postulante (RF-20): muestra el tiempo transcurrido en cada fase y el tiempo total.
+> - **Dashboard de gestión** para el Administrador y el Gestor (RF-18b): indicadores, cuellos de botella, tiempos por fase, hora, responsable y postulante, con filtros y gráficos.
+> - **"Proceso terminado" reemplaza a "Matriculado"** en todo lo que ven los usuarios y el postulante: seguimiento, ficha, bandeja, reportes, exportaciones, auditoría y correos. "No matriculado aún" pasa a ser **"Proceso en curso"**. El estado interno sigue siendo `MATRICULADO` (sin cambios en la base); en esta especificación, "Matriculado" equivale a "Proceso terminado".
+> - El correo final (RF-21) repite el recorrido del móvil: fases con ↷ las interrumpidas, el tiempo de cada una y el total.
 > - Auditoría: nueva acción `DERIVAR_POR_DUDAS` (RF-24). Modelo de datos: columna `proceso.preguntar_dudas` (migración 004).
 >
 > **Cambios v0.9 (alineación con lo construido):**
@@ -411,7 +414,7 @@ Un postulante puede tener **un solo expediente por proceso**.
 
 **RF-27 — Correcciones de la ruta.** El Gestor y el Administrador pueden corregir errores mientras el proceso está ACTIVO:
 - **Corregir la ruta:** agregar, quitar o reordenar fases de consulta `PLANIFICADA`.
-- **Reabrir la última atención completada:** vuelve a `EN_ESPERA`, y la atención que estaba en espera vuelve a `PLANIFICADA`. Solo se permite si esa atención aún no ha comenzado. Si se reabre la atención que dejó al expediente Matriculado (la de MNP o la de la fase final manual), el expediente vuelve a "No matriculado aún". El correo de matrícula no se reenvía automáticamente al volver a completarla, pero se puede reenviar a mano.
+- **Reabrir la última atención completada:** vuelve a `EN_ESPERA`, y la atención que estaba en espera vuelve a `PLANIFICADA`. Solo se permite si esa atención aún no ha comenzado. Si se reabre la atención que dejó al expediente Matriculado (la de MNP o la de la fase final manual), el expediente vuelve a "Proceso en curso". El correo de matrícula no se reenvía automáticamente al volver a completarla, pero se puede reenviar a mano.
 - La atención de la fase inicial no se reabre (RF-03).
 - En un flujo alternativo no se corrige la secuencia. Si el caso quedó en el flujo equivocado, se devuelve al flujo principal y, si corresponde, se deriva a otro flujo alternativo (RF-29).
 - Toda corrección exige un motivo y queda auditada.
@@ -490,6 +493,14 @@ Cierre manual:
 
 ### 5.7 Seguimiento del postulante y correo
 
+**RF-18b — Dashboard de gestión** (`/reportes/dashboard`, Administrador y Gestor). Una pantalla con indicadores y gráficos para detectar cuellos de botella y medir tiempos, sin librerías externas (gráficos SVG generados por el servidor):
+- **Filtros** en una fila, que se aplican al cambiar: proceso, fechas (día de inicio del expediente), fase, responsable, carrera, tipo de ruta y vía de inicio (QR o staff). Un clic en la barra de una fase o de un responsable filtra todo el dashboard. *"Limpiar filtros"* vuelve a la vista completa.
+- **Indicadores:** expedientes, en espera y en atención ahora (con la espera actual más larga), procesos terminados (y su porcentaje), atenciones realizadas, espera mediana y atención mediana (con el valor bajo el que queda el 90 %), tiempo total mediano de los procesos terminados y abandonos.
+- **Cuello de botella:** aviso con la fase de mayor espera mediana (entre las que tienen al menos 3 atenciones) y la fase con la cola más larga en este momento. La fase se destaca en el detalle por fase.
+- **Gráficos y tablas:** tiempo mediano por fase (espera y atención apiladas); cola actual por fase; detalle por fase (atenciones, espera mediana y percentil 90, atención mediana, en espera ahora, espera actual más larga, responsables y abandonos); mapa de calor de la espera mediana por fase y hora de llegada; actividad por día (inicios, procesos terminados y abandonos); llegadas y atenciones por hora; distribución del tiempo total de los procesos terminados; estado y tipo de ruta; atenciones por responsable; y los 25 postulantes con mayor tiempo total (espera y atención sumadas, con enlace a su ficha).
+- **Definiciones** iguales a las de los reportes: espera, desde que llega a la fase hasta que lo atienden; atención, desde «Atender» hasta que termina (no cuentan las finalizadas sin «Atender»); tiempo total, desde la llegada a la fase inicial hasta «Proceso terminado», o hasta ahora. Las atenciones instantáneas de los inicios por staff cuentan como atenciones, pero no entran en las estadísticas de tiempo.
+- Cada marca muestra su detalle al pasar el mouse o con el foco del teclado. Se puede actualizar sola cada minuto (opción que recuerda cada navegador).
+
 **RF-19 — Número de atención.** Correlativo **por proceso**, sin reinicio diario, con el prefijo configurado en el proceso (ej.: `M-0001`, `M-0002`, …). Es único dentro del proceso (`UNIQUE(proceso_id, numero_atencion)`) y se asigna dentro de la transacción de creación del expediente, bloqueando el contador del proceso para evitar duplicados. Internamente se guarda la fecha y hora de asignación (`expediente.creado_en`), que se usa en estadísticas y reportes (inicios por día, por hora, etc.). Se muestra al usuario del staff, en la vista de seguimiento y en el correo.
 
 **RF-20 — Vista de seguimiento del postulante (enlace único).** Se accede mediante una URL personal con un token aleatorio de al menos 128 bits, no adivinable (ej.: `/seguimiento/{token}`). Es la misma URL que llega por correo y a la que redirige el QR. La vista muestra:
@@ -505,8 +516,8 @@ Cierre manual:
 - El **tiempo total** del proceso: desde que quedó en espera en la fase inicial hasta que quedó Matriculado o en pausa, o hasta ahora si sigue en curso.
 - Los tiempos en curso avanzan solos en el teléfono, cada 15 s, a partir de lo que informó el servidor (no dependen de la hora del teléfono). Formato: *"menos de 1 min"*, *"12 min"*, *"1 h 05 min"*.
 - Un mensaje persistente (fijo en pantalla):
-  - 🔴 **"No matriculado aún"**, en rojo, mientras no quede matriculado.
-  - 🟢 **"Matriculado"**, en verde, cuando completa MNP o la fase final de un flujo alternativo.
+  - 🔴 **"Proceso en curso"**, en rojo, mientras no termine su proceso.
+  - 🟢 **"Proceso terminado"**, en verde, cuando completa MNP o la fase final de un flujo alternativo.
 
 Comportamiento:
 - La vista se actualiza automáticamente **cada 10 segundos**, sin recargar a mano. La consulta es liviana: compara una firma del estado del recorrido y de los llamados del expediente, y solo arma la vista cuando cambió, para soportar el volumen de RNF-04. Así, un llamado a un módulo también se refleja en el móvil en 10 s o menos.
@@ -516,7 +527,7 @@ Comportamiento:
 
 **Cuándo se envía:**
 - **Correo de inicio:** automáticamente al crear el expediente (RF-11), por cualquiera de las dos vías.
-- **Correo de matrícula completada:** automáticamente cuando el expediente pasa a **Matriculado** (RF-16), es decir, al completarse MNP o la fase final manual de un flujo alternativo (RF-29). Incluye el resumen final con las fases recorridas y el enlace de seguimiento. Si después se reabre la atención que lo dejó Matriculado y se vuelve a completar (RF-27), el correo **no** se reenvía automáticamente; se puede reenviar a mano.
+- **Correo de matrícula completada:** automáticamente cuando el expediente pasa a **Matriculado** (RF-16), es decir, al completarse MNP o la fase final manual de un flujo alternativo (RF-29). Su asunto y su texto informan **"Proceso terminado"**. Incluye el resumen final con las **mismas fases que muestra la vista de seguimiento** (RF-20), incluidas las atenciones interrumpidas (↷), el tiempo de cada fase y el tiempo total, y el enlace de seguimiento. Los correos enviados mientras el proceso sigue en curso no muestran tiempos ni atenciones interrumpidas. Si después se reabre la atención que lo dejó Matriculado y se vuelve a completar (RF-27), el correo **no** se reenvía automáticamente; se puede reenviar a mano.
 - **Reenvío manual:** desde la ficha del postulante, cualquier rol puede reenviarlo con el botón *"Reenviar enlace"*.
 - **Reenvío por QR:** cuando el postulante ya tiene expediente (RF-10, paso 4).
 
@@ -1209,6 +1220,9 @@ stateDiagram-v2
 **Reportería**
 - [ ] El reporte de estado distingue pendientes, matriculados y matriculados con observaciones, y los matriculados por cierre digital (MNP) y por cierre manual, por flujo alternativo.
 - [ ] El reporte de postulantes en espera muestra, por fase, el tiempo que lleva esperando cada uno.
+- [ ] Solo el Administrador y el Gestor abren el dashboard. Sus indicadores, tiempos por fase, cola actual, mapa de calor, actividad, distribución, responsables y postulantes reflejan los recorridos, y los inicios por staff no distorsionan los tiempos.
+- [ ] El dashboard señala como cuello de botella la fase de mayor espera mediana con al menos 3 atenciones.
+- [ ] Los filtros del dashboard (fechas, fase, responsable, carrera, ruta y vía) acotan los datos, y un clic en una fase o un responsable filtra todo el dashboard.
 - [ ] El reporte de atención por fase muestra la cantidad de atenciones y los tiempos de espera y de atención (promedio, mediana y máximo), por fase y por responsable.
 
 **Datos y carga masiva**
@@ -1226,6 +1240,8 @@ stateDiagram-v2
 **Correo y seguimiento**
 - [ ] Al crear un expediente, por cualquier vía, se envía un correo al `correo_personal` con el resumen y el enlace de seguimiento, y el envío queda registrado.
 - [ ] Al quedar Matriculado, por cierre digital o manual, se envía una única vez el correo de matrícula completada.
+- [ ] El correo final informa "Proceso terminado" y lista las mismas fases que la vista de seguimiento, con las interrumpidas, el tiempo de cada fase y el total; los correos en curso no muestran tiempos.
+- [ ] Ninguna pantalla, reporte, exportación ni correo muestra "Matriculado" ni "No matriculado aún": se informa "Proceso terminado" y "Proceso en curso".
 - [ ] Los correos salen desde la cuenta configurada en `SMTP_FROM_EMAIL` (no-reply).
 - [ ] Si el SMTP falla, el expediente se crea igual y el envío queda con estado `ERROR`, visible en la ficha.
 - [ ] El enlace del correo y el de la redirección del QR son el mismo para un mismo expediente.

@@ -2,13 +2,14 @@
 
 Hola, {{ primer_nombre }}.
 {% if matriculado %}
-¡Ya estás matriculado! Completaste tu proceso de matrícula.
+Proceso terminado: completaste tu proceso de matrícula.
 
 Tu número de atención fue: {{ numero }}
 
 Fases recorridas:
-{% for paso in pasos %}  ✓ {{ paso.fase }}
-{% endfor %}{% else %}
+{% for paso in pasos %}  {{ {'hecho': '✓', 'interrumpido': '↷'}.get(paso.estado, '○') }} {{ paso.fase }}{% if paso.estado == 'interrumpido' %} (interrumpida){% endif %}{% if paso.tiempo %}: {{ paso.tiempo.texto }}{% endif %}
+{% endfor %}{% if total %}  Tiempo total: {{ total.texto }}
+{% endif %}{% else %}
 Tu número de atención es: {{ numero }}
 {% if en_pausa %}
 Tu atención quedó en pausa. Acércate a un punto de atención para retomarla.

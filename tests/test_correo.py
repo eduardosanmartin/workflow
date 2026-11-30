@@ -88,15 +88,42 @@ def test_falla_del_smtp_queda_registrada(admin, proceso, monkeypatch):
 
 # ── Correo de matrícula completada ──
 
+def test_correo_final_repite_el_recorrido_del_movil_con_interrumpidas_y_tiempos(admin, proceso, smtp):
+    from app.services import bandeja, seguimiento
+    from tests.test_bandeja import version
+    expediente = iniciar(admin, ahora=T0)
+    bandeja.atender(expediente.id, version(expediente), admin, ahora=T0 + timedelta(minutes=2))
+    finalizar(expediente, admin, ahora=T0 + timedelta(minutes=9), accion="derivar", resultado="",
+              destino=str(fase(proceso, "FIN").id))
+    finalizar(expediente, admin, ahora=T0 + timedelta(minutes=14), sin_atender="on")   # Finanzas
+    finalizar(expediente, admin, ahora=T0 + timedelta(minutes=80), sin_atender="on")   # MNP: termina
+    texto, html = cuerpos(smtp[-1])
+    lineas = [linea.strip() for linea in texto.splitlines()]
+    assert lineas[lineas.index("Fases recorridas:") + 1:][:5] == [
+        "✓ Iniciado: menos de 1 min", "↷ Admisión (MNP) (interrumpida): 9 min", "✓ Finanzas: 5 min",
+        "✓ Admisión (MNP): 1 h 06 min", "Tiempo total: 1 h 20 min"]
+    assert "· interrumpida" in html and "1 h 06 min" in html and "Tiempo total" in html and "1 h 20 min" in html
+    # Las mismas fases que el móvil, en el mismo orden
+    vista = seguimiento.vista(m.Expediente.get_by_id(expediente.id))
+    assert [(p["fase"], p["tiempo"]["texto"]) for p in vista["pasos"]] == [
+        ("Iniciado", "menos de 1 min"), ("Admisión (MNP)", "9 min"), ("Finanzas", "5 min"), ("Admisión (MNP)", "1 h 06 min")]
+
+
+def test_correo_en_curso_no_muestra_tiempos(admin, proceso, smtp):
+    iniciar(admin)
+    texto, html = cuerpos(smtp[-1])
+    assert "Tiempo total" not in texto and "Tiempo total" not in html and "min" not in texto
+
+
 def test_correo_de_matricula_completada_una_sola_vez(admin, proceso, smtp):
     expediente = iniciar(admin)
     finalizar(expediente, admin, sin_atender="on")  # MNP completado
     [envio] = envios(expediente, "MATRICULADO")
     assert envio.estado == "ENVIADO" and envio.enviado_por_id is None
     texto, html = cuerpos(smtp[-1])
-    assert "Matriculado" in smtp[-1]["Subject"]
+    assert "Proceso terminado" in smtp[-1]["Subject"]
     for cuerpo in (texto, html):
-        assert "Ya estás matriculado" in cuerpo and "✓ Admisión (MNP)" in cuerpo.replace("&#10003;", "✓")
+        assert "Proceso terminado" in cuerpo and "✓ Admisión (MNP)" in cuerpo.replace("&#10003;", "✓")
         assert "Dirígete" not in cuerpo
 
     # Se reabre MNP y se vuelve a completar: no se reenvía automáticamente
@@ -171,7 +198,7 @@ def test_reenvio_de_matriculado_lleva_el_resumen_final(admin, proceso, smtp):
     finalizar(expediente, admin, sin_atender="on")
     correo.reenviar(expediente.id, admin, ahora=T0)
     texto, _ = cuerpos(smtp[-1])
-    assert "Ya estás matriculado" in texto
+    assert "Proceso terminado" in texto
 
 
 def test_historial_de_correos_en_la_ficha(admin, proceso, smtp):

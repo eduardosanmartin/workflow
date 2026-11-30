@@ -463,7 +463,7 @@ class Recorrido:
     def _exigir_actual(self):
         self._exigir_proceso_activo()
         if self.estado == MATRICULADO:
-            raise ReglaVioladaError("El postulante ya está matriculado")
+            raise ReglaVioladaError("El postulante ya terminó su proceso")
         actual = self.actual
         if actual is None:
             raise ReglaVioladaError("El expediente no tiene una atención en curso")

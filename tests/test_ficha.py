@@ -49,7 +49,7 @@ def test_ficha_con_recorrido_y_fase_actual(admin, proceso):
     vista = ficha.ver(expediente.postulante_id, becas, ahora=T0 + timedelta(minutes=12))
     assert vista["postulante"].rut == "12345678-5" and vista["carreras"] == ["Enfermería"]
     exp = vista["expedientes"][0]
-    assert exp["numero"] == "M-0001" and exp["estado"] == "No matriculado aún" and exp["flujo"] is None
+    assert exp["numero"] == "M-0001" and exp["estado"] == "Proceso en curso" and exp["flujo"] is None
     assert exp["actual"] == {"fase": "Becas", "estado": "En atención", "transcurrido": "10 min"}
     assert exp["siguiente"] == "Finanzas"
     filas = exp["atenciones"]
@@ -82,7 +82,7 @@ def test_matriculado_con_observaciones(admin, proceso):
     expediente = iniciar(admin)
     finalizar(expediente, admin, sin_atender="on", resultado="observaciones", observacion="Pagaré pendiente")
     exp = ficha.ver(expediente.postulante_id, admin)["expedientes"][0]
-    assert exp["estado"] == "Matriculado con observaciones" and exp["actual"] is None
+    assert exp["estado"] == "Proceso terminado con observaciones" and exp["actual"] is None
     assert exp["atenciones"][-1]["observacion"] == "Pagaré pendiente"
     assert exp["atenciones"][-1]["sin_tiempo_atencion"]
 

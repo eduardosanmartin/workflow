@@ -6,7 +6,7 @@
 <section class="tarjeta angosta">
   <h1>¿Reabrir {{ exp.a_reabrir.fase }} de {{ exp.numero }}?</h1>
   <p>La atención vuelve a quedar en espera{% if exp.actual %} y {{ exp.actual.fase }} vuelve a quedar planificada{% endif %}.
-    {% if exp.estado_codigo == 'MATRICULADO' %}<strong>El expediente vuelve a «No matriculado aún».</strong>{% endif %}</p>
+    {% if exp.estado_codigo == 'MATRICULADO' %}<strong>El expediente vuelve a «Proceso en curso».</strong>{% endif %}</p>
   <form method="post" action="{{ url_for('ficha.reabrir', expediente_id=exp.expediente.id) }}">
     {{ ui.csrf() }}
     <input type="hidden" name="atencion" value="{{ exp.a_reabrir.id }}">

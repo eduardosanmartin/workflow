@@ -227,7 +227,7 @@ def test_finalizar_sin_atender_exige_confirmacion(admin, proceso):
 def test_finalizar_mnp_matricula(admin, proceso):
     expediente = iniciar(admin)
     mensaje = finalizar(expediente, admin, sin_atender="on")
-    assert mensaje == "M-0001 quedó Matriculado"
+    assert mensaje == "M-0001: Proceso terminado"
     expediente = m.Expediente.get_by_id(expediente.id)
     assert expediente.estado == wf.MATRICULADO and expediente.tipo_cierre == wf.DIGITAL
     assert auditorias("FINALIZAR_ATENCION")[0].valor_nuevo["estado"] == wf.MATRICULADO
@@ -308,7 +308,7 @@ def test_flujo_alternativo_sigue_su_secuencia_y_cierra_manual(admin, proceso):
     with pytest.raises(ReglaVioladaError, match="Confirme"):
         finalizar(expediente, admin, sin_atender="on", detalle_cierre="Boleta 123")
     mensaje = finalizar(expediente, admin, sin_atender="on", detalle_cierre="Boleta 123", confirmar_cierre="on")
-    assert mensaje == "M-0001 quedó Matriculado (cierre manual)"
+    assert mensaje == "M-0001: Proceso terminado (cierre manual)"
     expediente = m.Expediente.get_by_id(expediente.id)
     assert expediente.estado == wf.MATRICULADO and expediente.tipo_cierre == wf.MANUAL
     assert auditorias("CIERRE_MANUAL")[0].valor_nuevo["detalle_cierre"] == "Boleta 123"
