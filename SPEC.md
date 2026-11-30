@@ -6,6 +6,7 @@
 > - Nuevo atributo del proceso `preguntar_dudas` (sí/no, **por defecto sí**), que edita el Administrador (RF-01).
 > - Con `preguntar_dudas = no`, ni el formulario QR (RF-10) ni la fase inicial (RF-14) preguntan por dudas: el postulante va directo a MNP. En MNP, el responsable marca en casillas los temas de duda del postulante; este visita esas consultas y vuelve a MNP (RF-14).
 > - La fase de cierre digital se crea con el nombre **"Admisión (MNP)"** (antes "MNP"; identificador `MNP` sin cambios). En esta especificación se sigue llamando MNP (RF-03).
+> - Seguimiento del postulante (RF-20): muestra el tiempo transcurrido en cada fase y el tiempo total.
 > - Auditoría: nueva acción `DERIVAR_POR_DUDAS` (RF-24). Modelo de datos: columna `proceso.preguntar_dudas` (migración 004).
 >
 > **Cambios v0.9 (alineación con lo construido):**
@@ -499,6 +500,10 @@ Cierre manual:
   - La **fase actual**, destacada, con una instrucción clara: *"Dirígete a: Becas"* si está `EN_ESPERA`, o *"Estás siendo atendido en: Becas"* si está `EN_ATENCION`. Si lo llamaron a un módulo, se agrega: *"Dirígete a: Becas, Módulo 3"*; en atención, el módulo del último llamado o, si lo atendieron sin llamarlo, el de quien lo atiende.
   - La **fase siguiente** y el resto de la ruta planificada.
   - No se muestran las fases de consulta que no están en su ruta, ni las observaciones internas, ni los nombres de los responsables.
+  - El **tiempo transcurrido en cada fase** completada o actual: desde que quedó en espera en ella hasta que terminó su atención (espera más atención), o hasta ahora si es la fase actual.
+  - Las **atenciones interrumpidas** («Derivar ahora») se muestran con ↷, la indicación *"interrumpida"* y su tiempo, para que la suma de las fases cuadre con el total. El correo no las lista.
+- El **tiempo total** del proceso: desde que quedó en espera en la fase inicial hasta que quedó Matriculado o en pausa, o hasta ahora si sigue en curso.
+- Los tiempos en curso avanzan solos en el teléfono, cada 15 s, a partir de lo que informó el servidor (no dependen de la hora del teléfono). Formato: *"menos de 1 min"*, *"12 min"*, *"1 h 05 min"*.
 - Un mensaje persistente (fijo en pantalla):
   - 🔴 **"No matriculado aún"**, en rojo, mientras no quede matriculado.
   - 🟢 **"Matriculado"**, en verde, cuando completa MNP o la fase final de un flujo alternativo.
@@ -1226,6 +1231,7 @@ stateDiagram-v2
 - [ ] El enlace del correo y el de la redirección del QR son el mismo para un mismo expediente.
 - [ ] La vista de seguimiento no muestra RUT, teléfono, correo, observaciones ni nombres de responsables.
 - [ ] La vista de seguimiento muestra las fases completadas, la actual y la siguiente, y refleja una derivación en 10 s o menos.
+- [ ] La vista de seguimiento muestra el tiempo de cada fase (espera más atención; la actual, hasta ahora) y el total, que se detiene al quedar Matriculado y lista las atenciones interrumpidas con su tiempo (el correo no); los tiempos en curso avanzan solos.
 
 **Cierre y conservación de datos**
 - [ ] Al cerrar el proceso, los expedientes que no quedaron Matriculados quedan con estado "Proceso pendiente", con la fase en que quedaron detenidos, y en solo lectura.

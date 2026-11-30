@@ -8,14 +8,14 @@ import hashlib
 
 from app import models as m
 from app.db import db
-from app.services import llamados, recorridos
+from app.services import llamados, recorridos, tiempo
 from app.services import workflow as wf
 from app.services.inicio import datos_de, nombres_de_carrera, numero_visible
 from app.services.postulantes import CARRERAS
 
-# Atenciones que no se muestran: la fase interrumpida vuelve a planificarse más adelante,
-# y el abandono se informa con un mensaje propio
-_OCULTAS = (wf.DERIVADA, wf.ABANDONADA)
+# Atenciones que no se muestran: el abandono se informa con un mensaje propio. Las
+# interrumpidas («Derivar ahora») sí se muestran, con su tiempo, para que cuadre con el total.
+_OCULTAS = (wf.ABANDONADA,)
 
 
 # RNF-04: el sondeo cada 10 s de miles de postulantes resuelve con una sola consulta si algo
@@ -53,7 +53,25 @@ def por_token(token):
     return m.Expediente.get_or_none(m.Expediente.token_seguimiento == token)
 
 
-def vista(expediente) -> dict:
+def _transcurrido(desde, hasta, ahora):
+    """Segundos entre `desde` y `hasta` (o `ahora`, si sigue en curso), y si sigue en curso."""
+    if desde is None:
+        return None, False
+    en_curso = hasta is None
+    return max(0, int(((hasta or ahora) - desde).total_seconds())), en_curso
+
+
+def _tiempo(segundos, en_curso):
+    if segundos is None:
+        return None
+    return {"texto": tiempo.duracion(segundos), "segundos": segundos, "en_curso": en_curso}
+
+
+def vista(expediente, ahora=None) -> dict:
+    """`pasos` lleva el tiempo de cada fase (desde que quedó en espera hasta que terminó su
+    atención, o hasta ahora si es la actual) y `total`, el tiempo desde el inicio del proceso
+    hasta la matrícula, o hasta ahora. Los que siguen en curso avanzan en el teléfono."""
+    ahora = ahora or m.ahora()
     proceso = m.Proceso.get_by_id(expediente.proceso_id)
     if proceso.estado == "CERRADO":
         return {"finalizado": True}
@@ -65,13 +83,24 @@ def vista(expediente) -> dict:
     for atencion in recorrido.ruta:
         if atencion.estado in _OCULTAS:
             continue
-        if atencion.estado in wf.ESTADOS_COMPLETOS:
+        if atencion.estado == wf.DERIVADA:
+            estado = "interrumpido"
+        elif atencion.estado in wf.ESTADOS_COMPLETOS:
             estado = "hecho"
         elif atencion.estado in wf.ESTADOS_ACTIVOS:
             estado = "actual"
         else:
             estado = "pendiente"
-        pasos.append({"fase": recorrido.estructura.fase(atencion.fase_id).nombre, "estado": estado})
+        segundos, en_curso = _transcurrido(atencion.en_espera_desde, atencion.fin_atencion, ahora)
+        pasos.append({"fase": recorrido.estructura.fase(atencion.fase_id).nombre, "estado": estado,
+                      "tiempo": _tiempo(segundos, en_curso)})
+
+    inicios = [a.en_espera_desde for a in recorrido.ruta if a.en_espera_desde is not None]
+    fines = [a.fin_atencion for a in recorrido.ruta if a.fin_atencion is not None]
+    total = None
+    if inicios:
+        sigue = recorrido.actual is not None
+        total = _tiempo(*_transcurrido(min(inicios), None if sigue else max(fines, default=ahora), ahora))
 
     actual = recorrido.actual
     instruccion = None
@@ -89,6 +118,7 @@ def vista(expediente) -> dict:
         "primer_nombre": (postulante.nombres.split() or [""])[0],
         "carreras": nombres_de_carrera([datos[campo] for campo in CARRERAS]),
         "pasos": pasos,
+        "total": total,
         "instruccion": instruccion,
         "matriculado": expediente.estado == wf.MATRICULADO,
         "en_pausa": expediente.estado == wf.ABANDONO,

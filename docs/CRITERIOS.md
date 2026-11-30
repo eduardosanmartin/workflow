@@ -5,7 +5,7 @@ Revisión del 17-10-2026: **73 de 73 criterios cubiertos**. Todas las pruebas pa
 
 Revisión del 27-11-2026 (SPEC v0.9): se agregan los 15 criterios de la pantalla de llamados (RF-30). **88 de 88 criterios con prueba asociada.**
 
-Revisión del 30-11-2026 (SPEC v0.10): se agregan los 6 criterios de las preguntas de dudas configurables. **94 de 94 criterios con prueba asociada.**
+Revisión del 30-11-2026 (SPEC v0.10): se agregan los 6 criterios de las preguntas de dudas configurables y el de los tiempos en el seguimiento. **95 de 95 criterios con prueba asociada.**
 
 ## Permisos
 
@@ -141,6 +141,7 @@ Revisión del 30-11-2026 (SPEC v0.10): se agregan los 6 criterios de las pregunt
 | Si el SMTP falla, el expediente se crea y el envío queda ERROR en la ficha | `test_correo::test_falla_del_smtp_queda_registrada`, `test_correo::test_ficha_muestra_el_error_del_envio` |
 | Mismo enlace en el correo y en la redirección del QR | `test_criterios::test_el_enlace_del_correo_y_el_del_qr_son_el_mismo` |
 | El seguimiento no muestra datos personales, observaciones ni responsables | `test_inicio::test_vista_de_seguimiento_no_expone_datos_personales`, `test_inicio_pantallas::test_qr_rut_nuevo_redirige_al_seguimiento` |
+| Tiempo de cada fase y total; el total se detiene al matricular; las interrumpidas se listan con su tiempo (no en el correo); los en curso avanzan | `test_seguimiento_tiempos::test_fase_actual_cuenta_espera_y_atencion_hasta_ahora`, `test_seguimiento_tiempos::test_fases_terminadas_quedan_fijas_y_el_total_sigue`, `test_seguimiento_tiempos::test_matriculado_el_total_se_detiene_al_matricular`, `test_seguimiento_tiempos::test_la_fase_interrumpida_se_muestra_con_su_tiempo`, `test_seguimiento_tiempos::test_la_pagina_muestra_los_tiempos_y_marca_los_que_avanzan`, `test_seguimiento_tiempos::test_el_correo_no_lista_la_fase_interrumpida` |
 | Fases completadas, actual y siguiente; derivación en ≤ 10 s | `test_seguimiento_sondeo::test_la_pagina_trae_el_sondeo_y_su_firma`, `test_seguimiento_sondeo::test_un_cambio_del_recorrido_cambia_la_firma` |
 
 ## Cierre y conservación de datos
