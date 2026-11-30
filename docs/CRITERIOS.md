@@ -3,6 +3,8 @@
 Cada criterio de la §11 con la prueba automática que lo demuestra (`tests/<archivo>::<prueba>`).
 Revisión del 17-10-2026: **73 de 73 criterios cubiertos**. Todas las pruebas pasan.
 
+Revisión del 27-11-2026 (SPEC v0.9): se agregan los 15 criterios de la pantalla de llamados (RF-30). **88 de 88 criterios con prueba asociada.**
+
 ## Permisos
 
 | Criterio | Prueba |
@@ -73,6 +75,26 @@ Revisión del 17-10-2026: **73 de 73 criterios cubiertos**. Todas las pruebas pa
 | Cierre manual: Matriculado MANUAL, correo y "Matriculado" | `test_correo::test_correo_de_matricula_por_cierre_manual`, `test_bandeja::test_flujo_alternativo_sigue_su_secuencia_y_cierra_manual` |
 | El QR solo ofrece consultas con `mostrar_en_qr` | `test_inicio::test_qr_no_acepta_temas_no_ofrecidos`, `test_inicio_pantallas::test_qr_enmascarado_no_envia_los_datos_completos` |
 
+## Pantalla de llamados (RF-30)
+
+| Criterio | Prueba |
+|---|---|
+| El módulo se normaliza ("Módulo 4" → `4`) y se rechaza sobre 20 caracteres | `test_llamados::test_guardar_modulo_normaliza_y_valida` |
+| Sin módulo indicado no se puede llamar | `test_llamados::test_sin_modulo_no_puede_llamar` |
+| Al llamar, aparece en la pantalla con número, fase y módulo, y queda auditado | `test_llamados::test_llamar_aparece_en_pantalla_y_se_audita` |
+| El aviso se repite cada 30 s hasta 3 veces; luego sale de la pantalla y la bandeja muestra que no se presentó | `test_llamados::test_el_aviso_se_repite_cada_30_segundos_hasta_tres_veces`, `test_llamados::test_bandeja_muestra_el_llamado_y_cuando_no_se_presento` |
+| Volver a llamar reinicia los avisos | `test_llamados::test_volver_a_llamar_reinicia_los_avisos` |
+| Otro responsable no llama a quien tiene un llamado vigente | `test_llamados::test_otro_responsable_no_puede_llamar_a_quien_ya_fue_llamado` |
+| Solo llaman los responsables de la fase actual, el Gestor y el Administrador (403) | `test_llamados::test_solo_el_responsable_de_la_fase_actual_puede_llamar`, `test_llamados::test_bandeja_llamar_cancelar_y_modulo` |
+| No se llama a quien ya está en atención | `test_llamados::test_no_se_llama_a_quien_ya_esta_en_atencion` |
+| Atender cierra el llamado y muestra "En atención" con el módulo (o el de quien atiende, si no lo llamaron) | `test_llamados::test_atender_cierra_el_llamado_y_pasa_a_en_atencion_con_su_modulo`, `test_llamados::test_atendido_sin_llamar_muestra_el_modulo_de_quien_atiende` |
+| Cancelar lo quita de la pantalla y sigue en espera | `test_llamados::test_cancelar_deja_al_postulante_en_espera` |
+| "Abandonó" cierra el llamado | `test_llamados::test_abandono_cierra_el_llamado` |
+| Varios responsables de una fase llaman a módulos distintos | `test_llamados::test_varios_responsables_de_una_fase_llaman_a_modulos_distintos` |
+| Sin proceso ACTIVO, la pantalla lo indica | `test_llamados::test_pantalla_sin_proceso_activo` |
+| La pantalla es pública y sin datos personales | `test_llamados::test_pantalla_es_publica_y_sin_datos_personales` |
+| El móvil indica el módulo al ser llamado y en atención, y el sondeo de 10 s lo detecta | `test_llamados::test_el_movil_indica_el_modulo_al_ser_llamado`, `test_llamados::test_el_movil_indica_el_modulo_en_atencion`, `test_llamados::test_atendido_sin_llamar_el_movil_indica_el_modulo_de_quien_atiende` |
+
 ## Reportería
 
 | Criterio | Prueba |
@@ -124,7 +146,7 @@ Revisión del 17-10-2026: **73 de 73 criterios cubiertos**. Todas las pruebas pa
 | Criterio | Prueba |
 |---|---|
 | Con `must_change_password` no se accede a nada hasta cambiarla | `test_auth::test_must_change_password_bloquea_todas_las_pantallas` |
-| Cada acción genera exactamente un registro, que no se puede modificar | `test_criterios::test_cada_accion_genera_exactamente_un_registro`, `test_auditoria_consulta::test_todas_las_acciones_auditadas_tienen_nombre` (no hay ninguna ruta que edite o borre auditoría; la única excepción es la anonimización de RF-26) |
+| Cada acción genera exactamente un registro, que no se puede modificar | `test_criterios::test_cada_accion_genera_exactamente_un_registro`, `test_auditoria_consulta::test_todas_las_acciones_auditadas_tienen_nombre` (no hay ninguna ruta que edite o borre auditoría; las únicas excepciones son la anonimización de RF-26 y la eliminación puntual de un postulante por un operador del servidor, SPEC §15.4) |
 
 ## Rendimiento (RNF-04), medido
 
