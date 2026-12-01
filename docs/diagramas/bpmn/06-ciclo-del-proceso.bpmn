@@ -56,12 +56,12 @@
       <bpmn:outgoing>F_T_Activar_G_Valido</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:exclusiveGateway id="G_Valido" name="¿Configuración válida?">
-      <bpmn:documentation>Una fase inicial, una MNP, responsables en todas las fases y ningún otro proceso activo.</bpmn:documentation>
+      <bpmn:documentation>Una fase inicial (Recepción), una de cierre digital (Admisión), responsables en todas las fases y ningún otro proceso activo.</bpmn:documentation>
       <bpmn:incoming>F_T_Activar_G_Valido</bpmn:incoming>
       <bpmn:outgoing>F_G_Valido_M_Crear</bpmn:outgoing>
       <bpmn:outgoing>F_G_Valido_CA_Recorridos</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:callActivity id="CA_Recorridos" name="Recorridos de los postulantes (inicio, fases, matrícula)" calledElement="Proceso_General">
+    <bpmn:callActivity id="CA_Recorridos" name="Recorridos de los postulantes" calledElement="Proceso_General">
       <bpmn:incoming>F_G_Valido_CA_Recorridos</bpmn:incoming>
       <bpmn:outgoing>F_CA_Recorridos_T_Reportes</bpmn:outgoing>
       <bpmn:standardLoopCharacteristics id="Bucle_CA_Recorridos" />
@@ -74,7 +74,7 @@
       <bpmn:incoming>F_T_Reportes_T_Cerrar</bpmn:incoming>
       <bpmn:outgoing>F_T_Cerrar_T_Pendientes</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:serviceTask id="T_Pendientes" name="No matriculados → «Proceso pendiente»; calcular totales agregados">
+    <bpmn:serviceTask id="T_Pendientes" name="Los que no terminaron → «Proceso pendiente»; calcular totales agregados">
       <bpmn:incoming>F_T_Cerrar_T_Pendientes</bpmn:incoming>
       <bpmn:outgoing>F_T_Pendientes_T_Exportar</bpmn:outgoing>
     </bpmn:serviceTask>

@@ -1,0 +1,153 @@
+{
+  "portada": {
+    "titulo": "Sistema WorkFlow Matrícula",
+    "subtitulo": "Diagramas BPMN de la operación del sistema · UNACH · SPEC v0.11",
+    "nota": "Diagramas descriptivos en notación BPMN 2.0. Los carriles indican quién realiza cada paso (postulante, responsables de fase, Gestor o Administrador, y el sistema). Las actividades con borde grueso son llamadas a otro diagrama: «Atención en una fase» (4) y «Flujo alternativo» (5). Cada diagrama va seguido de una hoja con su narración. Los archivos .bpmn editables se abren en Camunda Modeler."
+  },
+  "diagramas": [
+    {
+      "archivo": "01-recorrido-general",
+      "titulo": "Recorrido general del postulante",
+      "subtitulo": "Del QR (o del staff, si no tiene teléfono) a Recepción, Admisión y «Proceso terminado».",
+      "proposito": "Muestra el recorrido completo de un postulante, de punta a punta: desde que llega a matrícula hasta que su proceso queda terminado. Las partes con más detalle están en los diagramas 2 a 5.",
+      "participantes": ["Postulante", "Responsable de Recepción", "Responsables de las fases de consulta", "Responsable de Admisión", "Sistema"],
+      "pasos": [
+        "El postulante llega a matrícula. **Si tiene teléfono** (la vía habitual), escanea el póster «Inicia aquí» y completa el formulario en su celular (diagrama 2). **Si no tiene teléfono**, un staff lo lleva a Recepción, donde un responsable ingresa su RUT y sus datos (diagrama 3).",
+        "En ambos casos, el sistema crea el expediente, le asigna un número de atención y envía un correo con su enlace personal de seguimiento.",
+        "Si inició por QR, queda en espera en **Recepción**. Un responsable lo atiende, lo orienta y lo deriva a Admisión. Si lo inició el staff, ya fue atendido en Recepción.",
+        "El postulante pasa a **Admisión**, la primera fase operativa (diagrama 4). Allí el responsable revisa con él si tiene dudas.",
+        "Si **no tiene dudas**, completa su matrícula en la plataforma Matrícula No Presencial (MNP), asistido en el tótem.",
+        "Si **tiene dudas**, Admisión lo deriva a las fases de consulta que necesite (diagrama 4). Al terminar cada consulta, se evalúa la fase siguiente y el postulante vuelve a Admisión para cerrar.",
+        "Si el caso **no puede cerrar en Admisión**, se deriva a un flujo alternativo (diagrama 5), que termina con un cierre manual o devuelve al postulante al flujo principal con una nueva ruta.",
+        "Al completarse la matrícula en Admisión, o al cerrarse manualmente en un flujo alternativo, el sistema marca el expediente como **«Proceso terminado»** y envía el correo. El postulante lo ve en su celular y su recorrido termina."
+      ],
+      "reglas": [
+        "Admisión siempre es la última fase de la ruta principal.",
+        "Durante todo el recorrido, el postulante sigue su avance con el enlace del correo, que le indica «Serás llamado desde: <fase>» y, al ser llamado, «Dirígete a: <fase>, Módulo n», con campanita y vibración si activó el aviso. Esa vista y las bandejas del staff se actualizan cada 10 segundos.",
+        "En cualquier fase, si el postulante se retira de la fila, el responsable marca «Abandonó». Su expediente se puede reactivar después.",
+        "Al cerrar el proceso de matrícula, los postulantes que no terminaron quedan en «Proceso pendiente».",
+        "Esta es la forma de operar con el proceso configurado para no preguntar las dudas al iniciar. Si las pregunta, el QR y Recepción arman la ruta con las consultas antes de llegar a Admisión."
+      ]
+    },
+    {
+      "archivo": "02-inicio-por-qr",
+      "titulo": "Inicio por QR",
+      "subtitulo": "Vía habitual: proceso activo, CAPTCHA, RUT existente o nuevo, datos enmascarados y reenvío del enlace.",
+      "proposito": "Describe cómo el propio postulante inicia su proceso desde el celular, escaneando el QR «Inicia aquí». Es la vía habitual: todos los postulantes con teléfono inician así y quedan en espera en Recepción.",
+      "participantes": ["Postulante (formulario público)", "Sistema"],
+      "pasos": [
+        "El postulante escanea el QR «Inicia aquí».",
+        "El sistema verifica que haya un proceso de matrícula activo. Si no lo hay, muestra «El proceso de matrícula no está abierto» y el recorrido termina.",
+        "El postulante ingresa su RUT y resuelve el CAPTCHA.",
+        "El sistema valida el CAPTCHA y el dígito verificador del RUT. Si alguno no es válido, el postulante lo corrige y vuelve a intentar.",
+        "Si el RUT **ya tiene un expediente** en el proceso activo, no se crea otro: el sistema reenvía el enlace de seguimiento al correo registrado, con un máximo de 3 reenvíos por hora.",
+        "Si el RUT **ya está registrado**, por ejemplo porque se cargó antes en una carga masiva, el sistema muestra sus datos enmascarados y pide solo los que faltan. Si es un RUT nuevo, muestra el formulario completo.",
+        "El postulante completa sus datos. Si el proceso pregunta las dudas al iniciar, también marca los temas en que tiene dudas, y con ellos se arma una ruta propuesta.",
+        "El sistema crea el expediente en espera en **«Recepción»**, le asigna un número de atención y envía el correo con el enlace. También deja planificada la fase Admisión (y las consultas que marcó, si corresponde).",
+        "El postulante ve en su celular su número y «Serás llamado desde: Recepción», y espera a que un responsable de Recepción lo llame."
+      ],
+      "reglas": [
+        "Con la opción «enmascarar datos» activa (lo predeterminado), la página nunca muestra los datos completos. Por ejemplo, se ve «Ju*** Pé***» o «j***@gmail.com».",
+        "Al iniciar, se bloquea el proceso activo: si llegan dos inicios simultáneos del mismo RUT, se crea un solo expediente.",
+        "El CAPTCHA usa Cloudflare Turnstile. Mientras no se configuren sus claves, el formulario funciona sin CAPTCHA.",
+        "El expediente queda registrado con origen público, para distinguirlo de los iniciados por el staff.",
+        "Si el postulante no tiene teléfono, el inicio lo hace el staff en Recepción (diagrama 3)."
+      ]
+    },
+    {
+      "archivo": "03-inicio-por-staff",
+      "titulo": "Inicio por staff",
+      "subtitulo": "Postulante sin teléfono: un responsable de «Recepción» inicia su proceso y le entrega su número.",
+      "proposito": "Describe cómo un responsable de «Recepción» inicia el proceso de un postulante que no tiene teléfono y que un staff llevó a Recepción, y cómo queda definida su ruta.",
+      "participantes": ["Responsable de Recepción", "Sistema"],
+      "pasos": [
+        "Un staff lleva a Recepción al postulante que no tiene teléfono.",
+        "El responsable ingresa su RUT.",
+        "Si el postulante **ya tiene un expediente** en el proceso activo, el sistema lo muestra y el responsable puede reenviarle el enlace de seguimiento. No se crea otro expediente.",
+        "Si el RUT **ya está registrado**, el responsable revisa y corrige sus datos, salvo el RUT. Si es nuevo, completa los datos del postulante.",
+        "**Forma habitual:** el proceso no pregunta las dudas al iniciar. La ruta queda directa, Recepción → Admisión, y las dudas se revisan en Admisión.",
+        "Si el proceso **sí pregunta las dudas al iniciar**, el responsable le pregunta «¿Tiene dudas?». Si no tiene, la ruta es directa a Admisión; si tiene, numera las fases de consulta en el orden en que debe recorrerlas, con Admisión siempre al final.",
+        "Si su caso **no puede terminar en Admisión**, el responsable elige el flujo alternativo que corresponde y su fase de entrada.",
+        "El sistema crea el expediente, le asigna un número de atención, envía el correo con el enlace de seguimiento y activa la primera fase de la ruta.",
+        "El responsable le entrega su número de atención."
+      ],
+      "reglas": [
+        "Solo si el proceso pregunta las dudas al iniciar: no se puede confirmar el inicio sin responder «¿Tiene dudas?».",
+        "Con el RUT precargado, el inicio por staff debería completarse en menos de un minuto.",
+        "En cualquier inicio, el sistema crea un solo expediente por RUT en el proceso activo.",
+        "También pueden iniciar procesos el Gestor y el Administrador. No se requiere el permiso de carga manual."
+      ]
+    },
+    {
+      "archivo": "04-atencion-en-una-fase",
+      "titulo": "Atención en una fase",
+      "subtitulo": "Trabajo en la bandeja de cualquier fase: llamar, atender, finalizar y sus salidas, abandono y reactivación.",
+      "proposito": "Describe el trabajo en la bandeja de cualquier fase, ya sea Recepción, Admisión, una consulta o una fase de un flujo alternativo: llamar, atender, finalizar y decidir cómo sigue el postulante, además del abandono y la reactivación.",
+      "participantes": ["Postulante", "Responsable de la fase", "Sistema"],
+      "pasos": [
+        "El postulante queda en espera en la fase. El sistema lo muestra en la bandeja de los responsables, por orden de llegada y con su tiempo de espera.",
+        "En su celular ve «Serás llamado desde: <fase>». El responsable lo **llama** a su módulo: la pantalla del hall anuncia su número y su celular cambia a «Dirígete a: <fase>, Módulo n», con campanita y vibración si activó el aviso.",
+        "Cuando se presenta, el responsable presiona «Atender». Con eso se registra el inicio de la atención, y en el celular del postulante aparece «Estás siendo atendido en: <fase>».",
+        "Al terminar, el responsable finaliza la atención como completada o con observaciones.",
+        "Luego decide cómo sigue el postulante. Puede **continuar la ruta**, y en ese momento agregar, quitar o reordenar las fases de consulta pendientes. Entonces el sistema activa la fase siguiente, con Admisión siempre al final.",
+        "En **Admisión**, si el postulante tiene dudas, el responsable marca los temas y el postulante visita esas consultas y vuelve a Admisión.",
+        "Puede **derivarlo ahora** a otra fase. La atención actual queda como derivada y esa fase se vuelve a planificar para más adelante.",
+        "Puede **derivarlo a un flujo alternativo**, que sigue en el diagrama 5.",
+        "Si está en Admisión, puede **completar la matrícula**. El sistema marca el expediente como «Proceso terminado» y envía el correo.",
+        "Si el postulante no se presenta o se retira de la fila, el responsable marca «Abandonó». El sistema lo saca de la fila, y su seguimiento muestra «en pausa».",
+        "Si vuelve, un responsable lo reactiva desde su ficha, en la misma fase o en otra, y el postulante regresa a la bandeja. Si en cambio se cierra el proceso, queda en «Proceso pendiente»."
+      ],
+      "reglas": [
+        "Cada atención registra tres momentos: la llegada a la fila, el inicio (al presionar «Atender») y el fin. Con ellos se calculan el tiempo de espera y el tiempo de atención.",
+        "Si se finaliza sin haber presionado «Atender», el sistema pide confirmar. La atención queda con el inicio igual al fin y se cuenta como «sin tiempo de atención» en los reportes.",
+        "Si no se presenta, el llamado se repite cada 30 segundos, hasta 3 veces. Luego el responsable puede volver a llamarlo o marcar «Abandonó».",
+        "Solo pueden actuar los responsables de la fase actual del expediente, más el Gestor y el Administrador. El sistema rechaza cualquier acción sobre una atención que no sea la actual.",
+        "El Gestor y el Administrador también pueden corregir la ruta, indicando un motivo, y reabrir la última atención completada si la siguiente todavía no comenzó."
+      ]
+    },
+    {
+      "archivo": "05-flujo-alternativo",
+      "titulo": "Flujo alternativo",
+      "subtitulo": "Secuencia fija, cierre manual con detalle obligatorio o devolución al flujo principal.",
+      "proposito": "Describe el recorrido de los casos que no pueden cerrar en Admisión, por ejemplo cuando la matrícula se paga en efectivo y el contrato se firma en papel. Se recorre una secuencia fija de fases y se termina con un cierre manual, o el postulante vuelve al flujo principal.",
+      "participantes": ["Postulante", "Responsable de la fase del flujo", "Sistema"],
+      "pasos": [
+        "El postulante es derivado al flujo alternativo en su fase de entrada. La derivación suele venir de Admisión, pero puede venir de cualquier fase del flujo principal o del inicio.",
+        "El sistema quita Admisión y las fases que estaban planificadas en el flujo principal.",
+        "El postulante espera en la fase del flujo y el responsable lo atiende.",
+        "El responsable evalúa si el caso sigue siendo manual. Si ya no lo es, lo **devuelve al flujo principal**, indicando un motivo y una nueva ruta. El sistema quita las fases del flujo, y la nueva ruta termina en Admisión.",
+        "Si el caso sigue siendo manual y la fase no es la final, el sistema lo pasa a la fase siguiente del flujo, siempre en el orden fijo.",
+        "En la fase final, el responsable **cierra la matrícula manualmente**. Para eso debe ingresar un detalle obligatorio, como el número de boleta.",
+        "El sistema marca el expediente como «Proceso terminado», con cierre manual, y envía el correo."
+      ],
+      "reglas": [
+        "Dentro del flujo no se agregan, quitan ni reordenan fases, y tampoco se puede derivar a otra fase.",
+        "En las fases del flujo siguen aplicando la bandeja, el llamado al módulo, el botón «Atender», los tiempos de espera y de atención, y el abandono con su reactivación.",
+        "En la bandeja se muestra el nombre del flujo. En la fase final, el botón «Finalizar» se reemplaza por «Cerrar matrícula manualmente»."
+      ]
+    },
+    {
+      "archivo": "06-ciclo-del-proceso",
+      "titulo": "Ciclo del proceso de matrícula",
+      "subtitulo": "Configuración, carga de postulantes, activación, operación, cierre y eliminación de datos.",
+      "proposito": "Describe el ciclo de vida de un proceso de matrícula: su configuración, la operación con los postulantes, el cierre y la eliminación de los datos personales al terminar el período.",
+      "participantes": ["Administrador", "Gestor o Administrador", "Staff y postulantes", "Sistema"],
+      "pasos": [
+        "Al comenzar un nuevo período de matrícula, el Administrador crea el proceso, que queda en estado borrador con sus fases de sistema, **Recepción** y **Admisión**, y agrega sus fases de consulta y sus flujos alternativos.",
+        "El Administrador crea los usuarios y asigna los responsables de cada fase.",
+        "El Gestor o el Administrador carga a los postulantes, de forma masiva o manual, y el catálogo de carreras.",
+        "El Administrador activa el proceso. El sistema valida la configuración y, si encuentra algún problema, hay que corregirlo antes de volver a intentar.",
+        "Con el proceso activo, cada postulante hace su recorrido: inicio por QR o por staff, Recepción, Admisión y, si corresponde, consultas o flujo alternativo, como se muestra en el diagrama 1.",
+        "Mientras tanto, el Gestor y el Administrador siguen la operación con el dashboard, los reportes y la auditoría.",
+        "Al terminar el período, el Administrador cierra el proceso. El sistema deja en «Proceso pendiente» a los postulantes que no terminaron y calcula los totales agregados del proceso.",
+        "Antes de la fecha de eliminación, el Gestor exporta los reportes que necesite conservar. El panel avisa con 30 días de anticipación.",
+        "Al llegar esa fecha (por defecto, el 30 de noviembre), el sistema elimina los expedientes y los datos personales, y anonimiza la auditoría. Solo se conservan los totales agregados."
+      ],
+      "reglas": [
+        "Si llega la fecha de eliminación y el proceso sigue activo, no se elimina nada y el Administrador recibe una alerta.",
+        "Solo puede haber un proceso activo a la vez.",
+        "Se conservan la configuración del proceso, los usuarios del staff, el catálogo de carreras y los totales agregados: terminados y pendientes, por carrera y por fase. Así quedan estadísticas sin datos personales."
+      ]
+    }
+  ]
+}

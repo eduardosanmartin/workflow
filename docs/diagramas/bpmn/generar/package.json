@@ -1,0 +1,8 @@
+{
+  "name": "generar-bpmn",
+  "private": true,
+  "description": "Genera los PNG y los PDF de los diagramas BPMN (ver README.md)",
+  "dependencies": {
+    "bpmn-js": "17.11.1"
+  }
+}

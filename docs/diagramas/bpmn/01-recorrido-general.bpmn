@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool_General" name="Sistema WorkFlow Matrícula" processRef="Proceso_General" />
   </bpmn:collaboration>
   <bpmn:process id="Proceso_General" name="Recorrido del postulante (visión general)" isExecutable="false">
-    <bpmn:documentation>Recorrido completo del postulante en el proceso de matrícula activo: inicio por QR o por staff, fases de consulta, MNP (cierre digital) o flujo alternativo (cierre manual). Los subprocesos se detallan en los diagramas 02 a 05.</bpmn:documentation>
+    <bpmn:documentation>Recorrido completo del postulante en el proceso de matrícula activo: inicio por QR (o por staff si no tiene teléfono), Recepción, Admisión (primera fase operativa y cierre digital), fases de consulta o flujo alternativo (cierre manual). Los subprocesos se detallan en los diagramas 02 a 05.</bpmn:documentation>
     <bpmn:laneSet id="Carriles_General">
       <bpmn:lane id="L_Post" name="Postulante">
         <bpmn:flowNodeRef>Inicio</bpmn:flowNodeRef>
@@ -13,7 +13,7 @@
         <bpmn:flowNodeRef>T_Ver</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Fin_Post</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="L_Ini" name="Responsable de Iniciado">
+      <bpmn:lane id="L_Ini" name="Responsable de Recepción">
         <bpmn:flowNodeRef>T_Staff</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>G_Qr</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>T_Confirmar</bpmn:flowNodeRef>
@@ -26,7 +26,7 @@
         <bpmn:flowNodeRef>CA_Flujo</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>G_Flujo</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="L_Mnp" name="Responsable de MNP">
+      <bpmn:lane id="L_Mnp" name="Responsable de Admisión">
         <bpmn:flowNodeRef>T_Mnp</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>G_Mnp</bpmn:flowNodeRef>
       </bpmn:lane>
@@ -42,7 +42,7 @@
     <bpmn:startEvent id="Inicio" name="Llega a matrícula">
       <bpmn:outgoing>F_Inicio_G_Via</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:exclusiveGateway id="G_Via" name="¿Cómo inicia?">
+    <bpmn:exclusiveGateway id="G_Via" name="¿Tiene teléfono?">
       <bpmn:incoming>F_Inicio_G_Via</bpmn:incoming>
       <bpmn:outgoing>F_G_Via_T_Qr</bpmn:outgoing>
       <bpmn:outgoing>F_G_Via_T_Staff</bpmn:outgoing>
@@ -51,7 +51,7 @@
       <bpmn:incoming>F_G_Via_T_Qr</bpmn:incoming>
       <bpmn:outgoing>F_T_Qr_M_Inicio</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:userTask id="T_Staff" name="Iniciar proceso: RUT, datos y ruta (¿tiene dudas?)">
+    <bpmn:userTask id="T_Staff" name="Iniciar su proceso en Recepción: RUT y datos">
       <bpmn:incoming>F_G_Via_T_Staff</bpmn:incoming>
       <bpmn:outgoing>F_T_Staff_M_Inicio</bpmn:outgoing>
     </bpmn:userTask>
@@ -70,7 +70,7 @@
       <bpmn:outgoing>F_G_Qr_T_Confirmar</bpmn:outgoing>
       <bpmn:outgoing>F_G_Qr_M_Confirmada</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:userTask id="T_Confirmar" name="Atender y confirmar o ajustar la ruta propuesta">
+    <bpmn:userTask id="T_Confirmar" name="Atender en Recepción: orientar y derivar a Admisión">
       <bpmn:incoming>F_G_Qr_T_Confirmar</bpmn:incoming>
       <bpmn:outgoing>F_T_Confirmar_M_Confirmada</bpmn:outgoing>
     </bpmn:userTask>
@@ -86,13 +86,13 @@
       <bpmn:incoming>F_G_Mnp_M_Ruta</bpmn:incoming>
       <bpmn:outgoing>F_M_Ruta_G_Tipo</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:exclusiveGateway id="G_Tipo" name="¿Siguiente tramo de la ruta?">
+    <bpmn:exclusiveGateway id="G_Tipo" name="¿Siguiente fase de la ruta?">
       <bpmn:incoming>F_M_Ruta_G_Tipo</bpmn:incoming>
       <bpmn:outgoing>F_G_Tipo_SP_Consulta</bpmn:outgoing>
       <bpmn:outgoing>F_G_Tipo_CA_Flujo</bpmn:outgoing>
       <bpmn:outgoing>F_G_Tipo_T_Mnp</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:callActivity id="SP_Consulta" name="Atención en la siguiente fase de consulta" calledElement="Proceso_Atencion">
+    <bpmn:callActivity id="SP_Consulta" name="Atención en la fase de consulta" calledElement="Proceso_Atencion">
       <bpmn:documentation>Detalle en el diagrama 04. Se repite por cada consulta de la ruta.</bpmn:documentation>
       <bpmn:incoming>F_G_Tipo_SP_Consulta</bpmn:incoming>
       <bpmn:outgoing>F_SP_Consulta_M_Ruta</bpmn:outgoing>
@@ -107,11 +107,11 @@
       <bpmn:outgoing>F_G_Flujo_M_Fin</bpmn:outgoing>
       <bpmn:outgoing>F_G_Flujo_M_Ruta</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:callActivity id="T_Mnp" name="Atender y completar la matrícula en MNP" calledElement="Proceso_Atencion">
+    <bpmn:callActivity id="T_Mnp" name="Admisión: revisa dudas y cierra la matrícula" calledElement="Proceso_Atencion">
       <bpmn:incoming>F_G_Tipo_T_Mnp</bpmn:incoming>
       <bpmn:outgoing>F_T_Mnp_G_Mnp</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:exclusiveGateway id="G_Mnp" name="¿Resultado en MNP?">
+    <bpmn:exclusiveGateway id="G_Mnp" name="¿Resultado en Admisión?">
       <bpmn:incoming>F_T_Mnp_G_Mnp</bpmn:incoming>
       <bpmn:outgoing>F_G_Mnp_M_Fin</bpmn:outgoing>
       <bpmn:outgoing>F_G_Mnp_M_Ruta</bpmn:outgoing>
@@ -121,8 +121,8 @@
       <bpmn:incoming>F_G_Mnp_M_Fin</bpmn:incoming>
       <bpmn:outgoing>F_M_Fin_T_Matricular</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:serviceTask id="T_Matricular" name="Marcar Matriculado y enviar correo de matrícula completada">
-      <bpmn:documentation>RF-16, RF-21. Con alguna atención con observaciones: «Matriculado con observaciones» en reportes.</bpmn:documentation>
+    <bpmn:serviceTask id="T_Matricular" name="Marcar «Proceso terminado» y enviar el correo">
+      <bpmn:documentation>RF-16, RF-21. Con alguna atención con observaciones: «Proceso terminado con observaciones» en reportes.</bpmn:documentation>
       <bpmn:incoming>F_M_Fin_T_Matricular</bpmn:incoming>
       <bpmn:outgoing>F_T_Matricular_P_Avisar</bpmn:outgoing>
     </bpmn:serviceTask>
@@ -131,10 +131,10 @@
       <bpmn:outgoing>F_P_Avisar_Fin</bpmn:outgoing>
       <bpmn:outgoing>F_P_Avisar_T_Ver</bpmn:outgoing>
     </bpmn:parallelGateway>
-    <bpmn:endEvent id="Fin" name="Matriculado">
+    <bpmn:endEvent id="Fin" name="Proceso terminado">
       <bpmn:incoming>F_P_Avisar_Fin</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:userTask id="T_Ver" name="Ve «Matriculado» en su celular y recibe el correo">
+    <bpmn:userTask id="T_Ver" name="Ve «Proceso terminado» en su celular y recibe el correo">
       <bpmn:incoming>F_P_Avisar_T_Ver</bpmn:incoming>
       <bpmn:outgoing>F_T_Ver_Fin_Post</bpmn:outgoing>
     </bpmn:userTask>
@@ -142,20 +142,20 @@
       <bpmn:incoming>F_T_Ver_Fin_Post</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="F_Inicio_G_Via" sourceRef="Inicio" targetRef="G_Via" />
-    <bpmn:sequenceFlow id="F_G_Via_T_Qr" name="Por QR" sourceRef="G_Via" targetRef="T_Qr" />
-    <bpmn:sequenceFlow id="F_G_Via_T_Staff" name="Con el staff" sourceRef="G_Via" targetRef="T_Staff" />
+    <bpmn:sequenceFlow id="F_G_Via_T_Qr" name="Sí (QR)" sourceRef="G_Via" targetRef="T_Qr" />
+    <bpmn:sequenceFlow id="F_G_Via_T_Staff" name="No: el staff lo lleva a Recepción" sourceRef="G_Via" targetRef="T_Staff" />
     <bpmn:sequenceFlow id="F_T_Qr_M_Inicio" sourceRef="T_Qr" targetRef="M_Inicio" />
     <bpmn:sequenceFlow id="F_T_Staff_M_Inicio" sourceRef="T_Staff" targetRef="M_Inicio" />
     <bpmn:sequenceFlow id="F_M_Inicio_T_Crear" sourceRef="M_Inicio" targetRef="T_Crear" />
     <bpmn:sequenceFlow id="F_T_Crear_G_Qr" sourceRef="T_Crear" targetRef="G_Qr" />
     <bpmn:sequenceFlow id="F_G_Qr_T_Confirmar" name="Sí" sourceRef="G_Qr" targetRef="T_Confirmar" />
-    <bpmn:sequenceFlow id="F_G_Qr_M_Confirmada" name="No: ruta ya definida" sourceRef="G_Qr" targetRef="M_Confirmada" />
+    <bpmn:sequenceFlow id="F_G_Qr_M_Confirmada" name="No: ya atendido en Recepción" sourceRef="G_Qr" targetRef="M_Confirmada" />
     <bpmn:sequenceFlow id="F_T_Confirmar_M_Confirmada" sourceRef="T_Confirmar" targetRef="M_Confirmada" />
     <bpmn:sequenceFlow id="F_M_Confirmada_M_Ruta" sourceRef="M_Confirmada" targetRef="M_Ruta" />
     <bpmn:sequenceFlow id="F_M_Ruta_G_Tipo" sourceRef="M_Ruta" targetRef="G_Tipo" />
     <bpmn:sequenceFlow id="F_G_Tipo_SP_Consulta" name="Fase de consulta" sourceRef="G_Tipo" targetRef="SP_Consulta" />
     <bpmn:sequenceFlow id="F_G_Tipo_CA_Flujo" name="Flujo alternativo" sourceRef="G_Tipo" targetRef="CA_Flujo" />
-    <bpmn:sequenceFlow id="F_G_Tipo_T_Mnp" name="Solo falta MNP" sourceRef="G_Tipo" targetRef="T_Mnp" />
+    <bpmn:sequenceFlow id="F_G_Tipo_T_Mnp" name="Admisión" sourceRef="G_Tipo" targetRef="T_Mnp" />
     <bpmn:sequenceFlow id="F_SP_Consulta_M_Ruta" name="Termina la consulta" sourceRef="SP_Consulta" targetRef="M_Ruta" />
     <bpmn:sequenceFlow id="F_CA_Flujo_G_Flujo" sourceRef="CA_Flujo" targetRef="G_Flujo" />
     <bpmn:sequenceFlow id="F_G_Flujo_M_Fin" name="Cierre manual" sourceRef="G_Flujo" targetRef="M_Fin" />
@@ -168,8 +168,8 @@
     <bpmn:sequenceFlow id="F_P_Avisar_Fin" sourceRef="P_Avisar" targetRef="Fin" />
     <bpmn:sequenceFlow id="F_P_Avisar_T_Ver" sourceRef="P_Avisar" targetRef="T_Ver" />
     <bpmn:sequenceFlow id="F_T_Ver_Fin_Post" sourceRef="T_Ver" targetRef="Fin_Post" />
-    <bpmn:textAnnotation id="N_Seguimiento"><bpmn:text>Durante todo el recorrido sigue su avance con el enlace del correo: «Dirígete a…». La vista y las bandejas se actualizan cada 10 segundos.</bpmn:text></bpmn:textAnnotation>
-    <bpmn:textAnnotation id="N_Abandono"><bpmn:text>En cualquier fase, si el postulante se retira de la fila: «Abandonó» (se puede reactivar). Al cerrar el proceso, los no matriculados quedan en «Proceso pendiente».</bpmn:text></bpmn:textAnnotation>
+    <bpmn:textAnnotation id="N_Seguimiento"><bpmn:text>Durante todo el recorrido sigue su avance con el enlace del correo: «Serás llamado desde…» y, al ser llamado, «Dirígete a…, Módulo n», con campanita y vibración. La vista y las bandejas se actualizan cada 10 segundos.</bpmn:text></bpmn:textAnnotation>
+    <bpmn:textAnnotation id="N_Abandono"><bpmn:text>En cualquier fase, si el postulante se retira de la fila: «Abandonó» (se puede reactivar). Al cerrar el proceso, los que no terminaron quedan en «Proceso pendiente».</bpmn:text></bpmn:textAnnotation>
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagrama_General">
     <bpmndi:BPMNPlane id="Plano_General" bpmnElement="Colaboracion_General">
@@ -353,7 +353,7 @@
         <di:waypoint x="2030" y="362" />
         <di:waypoint x="1680" y="362" />
         <di:waypoint x="1680" y="525" />
-        <bpmndi:BPMNLabel><dc:Bounds x="1895" y="369" width="129" height="14" /></bpmndi:BPMNLabel>
+        <bpmndi:BPMNLabel><dc:Bounds x="1755" y="368" width="90" height="28" /></bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="F_CA_Flujo_G_Flujo_di" bpmnElement="F_CA_Flujo_G_Flujo">
         <di:waypoint x="2095" y="550" />
@@ -380,7 +380,7 @@
         <di:waypoint x="2205" y="715" />
         <di:waypoint x="2205" y="830" />
         <di:waypoint x="2530" y="830" />
-        <bpmndi:BPMNLabel><dc:Bounds x="2300" y="812" width="136" height="14" /></bpmndi:BPMNLabel>
+        <bpmndi:BPMNLabel><dc:Bounds x="2322" y="796" width="90" height="28" /></bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="F_G_Mnp_M_Ruta_di" bpmnElement="F_G_Mnp_M_Ruta">
         <di:waypoint x="2205" y="715" />
