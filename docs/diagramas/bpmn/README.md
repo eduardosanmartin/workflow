@@ -1,13 +1,6 @@
 # Diagramas BPMN del Sistema WorkFlow Matrícula
 
-Diagramas BPMN 2.0 de la operación completa del sistema (SPEC v0.8).
-
-> **Pendiente de actualizar (SPEC v0.11):** estos diagramas usan los nombres anteriores de las
-> fases de sistema, **«Iniciado»** (hoy **Recepción**) y **«MNP»** (hoy **Admisión**), y muestran
-> la variante en que las dudas se preguntan al iniciar (`preguntar_dudas = sí`). La forma de
-> operar actual, en que todos inician por QR en Recepción y Admisión es la primera fase
-> operativa que revisa las dudas, está en la SPEC (§9.0 y §9.5) y en los diagramas Mermaid de
-> `docs/diagramas/` (`flujos` y `recorrido`). Se abren y editan en
+Diagramas BPMN 2.0 de la operación completa del sistema (SPEC v0.11: fases de sistema «Recepción» y «Admisión»; todos inician por QR y, sin teléfono, los inicia el staff en Recepción; Admisión es la primera fase operativa). Se abren y editan en
 **Camunda Modeler** (Archivo → Abrir) o en cualquier editor BPMN 2.0 (bpmn.io, Bizagi, etc.).
 Cada `.bpmn` tiene al lado una imagen `.png` de vista previa.
 
@@ -20,10 +13,10 @@ sistema. No están pensados para desplegarse en un motor Camunda.
 
 | Archivo | Qué muestra |
 |---|---|
-| `01-recorrido-general.bpmn` | **Visión general.** El recorrido completo del postulante: inicio por QR o por staff, fases de consulta, MNP (cierre digital) o flujo alternativo (cierre manual), hasta quedar Matriculado. |
-| `02-inicio-por-qr.bpmn` | Autoinicio por QR: proceso activo, CAPTCHA, RUT existente o nuevo, datos enmascarados, reenvío del enlace si ya tiene expediente. |
-| `03-inicio-por-staff.bpmn` | Inicio por el responsable de «Iniciado»: revisión de datos y la pregunta «¿Tiene dudas?» (ruta directa, con consultas o flujo alternativo). |
-| `04-atencion-en-una-fase.bpmn` | El trabajo en la bandeja de cualquier fase: atender, finalizar, continuar la ruta, derivar ahora, derivar a flujo alternativo, completar la matrícula, y el abandono con su reactivación. |
+| `01-recorrido-general.bpmn` | **Visión general.** El recorrido completo del postulante: inicio por QR (o por el staff si no tiene teléfono), Recepción, Admisión (revisa dudas y cierre digital), fases de consulta o flujo alternativo (cierre manual), hasta «Proceso terminado». |
+| `02-inicio-por-qr.bpmn` | Inicio por QR, la vía habitual: proceso activo, CAPTCHA, RUT existente o nuevo, datos enmascarados, reenvío del enlace si ya tiene expediente. |
+| `03-inicio-por-staff.bpmn` | Inicio por el responsable de «Recepción» para el postulante sin teléfono: revisión de datos y ruta directa a Admisión (o, si el proceso pregunta las dudas al iniciar, con consultas o flujo alternativo). |
+| `04-atencion-en-una-fase.bpmn` | El trabajo en la bandeja de cualquier fase: atender, finalizar, continuar la ruta, derivar ahora, derivar a flujo alternativo, completar la matrícula en Admisión, y el abandono con su reactivación. |
 | `05-flujo-alternativo.bpmn` | Flujo alternativo con secuencia fija, cierre manual con detalle obligatorio o devolución al flujo principal. |
 | `06-ciclo-del-proceso.bpmn` | Ciclo de vida del proceso de matrícula: configuración, carga de postulantes, activación, operación, cierre y eliminación de datos al fin del período. |
 
@@ -36,6 +29,19 @@ sistema. No están pensados para desplegarse en un motor Camunda.
   mientras el proceso está activo.
 - Los carriles (lanes) indican quién realiza cada paso: el postulante, los responsables de cada
   fase, el Gestor o Administrador, y el sistema (tareas automáticas, con el ícono de engranaje).
+
+## Cómo regenerar las imágenes y los PDF
+
+La carpeta `generar/` dibuja cada `.bpmn` con bpmn-js en Chrome sin interfaz y produce los `.png`
+y los PDF de `pdf/`. Las narraciones de los PDF están en `generar/narraciones.json`: si cambia un
+diagrama, actualice también su narración. Con Docker, desde esta carpeta:
+
+```bash
+docker run --rm -u $(id -u):$(id -g) -e HOME=/tmp -v "$PWD":/bpmn -w /bpmn/generar \
+  ghcr.io/puppeteer/puppeteer:23.11.1 sh -c "npm install --no-audit --no-fund && \
+  NODE_PATH=/home/pptruser/node_modules:/bpmn/generar/node_modules \
+  PUPPETEER_CACHE_DIR=/home/pptruser/.cache/puppeteer node generar.js"
+```
 
 ## Verificación
 

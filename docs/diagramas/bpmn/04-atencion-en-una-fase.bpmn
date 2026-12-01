@@ -3,7 +3,7 @@
   <bpmn:collaboration id="Colaboracion_Atencion">
     <bpmn:participant id="Pool_Atencion" name="Atención en una fase" processRef="Proceso_Atencion" />
   </bpmn:collaboration>
-  <bpmn:process id="Proceso_Atencion" name="Atención en una fase (consulta o MNP)" isExecutable="false">
+  <bpmn:process id="Proceso_Atencion" name="Atención en una fase (Admisión, consulta o flujo)" isExecutable="false">
     <bpmn:documentation>RF-13, RF-14, RF-17, RF-27 y RF-28. Solo actúan los responsables de la fase actual (o el Gestor y el Administrador).</bpmn:documentation>
     <bpmn:laneSet id="Carriles_Atencion">
       <bpmn:lane id="L_Post" name="Postulante">
@@ -43,11 +43,11 @@
       <bpmn:incoming>F_T_Reactivar_M_Bandeja</bpmn:incoming>
       <bpmn:outgoing>F_M_Bandeja_T_Bandeja</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:serviceTask id="T_Bandeja" name="Mostrarlo en la bandeja, por orden de llegada">
+    <bpmn:serviceTask id="T_Bandeja" name="Mostrarlo en la bandeja; el responsable lo llama a su módulo">
       <bpmn:incoming>F_M_Bandeja_T_Bandeja</bpmn:incoming>
       <bpmn:outgoing>F_T_Bandeja_T_Dirigete</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:task id="T_Dirigete" name="Ve «Dirígete a: &lt;fase&gt;» y acude">
+    <bpmn:task id="T_Dirigete" name="Ve «Serás llamado desde: &lt;fase&gt;»; al llamarlo, «Dirígete a: &lt;fase&gt;, Módulo n», y acude">
       <bpmn:incoming>F_T_Bandeja_T_Dirigete</bpmn:incoming>
       <bpmn:outgoing>F_T_Dirigete_G_Presente</bpmn:outgoing>
     </bpmn:task>
@@ -79,7 +79,7 @@
       <bpmn:incoming>F_T_Interrumpir_M_Siguiente</bpmn:incoming>
       <bpmn:outgoing>F_M_Siguiente_T_Siguiente</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:serviceTask id="T_Siguiente" name="Activar la siguiente fase de la ruta (MNP siempre al final)">
+    <bpmn:serviceTask id="T_Siguiente" name="Activar la siguiente fase de la ruta (Admisión siempre al final)">
       <bpmn:incoming>F_M_Siguiente_T_Siguiente</bpmn:incoming>
       <bpmn:outgoing>F_T_Siguiente_F_Siguiente</bpmn:outgoing>
     </bpmn:serviceTask>
@@ -90,11 +90,11 @@
       <bpmn:incoming>F_G_Sigue_T_Interrumpir</bpmn:incoming>
       <bpmn:outgoing>F_T_Interrumpir_M_Siguiente</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:serviceTask id="T_Matricula" name="Marcar Matriculado y enviar correo de matrícula">
+    <bpmn:serviceTask id="T_Matricula" name="Marcar «Proceso terminado» y enviar el correo">
       <bpmn:incoming>F_G_Sigue_T_Matricula</bpmn:incoming>
       <bpmn:outgoing>F_T_Matricula_F_Matriculado</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:endEvent id="F_Matriculado" name="Matriculado">
+    <bpmn:endEvent id="F_Matriculado" name="Proceso terminado">
       <bpmn:incoming>F_T_Matricula_F_Matriculado</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:userTask id="T_Abandono" name="Marcar «Abandonó»">
@@ -139,7 +139,7 @@
     <bpmn:sequenceFlow id="F_G_Sigue_M_Siguiente" name="Continuar la ruta" sourceRef="G_Sigue" targetRef="M_Siguiente" />
     <bpmn:sequenceFlow id="F_M_Siguiente_T_Siguiente" sourceRef="M_Siguiente" targetRef="T_Siguiente" />
     <bpmn:sequenceFlow id="F_G_Sigue_T_Interrumpir" name="Derivar ahora" sourceRef="G_Sigue" targetRef="T_Interrumpir" />
-    <bpmn:sequenceFlow id="F_G_Sigue_T_Matricula" name="Completar matrícula (MNP)" sourceRef="G_Sigue" targetRef="T_Matricula" />
+    <bpmn:sequenceFlow id="F_G_Sigue_T_Matricula" name="Completar matrícula (Admisión)" sourceRef="G_Sigue" targetRef="T_Matricula" />
     <bpmn:sequenceFlow id="F_T_Interrumpir_M_Siguiente" sourceRef="T_Interrumpir" targetRef="M_Siguiente" />
     <bpmn:sequenceFlow id="F_T_Siguiente_F_Siguiente" sourceRef="T_Siguiente" targetRef="F_Siguiente" />
     <bpmn:sequenceFlow id="F_T_Matricula_F_Matriculado" sourceRef="T_Matricula" targetRef="F_Matriculado" />

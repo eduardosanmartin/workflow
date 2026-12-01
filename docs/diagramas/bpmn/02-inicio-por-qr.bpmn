@@ -89,19 +89,19 @@
       <bpmn:incoming>F_T_Completo_M_Datos</bpmn:incoming>
       <bpmn:outgoing>F_M_Datos_T_Completar</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:userTask id="T_Completar" name="Completa los datos pendientes y marca sus temas de duda">
+    <bpmn:userTask id="T_Completar" name="Completa los datos pendientes (y sus dudas, si se preguntan)">
       <bpmn:incoming>F_M_Datos_T_Completar</bpmn:incoming>
       <bpmn:outgoing>F_T_Completar_T_Crear</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:serviceTask id="T_Crear" name="Crear expediente EN_ESPERA en «Iniciado», asignar número y enviar correo">
+    <bpmn:serviceTask id="T_Crear" name="Crear expediente EN_ESPERA en «Recepción», asignar número y enviar correo">
       <bpmn:incoming>F_T_Completar_T_Crear</bpmn:incoming>
       <bpmn:outgoing>F_T_Crear_T_Seguimiento</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:task id="T_Seguimiento" name="Ve su número y su recorrido en el celular">
+    <bpmn:task id="T_Seguimiento" name="Ve su número y «Serás llamado desde: Recepción» en el celular">
       <bpmn:incoming>F_T_Crear_T_Seguimiento</bpmn:incoming>
       <bpmn:outgoing>F_T_Seguimiento_F_Qr</bpmn:outgoing>
     </bpmn:task>
-    <bpmn:endEvent id="F_Qr" name="Espera en «Iniciado» con su ruta propuesta">
+    <bpmn:endEvent id="F_Qr" name="Espera en «Recepción»">
       <bpmn:incoming>F_T_Seguimiento_F_Qr</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="F_I_Qr_G_Activo" sourceRef="I_Qr" targetRef="G_Activo" />

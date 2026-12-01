@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool_FlujoAlternativo" name="Flujo alternativo" processRef="Proceso_FlujoAlternativo" />
   </bpmn:collaboration>
   <bpmn:process id="Proceso_FlujoAlternativo" name="Flujo alternativo (cierre manual)" isExecutable="false">
-    <bpmn:documentation>RF-29. Para casos que no pueden terminar en MNP (ej.: pago en efectivo y firma manual). La secuencia de fases es fija; la última es la fase final manual.</bpmn:documentation>
+    <bpmn:documentation>RF-29. Para casos que no pueden cerrar en Admisión (ej.: pago en efectivo y firma manual). La secuencia de fases es fija; la última es la fase final manual.</bpmn:documentation>
     <bpmn:laneSet id="Carriles_FlujoAlternativo">
       <bpmn:lane id="L_Post" name="Postulante">
         <bpmn:flowNodeRef>M_Espera</bpmn:flowNodeRef>
@@ -30,7 +30,7 @@
     <bpmn:startEvent id="Inicio" name="Derivado al flujo en su fase de entrada">
       <bpmn:outgoing>F_Inicio_T_Quitar</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:serviceTask id="T_Quitar" name="Quitar MNP y las fases planificadas del flujo principal">
+    <bpmn:serviceTask id="T_Quitar" name="Quitar Admisión y las fases planificadas del flujo principal">
       <bpmn:incoming>F_Inicio_T_Quitar</bpmn:incoming>
       <bpmn:outgoing>F_T_Quitar_M_Espera</bpmn:outgoing>
     </bpmn:serviceTask>
@@ -65,18 +65,18 @@
       <bpmn:incoming>F_G_Final_T_Cierre</bpmn:incoming>
       <bpmn:outgoing>F_T_Cierre_T_Matricular</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:serviceTask id="T_Matricular" name="Matriculado con cierre MANUAL y correo de matrícula">
+    <bpmn:serviceTask id="T_Matricular" name="«Proceso terminado» con cierre MANUAL y correo">
       <bpmn:incoming>F_T_Cierre_T_Matricular</bpmn:incoming>
       <bpmn:outgoing>F_T_Matricular_Fin</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:endEvent id="Fin" name="Matriculado (cierre manual)">
+    <bpmn:endEvent id="Fin" name="Proceso terminado (cierre manual)">
       <bpmn:incoming>F_T_Matricular_Fin</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:userTask id="T_Devolver" name="Devolver al flujo principal (motivo y nueva ruta)">
       <bpmn:incoming>F_G_Manual_T_Devolver</bpmn:incoming>
       <bpmn:outgoing>F_T_Devolver_T_Principal</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:serviceTask id="T_Principal" name="Quitar las fases del flujo; la nueva ruta termina en MNP">
+    <bpmn:serviceTask id="T_Principal" name="Quitar las fases del flujo; la nueva ruta termina en Admisión">
       <bpmn:incoming>F_T_Devolver_T_Principal</bpmn:incoming>
       <bpmn:outgoing>F_T_Principal_F_Principal</bpmn:outgoing>
     </bpmn:serviceTask>

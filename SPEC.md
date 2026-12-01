@@ -880,7 +880,7 @@ auditoria (id, fecha_hora, usuario_id NULL, rol[ADMIN|GESTOR|USUARIO_FASE] NULL,
 
 Los diagramas están en formato [Mermaid](https://mermaid.js.org). Se ven directamente en GitHub, GitLab y VS Code (con la extensión *Markdown Preview Mermaid Support*), o pegándolos en [mermaid.live](https://mermaid.live). En `docs/diagramas/` está el fuente (`.mmd`) y la imagen (`.png`) de cada uno: `flujos`, `configuracion-inicio`, `recorrido`, `estados-atencion` y `estados-proceso`.
 
-Además, `docs/diagramas/bpmn/` tiene seis diagramas **BPMN 2.0** descriptivos de la operación (recorrido general, inicio por QR, inicio por staff, atención en una fase, flujo alternativo y ciclo del proceso), editables en Camunda Modeler, con su imagen `.png` y su versión en PDF con la narración de cada proceso (`pdf/`). Se elaboraron sobre la v0.8 y no incluyen los llamados a módulo (RF-30), que ocurren dentro de la espera, antes de *"Atender"*.
+Además, `docs/diagramas/bpmn/` tiene seis diagramas **BPMN 2.0** descriptivos de la operación (recorrido general, inicio por QR, inicio por staff, atención en una fase, flujo alternativo y ciclo del proceso), editables en Camunda Modeler, con su imagen `.png` y su versión en PDF con la narración de cada proceso (`pdf/`). Están actualizados a la v0.11 (Recepción y Admisión, inicio por QR o por staff sin teléfono, llamado al módulo en la atención de cada fase). `generar/` regenera sus imágenes y PDF desde los `.bpmn` y las narraciones.
 
 #### 9.6.1 Flujos del proceso
 
