@@ -25,7 +25,7 @@ MAXIMO_EXPORTACION = 50000
 ENTIDADES = {
     "expediente": "Expediente", "postulante": "Postulante", "carga_masiva": "Carga masiva",
     "proceso": "Proceso", "fase": "Fase", "modulo": "Módulo", "flujo_alternativo": "Flujo alternativo", "carrera": "Carrera",
-    "usuario": "Usuario",
+    "usuario": "Usuario", "ajuste": "Ajuste",
 }
 ENTIDADES_GESTOR = ("expediente", "postulante", "carga_masiva")
 
@@ -47,6 +47,7 @@ ACCIONES = {
     "CREAR_CARRERA": "Creación de carrera", "EDITAR_CARRERA": "Edición de carrera",
     "CAMBIAR_ESTADO_CARRERA": "Activación o desactivación de carrera", "ELIMINAR_CARRERA": "Eliminación de carrera",
     "IMPORTAR_CARRERAS": "Importación del catálogo de carreras",
+    "EDITAR_AJUSTE": "Cambio de ajuste general",
     "EXPORTAR_REPORTE": "Exportación de reporte", "EXPORTAR_AUDITORIA": "Exportación de auditoría",
     "PURGAR_DATOS": "Eliminación de datos personales (fin del período)",
     # Postulantes y cargas

@@ -17,10 +17,10 @@
 <p class="miga"><a href="{{ url_for('reportes.indice', proceso=filtros.proceso.id) }}">Reportes</a> › Dashboard</p>
 <div class="encabezado">
   <h1>Dashboard</h1>
-  <div class="acciones-fila nota">
-    Actualizado: {{ d.generado }} ·
-    <a href="{{ url_con() }}">Actualizar</a> ·
-    <label class="en-linea"><input type="checkbox" id="auto-actualizar"> cada minuto</label>
+  <div class="estado-actualizacion">
+    <span>Actualizado: {{ d.generado }}</span>
+    <a class="boton secundario" href="{{ url_con() }}">Actualizar</a>
+    <label class="en-linea"><input type="checkbox" id="auto-actualizar"> Cada minuto</label>
   </div>
 </div>
 {% include "reportes/_cabecera.html" %}
@@ -29,8 +29,8 @@
 <div class="mensaje mensaje-error" role="alert"><span class="icono" aria-hidden="true">✖</span><span>{{ error }}</span></div>
 {% endfor %}
 
-<form method="get" class="tarjeta filtros separada" id="filtros-dashboard" aria-label="Filtros del dashboard">
-  <div>
+<form method="get" class="tarjeta filtros filtros-dashboard separada" id="filtros-dashboard" aria-label="Filtros del dashboard">
+  <div class="ancho-filtro">
     <label for="proceso">Proceso</label>
     <select id="proceso" name="proceso">
       {% for p in procesos %}<option value="{{ p.id }}" {% if p.id == filtros.proceso.id %}selected{% endif %}>{{ p.nombre }}</option>{% endfor %}
@@ -78,7 +78,7 @@
     <a href="{{ url_for('reportes.dashboard', proceso=filtros.proceso.id) }}">Limpiar filtros</a>
   </div>
 </form>
-<p class="nota">Las fechas filtran por el día de inicio del expediente. La fase y el responsable acotan las métricas de
+<p class="nota nota-dashboard">Las fechas filtran por el día de inicio del expediente. La fase y el responsable acotan las métricas de
   atención. Haga clic en una barra de fase o de responsable para filtrar todo el dashboard.</p>
 
 {% if d.vacio %}
@@ -125,7 +125,7 @@
   <section class="tarjeta panel ancho-completo">
     <h2>Detalle por fase</h2>
     <div class="tabla-desplazable">
-    <table class="tabla-apilable">
+    <table class="tabla-apilable amplia">
       <thead><tr><th scope="col">Fase</th><th scope="col">Atenciones</th><th scope="col">Espera mediana</th>
         <th scope="col">9 de cada 10 esperan menos de</th><th scope="col">Atención mediana</th><th scope="col">En espera ahora</th>
         <th scope="col">Espera actual más larga</th><th scope="col">Responsables</th><th scope="col">Abandonos</th></tr></thead>
@@ -153,7 +153,7 @@
     <h2>Espera mediana por fase y hora de llegada</h2>
     <p class="nota">Más oscuro, más espera. Muestra en qué horas se forma cada cuello de botella.</p>
     {% if d.mapa.filas %}
-    <div class="tabla-desplazable">
+    <div class="desplazable-sin-marco mapa-amplio">
     <table class="mapa-calor">
       <thead><tr><th scope="col">Fase</th>{% for h in d.mapa.horas %}<th scope="col">{{ '%02d' % h }}:00</th>{% endfor %}</tr></thead>
       <tbody>
@@ -170,6 +170,24 @@
       {% endfor %}
       </tbody>
     </table>
+    </div>
+    {# En pantallas angostas: un bloque por fase, con las horas en casillas que bajan de línea #}
+    <div class="mapa-compacto">
+      {% for fila in d.mapa.filas %}
+      <div class="mapa-fase">
+        <h3>{{ fila.fase.nombre }}</h3>
+        <ul class="mapa-horas">
+          {% for c in fila.celdas %}
+          {% set color, claro = graficos.color_de(c.mediana, d.mapa.maximo) %}
+          <li {% if color %}style="background:{{ color }}"{% endif %} class="{{ 'texto-claro' if claro }}" tabindex="0"
+              data-tip="{{ fila.fase.nombre }}, {{ '%02d' % c.hora }}:00 a {{ '%02d' % c.hora }}:59 · espera mediana {{ duracion(c.mediana) }} · {{ c.n }} atenciones">
+            <span class="mapa-hora">{{ '%02d' % c.hora }}:00</span>
+            <span>{%- if c.n %}{{ duracion(c.mediana) | replace('menos de 1 min', '<1 min') }}{% else %}·{% endif -%}</span>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endfor %}
     </div>
     {% else %}{{ sin_datos() }}{% endif %}
   </section>
@@ -235,7 +253,7 @@
       <span class="contador">{{ d.postulantes | length }}{% if d.total_postulantes > d.postulantes | length %} de {{ d.total_postulantes }}{% endif %}</span></h2>
     <p class="nota">Los que siguen en curso cuentan hasta ahora. Espera y atención suman todas sus fases.</p>
     <div class="tabla-desplazable">
-    <table class="tabla-apilable">
+    <table class="tabla-apilable amplia">
       <thead><tr><th scope="col">Número</th><th scope="col">Postulante</th><th scope="col">Estado</th><th scope="col">Fase</th>
         <th scope="col">Tiempo total</th><th scope="col">Espera</th><th scope="col">Atención</th><th scope="col">Atenciones</th></tr></thead>
       <tbody>

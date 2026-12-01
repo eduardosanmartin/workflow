@@ -1,0 +1,31 @@
+{# Íconos de acción (trazos de 24×24). `simbolos()` va una vez por página; `usar(nombre)` dibuja uno. #}
+{% macro simbolos() %}
+<svg class="simbolos" width="0" height="0" aria-hidden="true" focusable="false">
+  <symbol id="ico-llamar" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+  <symbol id="ico-rellamar" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="M4 2C2.8 3.7 2 5.7 2 8"/><path d="M22 8c0-2.3-.8-4.3-2-6"/></symbol>
+  <symbol id="ico-cancelar" viewBox="0 0 24 24"><path d="M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5"/><path d="M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="m2 2 20 20"/></symbol>
+  <symbol id="ico-atender" viewBox="0 0 24 24"><polygon points="7 4 19 12 7 20 7 4" fill="currentColor"/></symbol>
+  <symbol id="ico-derivar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="m12 8 4 4-4 4"/></symbol>
+  <symbol id="ico-cerrar" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="ico-abandono" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m17 8 5 5"/><path d="m22 8-5 5"/></symbol>
+  <symbol id="ico-guardar" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></symbol>
+  <symbol id="ico-filtrar" viewBox="0 0 24 24"><polygon points="22 3 2 3 10 12.5 10 19 14 21 14 12.5 22 3"/></symbol>
+  <symbol id="ico-quitar" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+</svg>
+{% endmacro %}
+
+{% macro usar(nombre) %}<svg aria-hidden="true" focusable="false"><use href="#ico-{{ nombre }}"/></svg>{% endmacro %}
+
+{# Botón-ícono que envía un POST (como ui.boton_post, pero sin texto visible) #}
+{% macro post(accion, etiqueta, nombre, clase="", campos={}) %}
+<form method="post" action="{{ accion }}" class="en-linea">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% for campo, valor in campos.items() %}<input type="hidden" name="{{ campo }}" value="{{ valor }}">{% endfor %}
+  <button type="submit" class="ico {{ clase }}" aria-label="{{ etiqueta }}">{{ usar(nombre) }}</button>
+</form>
+{% endmacro %}
+
+{# Enlace con forma de botón-ícono #}
+{% macro enlace(href, etiqueta, nombre, clase="") %}
+<a class="ico {{ clase }}" href="{{ href }}" aria-label="{{ etiqueta }}">{{ usar(nombre) }}</a>
+{% endmacro %}

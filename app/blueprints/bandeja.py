@@ -5,7 +5,7 @@ from datetime import date
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 
 from app.security import destino_seguro
-from app.services import bandeja, inicio, llamados
+from app.services import ajustes, bandeja, inicio, llamados
 from app.services import workflow as wf
 
 bp = Blueprint("bandeja", __name__, url_prefix="/bandeja")
@@ -62,13 +62,29 @@ def ver():
     filtros = _filtros()
     listas = bandeja.listar(g.usuario, g.proceso, **filtros)
     volver = url_for("bandeja.ver", **{k: v for k, v in request.args.items() if k != "parcial"})
-    contexto = {"listas": listas, "varias_fases": len(g.fases) > 1 and "fase_id" not in filtros, "volver": volver}
+    contexto = {"listas": listas, "varias_fases": len(g.fases) > 1 and "fase_id" not in filtros, "volver": volver,
+                "iconos": ajustes.bandeja_con_iconos()}
     if request.args.get("parcial") == "1":
         return render_template("bandeja/_listas.html", **contexto)
     return render_template(
         "bandeja/ver.html", filtros=filtros, fases=g.fases, carreras=inicio.opciones_de_carrera(),
-        **contexto,
+        **_fase_visible(filtros), **contexto,
     )
+
+
+def _fase_visible(filtros) -> dict:
+    """La fase que se está viendo, destacada arriba de la bandeja, y accesos rápidos para
+    cambiarla cuando el usuario tiene más de una (conservan los demás filtros)."""
+    fase_actual = next((f for f in g.fases if f.id == filtros.get("fase_id")), None)
+    if fase_actual is None and len(g.fases) == 1:
+        fase_actual = g.fases[0]
+    accesos = []
+    if len(g.fases) > 1:
+        otros = {k: v for k, v in request.args.items() if k not in ("fase", "parcial")}
+        accesos = [{"nombre": "Todas", "url": url_for("bandeja.ver", **otros), "actual": fase_actual is None}]
+        accesos += [{"nombre": f.nombre, "url": url_for("bandeja.ver", fase=f.id, **otros), "actual": f == fase_actual}
+                    for f in g.fases]
+    return {"fase_actual": fase_actual, "accesos_fase": accesos}
 
 
 @bp.post("/<int:expediente_id>/atender")

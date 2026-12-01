@@ -4,40 +4,61 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block titulo %}WorkFlow Matrícula{% endblock %} · UNACH</title>
+  <script>document.documentElement.classList.add("js")</script>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
   {% block scripts %}{% endblock %}
 </head>
 <body>
-  <header class="barra">
-    <a class="marca" href="{{ url_for('principal.inicio') }}">WorkFlow Matrícula</a>
+  <header class="barra" id="barra">
+    <div class="barra-interior">
+    <a class="marca" href="{{ url_for('principal.inicio') }}"><span class="marca-logo" aria-hidden="true">WF</span><span class="marca-texto">WorkFlow Matrícula</span></a>
     {% if g.usuario and not g.usuario.must_change_password %}
-    <nav class="menu" aria-label="Menú principal">
-      {% if puede_ver_bandeja() %}<a href="{{ url_for('bandeja.ver') }}">Bandeja</a>{% endif %}
-      {% if puede_iniciar() %}<a href="{{ url_for('iniciar.rut') }}">Iniciar proceso</a>{% endif %}
-      <a href="{{ url_for('ficha.buscar') }}">Buscar postulante</a>
-      {% if puede_registrar() %}<a href="{{ url_for('postulantes.nuevo') }}">Registrar postulante</a>{% endif %}
-      {% if puede_editar_postulantes() %}<a href="{{ url_for('postulantes.carga') }}">Carga masiva</a>{% endif %}
-      {% if puede_ver_reportes() %}<a href="{{ url_for('reportes.indice') }}">Reportes</a>{% endif %}
-      {% if puede_ver_reportes() %}<a href="{{ url_for('auditoria.ver') }}">Auditoría</a>{% endif %}
+    {% set ep = request.endpoint or '' %}
+    {% macro item(url, texto, activo) %}<a href="{{ url }}"{% if activo %} aria-current="page"{% endif %}>{{ texto }}</a>{% endmacro %}
+    <button type="button" class="menu-boton" aria-expanded="false" aria-controls="menu-principal">
+      <span class="menu-boton-icono" aria-hidden="true"></span><span class="menu-boton-texto">Menú</span>
+    </button>
+    <nav class="menu" id="menu-principal" aria-label="Menú principal">
+      {% if puede_ver_bandeja() %}{{ item(url_for('bandeja.ver'), 'Bandeja', ep.startswith('bandeja.')) }}{% endif %}
+      {% if puede_iniciar() %}{{ item(url_for('iniciar.rut'), 'Iniciar proceso', ep.startswith('iniciar.')) }}{% endif %}
+      {{ item(url_for('ficha.buscar'), 'Buscar postulante', ep.startswith('ficha.')) }}
+      {% if puede_registrar() %}{{ item(url_for('postulantes.nuevo'), 'Registrar postulante', ep in ('postulantes.nuevo', 'postulantes.editar')) }}{% endif %}
+      {% if puede_editar_postulantes() %}{{ item(url_for('postulantes.carga'), 'Carga masiva', ep.startswith('postulantes.carga')) }}{% endif %}
+      {% if puede_ver_reportes() %}{{ item(url_for('reportes.indice'), 'Reportes', ep.startswith('reportes.')) }}{% endif %}
+      {% if puede_ver_reportes() %}{{ item(url_for('auditoria.ver'), 'Auditoría', ep.startswith('auditoria.')) }}{% endif %}
       {% if g.usuario.rol == 'ADMIN' %}
-      <a href="{{ url_for('admin.procesos') }}">Procesos</a>
-      <a href="{{ url_for('admin.usuarios') }}">Usuarios</a>
-      <a href="{{ url_for('admin.carreras') }}">Carreras</a>
+      <details class="menu-grupo">
+        <summary{% if ep.startswith('admin.') %} class="activo"{% endif %}>Administración</summary>
+        <div class="menu-grupo-panel">
+          {{ item(url_for('admin.procesos'), 'Procesos', ep.startswith('admin.') and 'usuario' not in ep and 'carrera' not in ep and 'ajustes' not in ep) }}
+          {{ item(url_for('admin.usuarios'), 'Usuarios', ep.startswith('admin.usuario')) }}
+          {{ item(url_for('admin.carreras'), 'Carreras', ep.startswith('admin.carrera')) }}
+          {{ item(url_for('admin.ajustes_generales'), 'Ajustes', ep == 'admin.ajustes_generales') }}
+        </div>
+      </details>
       {% endif %}
     </nav>
     {% endif %}
     {% if g.usuario %}
-    <div class="sesion">
-      <span>{{ g.usuario.nombre }} · {{ NOMBRE_ROL[g.usuario.rol] }}</span>
-      {% if not g.usuario.must_change_password %}
-      <a href="{{ url_for('auth.cambiar_password') }}">Cambiar contraseña</a>
-      {% endif %}
-      <form method="post" action="{{ url_for('auth.logout') }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button type="submit" class="enlace">Cerrar sesión</button>
-      </form>
-    </div>
+    <details class="sesion">
+      <summary aria-label="Sesión de {{ g.usuario.nombre }}">
+        <span class="avatar" aria-hidden="true">{{ (g.usuario.nombre or '?').split()|map('first')|list|join('')|upper|truncate(2, True, '') }}</span>
+        <span class="sesion-nombre">{{ g.usuario.nombre }}</span>
+      </summary>
+      <div class="sesion-panel">
+        <div class="sesion-quien"><strong>{{ g.usuario.nombre }}</strong><span>{{ NOMBRE_ROL[g.usuario.rol] }}</span></div>
+        {% if not g.usuario.must_change_password %}
+        <a href="{{ url_for('auth.cambiar_password') }}">Cambiar contraseña</a>
+        {% endif %}
+        <form method="post" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="salir">Cerrar sesión</button>
+        </form>
+      </div>
+    </details>
     {% endif %}
+    </div>
   </header>
 
   <main class="contenido">

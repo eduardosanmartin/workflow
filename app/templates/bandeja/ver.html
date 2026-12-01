@@ -2,26 +2,54 @@
 {% block titulo %}Bandeja{% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='js/sondeo.js') }}" defer></script>{% endblock %}
 {% block contenido %}
+{% import "_iconos.html" as ico with context %}
+{% if iconos %}{{ ico.simbolos() }}{% endif %}
 <div class="encabezado">
   <h1>Bandeja de trabajo</h1>
   {% if puede_iniciar() %}<a class="boton primario-corto" href="{{ url_for('iniciar.rut') }}">Iniciar proceso</a>{% endif %}
 </div>
 
+<section class="fase-visible" aria-label="Fase que está viendo">
+  <svg class="fase-visible-icono" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 10c0 4.99-5.54 10.19-7.4 11.8a1 1 0 0 1-1.2 0C9.54 20.19 4 14.99 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>
+  <div class="fase-visible-texto">
+    {% if fase_actual %}
+    <span class="fase-visible-rotulo">{{ 'Usted atiende en la fase' if fases|length == 1 else 'Está viendo la fase' }}</span>
+    <strong class="fase-visible-nombre">{{ fase_actual.nombre }}</strong>
+    {% else %}
+    <span class="fase-visible-rotulo">Está viendo</span>
+    <strong class="fase-visible-nombre">{{ 'Todas las fases' if g.usuario.rol in ('ADMIN', 'GESTOR') else 'Todas sus fases' }} ({{ fases|length }})</strong>
+    {% endif %}
+  </div>
+  {% if accesos_fase %}
+  <nav class="fase-visible-accesos" aria-label="Cambiar de fase">
+    {% for a in accesos_fase %}<a href="{{ a.url }}"{% if a.actual %} aria-current="true"{% endif %}>{{ a.nombre }}</a>{% endfor %}
+  </nav>
+  {% endif %}
+</section>
+
 <form method="post" action="{{ url_for('bandeja.modulo') }}" class="tarjeta modulo-propio" aria-label="Módulo de atención">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="volver" value="{{ volver }}">
-  <div>
-    <label for="modulo">Mi módulo</label>
-    <input id="modulo" name="modulo" type="text" maxlength="20" value="{{ g.usuario.modulo or '' }}" placeholder="Ej.: 4"
-           aria-describedby="ayuda-modulo">
+  <div class="campo-modulo">
+    <div>
+      <label for="modulo">Mi módulo</label>
+      <input id="modulo" name="modulo" type="text" maxlength="20" value="{{ g.usuario.modulo or '' }}" placeholder="Ej.: 4"
+             aria-describedby="ayuda-modulo">
+    </div>
+    {% if iconos %}
+    <button type="submit" class="ico ico-grande" aria-label="Guardar módulo">{{ ico.usar('guardar') }}</button>
+    {% else %}
+    <button type="submit" class="secundario">Guardar</button>
+    {% endif %}
   </div>
-  <button type="submit" class="secundario">Guardar</button>
-  <p class="nota" id="ayuda-modulo">Al llamar a un postulante, la
+  <p class="consejo" id="ayuda-modulo">
+    <svg class="consejo-icono" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>
+    <span>Al llamar a un postulante, la
     <a href="{{ url_for('pantalla.ver') }}" target="_blank" rel="noopener">pantalla del hall</a>
-    le indicará dirigirse a su fase y a este módulo.</p>
+    le indicará dirigirse a su fase y a este módulo.</span></p>
 </form>
 
-<form method="get" action="{{ url_for('bandeja.ver') }}" class="tarjeta filtros" aria-label="Filtros de la bandeja">
+<form method="get" action="{{ url_for('bandeja.ver') }}" class="tarjeta filtros filtros-bandeja" aria-label="Filtros de la bandeja">
   {% if fases|length > 1 %}
   <div>
     <label for="fase">Fase</label>
@@ -31,7 +59,7 @@
     </select>
   </div>
   {% endif %}
-  <div>
+  <div class="campo-fecha">
     <label for="fecha">Fecha de inicio</label>
     <input id="fecha" name="fecha" type="date" value="{{ filtros.get('fecha', '') }}">
   </div>
@@ -42,14 +70,36 @@
       {% for c in carreras %}<option value="{{ c.codigo }}" {% if filtros.get('carrera') == c.codigo %}selected{% endif %}>{{ c.nombre }}</option>{% endfor %}
     </select>
   </div>
+  {% if iconos %}
+  <div class="acciones acciones-iconos">
+    <button type="submit" class="ico ico-grande" aria-label="Filtrar">{{ ico.usar('filtrar') }}</button>
+    {% if filtros %}{{ ico.enlace(url_for('bandeja.ver'), 'Quitar filtros', 'quitar', 'ico-grande ico-peligro') }}{% endif %}
+  </div>
+  {% else %}
   <div class="acciones">
     <button type="submit" class="secundario">Filtrar</button>
     {% if filtros %}<a href="{{ url_for('bandeja.ver') }}">Quitar filtros</a>{% endif %}
   </div>
+  {% endif %}
 </form>
 
 <div id="listas" data-sondeo="{{ volver ~ ('&' if '?' in volver else '?') ~ 'parcial=1' }}">
   {% include "bandeja/_listas.html" %}
 </div>
-<p class="nota" id="estado-sondeo">Se actualiza automáticamente cada 10 segundos.</p>
+<p class="nota separada" id="estado-sondeo">Se actualiza automáticamente cada 10 segundos.</p>
+
+{% if iconos %}
+<details class="tarjeta leyenda-iconos">
+  <summary>Leyenda de íconos</summary>
+  <ul>
+    {% for nombre, etiqueta, clase in [
+      ('llamar', 'Llamar', ''), ('rellamar', 'Volver a llamar', ''), ('cancelar', 'Cancelar llamado', ''),
+      ('atender', 'Atender', 'ico-principal'), ('derivar', 'Finalizar y derivar', ''),
+      ('cerrar', 'Cerrar matrícula manualmente', ''), ('abandono', 'Abandonó', 'ico-peligro'),
+      ('guardar', 'Guardar módulo', ''), ('filtrar', 'Filtrar', ''), ('quitar', 'Quitar filtros', 'ico-peligro')] %}
+    <li><span class="ico {{ clase }}">{{ ico.usar(nombre) }}</span> {{ etiqueta }}</li>
+    {% endfor %}
+  </ul>
+</details>
+{% endif %}
 {% endblock %}

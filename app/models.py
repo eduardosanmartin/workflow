@@ -203,6 +203,13 @@ class ProcesoResumen(Base):
     calculado_en = DateTimeField(default=ahora)
 
 
+class Ajuste(Base):
+    """Ajustes generales que define el Administrador (clave → valor)."""
+    clave = CharField(max_length=50, primary_key=True)
+    valor = CharField(max_length=200)
+    actualizado_en = DateTimeField(default=ahora)
+
+
 class Auditoria(Base):
     id = BigAutoField()
     fecha_hora = DateTimeField(default=ahora)
@@ -221,5 +228,5 @@ class Auditoria(Base):
 TODOS = [
     Usuario, Proceso, Fase, FlujoAlternativo, FlujoAlternativoFase, FaseResponsable, Carrera,
     CargaMasiva, Postulante, PostulanteCarrera, Expediente, Atencion, Llamado, EnvioCorreo,
-    ProcesoResumen, Auditoria,
+    ProcesoResumen, Ajuste, Auditoria,
 ]

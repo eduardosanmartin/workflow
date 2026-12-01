@@ -216,3 +216,32 @@ def test_expediente_sin_atencion_en_curso(app, admin, staff, proceso):
     respuesta = staff.get(f"/bandeja/{expediente.id}/finalizar", follow_redirects=True)
     assert "ya terminó su proceso" in texto(respuesta)
     assert staff.get("/bandeja/999999/finalizar").status_code == 404
+
+
+# ── Fase visible arriba de la bandeja ──
+
+def test_fase_visible_para_responsable_de_una_fase(app, admin, proceso):
+    becas = de_fase(app, proceso, "BEC")
+    html = texto(becas.get("/bandeja/"))
+    assert 'class="fase-visible"' in html and "Usted atiende en la fase" in html
+    assert f'<strong class="fase-visible-nombre">{fase(proceso, "BEC").nombre}</strong>' in html
+    assert "fase-visible-accesos" not in html  # con una sola fase no hay a qué cambiar
+
+
+def test_fase_visible_para_administrador_con_todas_las_fases(app, staff, proceso):
+    html = texto(staff.get("/bandeja/?carrera=X"))
+    total = m.Fase.select().where(m.Fase.proceso == proceso.id).count()
+    assert f"Todas las fases ({total})" in html and 'aria-label="Cambiar de fase"' in html
+    becas = fase(proceso, "BEC")
+    # El acceso a una fase conserva los demás filtros
+    assert f'href="/bandeja/?fase={becas.id}&amp;carrera=X"' in html or f'href="/bandeja/?carrera=X&amp;fase={becas.id}"' in html
+
+    html = texto(staff.get(f"/bandeja/?fase={becas.id}"))
+    assert "Está viendo la fase" in html and f'<strong class="fase-visible-nombre">{becas.nombre}</strong>' in html
+    assert f'href="/bandeja/?fase={becas.id}" aria-current="true">{becas.nombre}</a>' in html
+
+
+def test_fase_visible_responsable_de_varias_fases(app, admin, proceso):
+    cliente = de_fase(app, proceso, "BEC", "FIN", email="dos@unach.cl")
+    html = texto(cliente.get("/bandeja/"))
+    assert "Todas sus fases (2)" in html and 'href="/bandeja/" aria-current="true">Todas</a>' in html

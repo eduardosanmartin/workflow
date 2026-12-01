@@ -130,3 +130,11 @@ def test_minutos_y_color():
     assert (graficos.minutos(0), graficos.minutos(0.5), graficos.minutos(75)) == ("0", "menos de 1 min", "1 h 15 min")
     assert graficos.color_de(None, 10) == (None, False)
     assert graficos.color_de(10, 10) == (graficos.RAMPA[-1], True)
+
+
+def test_grafico_doble_trae_la_version_amplia_y_la_compacta():
+    doble = str(graficos.doble(graficos.barras, ["Firma de contrato muy larga"], [("Serie", "serie-1", [3])]))
+    assert doble.count("<svg") == 2 and 'class="version-amplia"' in doble and 'class="version-compacta"' in doble
+    assert f'viewBox="0 0 {graficos.ANCHO} ' in doble and f'viewBox="0 0 {graficos.COMPACTO} ' in doble
+    assert 'class="grafico compacto"' in doble
+    assert str(graficos.doble(graficos.barras, [], [])) == ""  # sin datos, nada
