@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% import "_iconos.html" as ico with context %}
+{% block titulo %}Ajustes{% endblock %}
+{% block contenido %}
+{{ ico.simbolos() }}
+<section class="tarjeta media">
+  <h1>Ajustes</h1>
+  <form method="post">
+    {{ ui.csrf() }}
+    <fieldset>
+      <legend>Acciones de la bandeja</legend>
+      <p class="nota">Cómo ven los responsables de fase las acciones de cada postulante en la bandeja
+        («Llamar», «Atender», «Finalizar y derivar», «Abandonó», etc.). «Iniciar proceso» siempre es un botón con texto.</p>
+      <label class="casilla opcion-ajuste">
+        <input type="radio" name="bandeja_acciones" value="iconos" {% if bandeja_acciones == 'iconos' %}checked{% endif %}>
+        <span><strong>{{ estilos['iconos'] }}</strong> — filas más bajas y angostas; el nombre de cada acción aparece al pasar el mouse.
+          <span class="muestra-acciones" aria-hidden="true">
+            <span class="ico">{{ ico.usar('llamar') }}</span><span class="ico ico-principal">{{ ico.usar('atender') }}</span><span class="ico">{{ ico.usar('derivar') }}</span><span class="ico ico-peligro">{{ ico.usar('abandono') }}</span>
+          </span></span>
+      </label>
+      <label class="casilla opcion-ajuste">
+        <input type="radio" name="bandeja_acciones" value="texto" {% if bandeja_acciones == 'texto' %}checked{% endif %}>
+        <span><strong>{{ estilos['texto'] }}</strong> — cada acción se lee sin pasar el mouse; las filas son más altas.</span>
+      </label>
+    </fieldset>
+    <div class="acciones">
+      <button type="submit" class="primario-corto">Guardar</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

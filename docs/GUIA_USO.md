@@ -9,7 +9,12 @@ rol y los pasos típicos de un día de matrícula.
   Administrador. En el primer ingreso el sistema le pide cambiarla (mínimo 10 caracteres).
 - **Sesión:** se cierra sola tras 30 minutos sin uso, o a las 8 horas. Tras 5 intentos
   fallidos, la cuenta se bloquea 15 minutos.
-- **Menú:** cada usuario ve solo las opciones de su rol.
+- **Menú:** cada usuario ve solo las opciones de su rol. El Administrador encuentra Procesos,
+  Usuarios y Carreras en **Administración**. Su nombre, arriba a la derecha, abre
+  **Cambiar contraseña** y **Cerrar sesión**. En pantallas angostas (celular o tablet), el
+  menú se abre con el botón **☰ Menú**.
+- **En el celular o la tablet:** todas las pantallas se adaptan al ancho; las tablas se
+  muestran como tarjetas, sin desplazarse hacia el lado.
 - **Número de atención:** cada postulante recibe uno al iniciar (ej.: `M-0042`). Es la forma
   de llamarlo en la fila; aparece en la bandeja, en la ficha, en su celular y en su correo.
 
@@ -55,6 +60,10 @@ registra los datos: no inicia el proceso ni envía correos.
 ## Responsable de una fase de consulta (Becas, Finanzas, etc.)
 
 Su herramienta es la **Bandeja** (menú **Bandeja**). Se actualiza sola cada 10 segundos.
+
+Arriba, un recuadro azul indica en grande la **fase** que está viendo. Si atiende más de una
+fase (o es Administrador o Gestor, que ven todas), el recuadro tiene botones para pasar de una
+fase a otra o ver «Todas».
 
 - **En espera:** por orden de llegada, con el tiempo que lleva esperando cada uno.
 - **En atención:** los que está atendiendo usted u otro responsable.
@@ -164,6 +173,8 @@ Puede hacer todo lo del Gestor, y además configura el sistema:
   carga manual, desactivar y restablecer contraseñas.
 - **Carreras:** el catálogo que se usa en todas las vías de registro.
 - **Póster del QR:** en **Procesos**, para imprimir el cartel «Inicia aquí».
+- **Ajustes:** elegir si la bandeja muestra las acciones de cada postulante como íconos
+  pequeños (filas más compactas; el nombre aparece al pasar el mouse) o como botones con texto.
 - **Auditoría** completa, incluidos los inicios de sesión y los cambios de configuración.
 
 **Fin del período:** los datos personales de cada proceso se eliminan en su fecha de

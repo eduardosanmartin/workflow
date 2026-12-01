@@ -324,32 +324,32 @@ def graficos_de(datos, url_con) -> dict:
     con_cola = [p for p in datos["por_fase"] if p["en_espera"] or p["en_atencion"]]
     resp = datos["responsables"]
     return {
-        "tiempo_fase": g.barras(
+        "tiempo_fase": g.doble(g.barras, 
             [p["fase"].nombre for p in con_datos],
             [("Espera", "serie-1", minutos(p["espera_mediana"] for p in con_datos)),
              ("Atención", "serie-2", minutos(p["atencion_mediana"] for p in con_datos))],
             formato=g.minutos, titulo="Tiempo mediano por fase",
             enlaces=[url_con(fase=p["fase"].id) for p in con_datos]),
-        "cola": g.barras(
+        "cola": g.doble(g.barras, 
             [p["fase"].nombre for p in con_cola],
             [("En espera", "serie-1", [p["en_espera"] for p in con_cola]),
              ("En atención", "serie-2", [p["en_atencion"] for p in con_cola])],
             titulo="Cola actual por fase", enlaces=[url_con(fase=p["fase"].id) for p in con_cola]),
-        "dias": g.lineas(datos["dias"]["etiquetas"], [
+        "dias": g.doble(g.lineas, datos["dias"]["etiquetas"], [
             ("Inicios", "serie-1", datos["dias"]["inicios"]),
             ("Procesos terminados", "serie-2", datos["dias"]["terminados"]),
             ("Abandonos", "serie-3", datos["dias"]["abandonos"])], titulo="Actividad por día"),
-        "horas": g.lineas(datos["horas"]["etiquetas"], [
+        "horas": g.doble(g.lineas, datos["horas"]["etiquetas"], [
             ("Llegadas", "serie-1", datos["horas"]["llegadas"]),
             ("Atenciones", "serie-2", datos["horas"]["atenciones"])], titulo="Llegadas y atenciones por hora"),
-        "histograma": g.columnas(datos["histograma"]["etiquetas"], datos["histograma"]["valores"],
+        "histograma": g.doble(g.columnas, datos["histograma"]["etiquetas"], datos["histograma"]["valores"],
                                  titulo="Distribución del tiempo total"),
-        "estados": g.barras([k for k, _v in datos["estados"]],
+        "estados": g.doble(g.barras, [k for k, _v in datos["estados"]],
                             [("Expedientes", "serie-1", [v for _k, v in datos["estados"]])],
                             titulo="Estado de los expedientes"),
-        "rutas": g.barras([k for k, _v in datos["rutas"]],
+        "rutas": g.doble(g.barras, [k for k, _v in datos["rutas"]],
                           [("Expedientes", "serie-1", [v for _k, v in datos["rutas"]])], titulo="Tipo de ruta"),
-        "responsables": g.barras([u["nombre"] for u in resp], [("Atenciones", "serie-1", [u["atenciones"] for u in resp])],
+        "responsables": g.doble(g.barras, [u["nombre"] for u in resp], [("Atenciones", "serie-1", [u["atenciones"] for u in resp])],
                                  titulo="Atenciones por responsable",
                                  enlaces=[url_con(responsable=u["id"]) for u in resp]),
     }

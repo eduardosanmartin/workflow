@@ -4,7 +4,7 @@ from flask import Blueprint, Response, abort, flash, g, redirect, render_templat
 
 from app import models as m
 from app.security import requiere_rol
-from app.services import catalogo, poster
+from app.services import ajustes, catalogo, poster
 from app.services import configuracion as cfg
 from app.services import workflow as wf
 
@@ -360,6 +360,19 @@ def usuario_restablecer(usuario_id):
     if not ok:
         return redirect(url_for("admin.usuarios"))
     return render_template("admin/clave_temporal.html", usuario=usuario, clave=clave, nuevo=False)
+
+
+# ── Ajustes generales ──
+
+@bp.route("/ajustes", methods=["GET", "POST"])
+def ajustes_generales():
+    if request.method == "POST":
+        mensaje, ok = _ejecutar(ajustes.cambiar_estilo_bandeja, request.form.get("bandeja_acciones"), g.usuario)
+        if ok:
+            flash(mensaje, "exito")
+            return redirect(url_for("admin.ajustes_generales"))
+    return render_template("admin/ajustes.html", estilos=ajustes.ESTILOS_BANDEJA,
+                           bandeja_acciones=ajustes.obtener(ajustes.BANDEJA_ACCIONES))
 
 
 # ── Catálogo de carreras (RF-25) ──

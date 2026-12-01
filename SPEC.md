@@ -8,6 +8,7 @@
 > - La fase de cierre digital se crea con el nombre **"Admisión (MNP)"** (antes "MNP"; identificador `MNP` sin cambios). En esta especificación se sigue llamando MNP (RF-03).
 > - Seguimiento del postulante (RF-20): muestra el tiempo transcurrido en cada fase y el tiempo total.
 > - **Dashboard de gestión** para el Administrador y el Gestor (RF-18b): indicadores, cuellos de botella, tiempos por fase, hora, responsable y postulante, con filtros y gráficos.
+> - **Interfaz responsiva y renovada** (RNF-03): cabecera fija con menú plegable y menú «Administración», tablas que pasan a tarjetas, Bandeja y Dashboard adaptados al teléfono.
 > - **"Proceso terminado" reemplaza a "Matriculado"** en todo lo que ven los usuarios y el postulante: seguimiento, ficha, bandeja, reportes, exportaciones, auditoría y correos. "No matriculado aún" pasa a ser **"Proceso en curso"**. El estado interno sigue siendo `MATRICULADO` (sin cambios en la base); en esta especificación, "Matriculado" equivale a "Proceso terminado".
 > - El correo final (RF-21) repite el recorrido del móvil: fases con ↷ las interrumpidas, el tiempo de cada una y el total.
 > - Auditoría: nueva acción `DERIVAR_POR_DUDAS` (RF-24). Modelo de datos: columna `proceso.preguntar_dudas` (migración 004).
@@ -468,6 +469,8 @@ Cierre manual:
 - **Próximos:** los postulantes cuya fase siguiente es una de sus fases, para anticipar la demanda.
 - Acciones directas: *"Llamar"*, *"Atender"*, *"Finalizar y derivar"* y *"Abandonó"*. Para los postulantes en un flujo alternativo, la bandeja muestra el nombre del flujo y, en su fase final, *"Finalizar"* se reemplaza por *"Cerrar matrícula manualmente"* (RF-29).
 - **Módulo y llamados (RF-30):** arriba de la bandeja, el campo *"Mi módulo"* permite indicar el módulo donde atiende el usuario. En la lista de espera, cada postulante llamado muestra *"Llamado n de 3"*, con el módulo, quién lo llamó y la hora, o *"No se presentó · 3 llamados"* cuando se agotaron los avisos. Según el caso, se ofrecen *"Llamar"*, *"Volver a llamar"* (si lo llamó el mismo usuario o el llamado quedó sin respuesta) y *"Cancelar llamado"*.
+- **Fase visible:** arriba de la bandeja, un recuadro destacado indica la fase que se está viendo (*"Usted atiende en la fase Becas"*), o *"Todas las fases (n)"* / *"Todas sus fases (n)"* sin filtro de fase. Si el usuario tiene más de una fase (el Administrador y el Gestor ven todas), el recuadro ofrece accesos rápidos para cambiar de fase, que conservan los demás filtros.
+- **Íconos o botones con texto:** el Administrador elige en *Administración › Ajustes* cómo se muestran las acciones de cada fila (ajuste `bandeja_acciones`, por defecto `iconos`). Con **íconos**, cada acción es un ícono pequeño con su nombre al pasar el mouse o al llegar con el teclado (y como nombre accesible), las filas son más bajas y angostas, y *"Guardar"* del módulo, *"Filtrar"* y *"Quitar filtros"* también pasan a íconos. Con **botones con texto**, se ven como botones rotulados. *"Iniciar proceso"* es siempre un botón con texto. El cambio queda auditado (`EDITAR_AJUSTE`).
 - La bandeja se actualiza automáticamente **cada 10 segundos**.
 - Se puede filtrar por fecha y por carrera.
 - Los responsables de "Iniciado" tienen además acceso directo a la pantalla *"Iniciar proceso"* (RF-09). Ven en espera a los postulantes que iniciaron por QR, con la ruta que propusieron (RF-10, paso 7).
@@ -666,7 +669,7 @@ Seguimiento del postulante:
 |---|---|
 | RNF-01 | **Seguridad:** HTTPS obligatorio (Caddy), contraseñas con bcrypt, protección CSRF en todos los formularios (Flask-WTF) y control de acceso validado en el servidor, no solo en la interfaz. Los tokens de seguimiento se generan con `secrets.token_urlsafe`. Caddy agrega HSTS, `X-Content-Type-Options`, `X-Frame-Options: DENY` y `Referrer-Policy`. Detrás de Caddy, la aplicación toma la IP real del cliente de `X-Forwarded-For` solo si `PROXIES_CONFIABLES` lo indica (1 en producción), para que un cliente no pueda falsificar su IP en la auditoría ni en los límites de solicitudes. |
 | RNF-02 | **Protección de datos:** cumplimiento de la Ley 19.628 y de la Ley 21.719 de protección de datos personales. Se recolectan solo los datos mínimos y se informa la finalidad en el formulario QR y en el correo. El formulario QR enmascara los datos existentes por defecto. La vista de seguimiento no expone RUT, teléfono ni correo. La pantalla pública del hall solo muestra números de atención, fases y módulos (RF-30). Los archivos de carga masiva no se conservan: entre la vista previa y la confirmación se guardan solo las filas leídas, en un archivo temporal del servidor que vence en una hora, y tras importar queda solo el detalle de errores para descargarlo, además del resumen y la auditoría. Los datos personales se conservan solo durante el período lectivo (enero a noviembre, aproximadamente) y luego se eliminan o anonimizan (RF-26). |
-| RNF-03 | **Usabilidad:** interfaz en español. El formulario QR, la vista de seguimiento y el correo son *mobile-first*. El inicio de proceso por staff, con un RUT precargado, se completa en menos de 1 minuto. *"Atender"* se hace en 1 clic, y *"Finalizar y derivar"* en 3 clics o menos cuando se mantiene la ruta propuesta. |
+| RNF-03 | **Usabilidad:** interfaz en español. El formulario QR, la vista de seguimiento y el correo son *mobile-first*. Las pantallas del staff son responsivas desde 320 px de ancho, sin desplazamiento horizontal de la página: el menú se pliega en pantallas angostas, las tablas que no caben se muestran como tarjetas, los textos largos de botones y enlaces bajan a dos líneas, y los gráficos del dashboard tienen una versión compacta para el teléfono. El inicio de proceso por staff, con un RUT precargado, se completa en menos de 1 minuto. *"Atender"* se hace en 1 clic, y *"Finalizar y derivar"* en 3 clics o menos cuando se mantiene la ruta propuesta. |
 | RNF-04 | **Rendimiento y volumen:** volumen de referencia en el peak de matrícula: **2.500 postulantes por proceso y 40 usuarios del staff concurrentes**, más el tráfico del QR y de las vistas de seguimiento. Se dimensiona con un margen de 2× (5.000 postulantes y 80 usuarios). La búsqueda por RUT, el inicio de proceso, la atención y la derivación responden en menos de 1 s. Una derivación se refleja en el móvil del postulante y en la bandeja de destino en 10 s o menos. La pantalla del hall consulta cada 3 s (RF-30). El polling cada 10 s de las vistas de seguimiento y de las bandejas, con todos los postulantes del peak conectados a la vez, debe responder en menos de 300 ms por consulta. Una carga masiva de 20.000 filas se procesa en menos de 60 s. El envío de correo no bloquea la respuesta al usuario más de 3 s. |
 | RNF-05 | **Disponibilidad:** alta disponibilidad durante el periodo de matrícula y respaldo diario de la base de datos, con rotación de 14 días (§15.3). Los contenedores se reinician solos (`restart: unless-stopped`) y `/salud` permite verificar que la aplicación responde. |
 | RNF-06 | **Concurrencia:** si dos usuarios modifican la misma fase al mismo tiempo, se usa bloqueo optimista (campo `version`) y el segundo recibe un aviso. Como las reglas de ruta y derivación involucran varias atenciones, cada atención, derivación o corrección bloquea además la fila del expediente (`SELECT … FOR UPDATE`) durante la transacción. Así se garantiza que haya como máximo una atención activa por expediente. Dos inicios simultáneos del mismo RUT (por ejemplo, QR y staff a la vez) producen un solo expediente, gracias a la restricción `UNIQUE(proceso_id, postulante_id)`. La validación de la ruta (RF-14) y la del bloqueo de estructura (RF-05) se hacen dentro de la misma transacción. |
@@ -748,7 +751,7 @@ Se reutiliza el stack y las convenciones del proyecto `firmaDocs`. Como su repos
 
 ## 8. Modelo de datos
 
-Refleja el esquema de `migrations/001` a `003`.
+Refleja el esquema de `migrations/001` a `005`.
 
 ```
 usuario (id, email UNIQUE, nombre, rol[ADMIN|GESTOR|USUARIO_FASE], password_hash NULL,
@@ -798,6 +801,7 @@ atencion (id, expediente_id, fase_id, secuencia,
           UNIQUE(expediente_id) WHERE estado IN ('EN_ESPERA','EN_ATENCION')  -- una sola atención activa
           -- la ruta del expediente son sus atenciones ordenadas por secuencia (RF-12)
 llamado (id, atencion_id, usuario_id NULL, modulo, llamado_en, cerrado_en NULL)   -- RF-30
+ajuste (clave PK, valor, actualizado_en)            -- ajustes generales del Administrador; hoy: bandeja_acciones[iconos|texto]
           UNIQUE(atencion_id) WHERE cerrado_en IS NULL   -- un solo llamado abierto por atención
           -- los avisos repetidos se calculan desde llamado_en; no se guardan
 envio_correo (id, expediente_id, tipo[INICIO|MATRICULADO|REENVIO|REENVIO_QR], destinatario, estado[ENVIADO|ERROR],
@@ -1134,6 +1138,7 @@ stateDiagram-v2
 15. Vista de seguimiento del postulante (pública con token, móvil): fases completadas, fase actual con instrucción *"Dirígete a…"* (y el módulo, si lo llamaron) y fase siguiente
 16. Plantillas de correo de inicio y de matrícula completada (HTML y texto), y póster imprimible del QR "Inicia aquí" (Administrador)
 17. **Pantalla de llamados del hall** (pública, televisor): llamado vigente en grande, otros llamados, números en atención con fase y módulo, reloj, y activación de sonido y voz (RF-30)
+18. **Ajustes** (Administrador): acciones de la bandeja como íconos o como botones con texto (RF-17)
 
 ## 11. Criterios de aceptación clave
 

@@ -11,7 +11,12 @@ import math
 from markupsafe import Markup, escape
 
 ANCHO = 640
+COMPACTO = 360  # versión para pantallas angostas: menos ancho, el texto se ve más grande
 _FUENTE = 13
+
+
+def _clase(ancho):
+    return "grafico" if ancho >= ANCHO else "grafico compacto"
 
 
 def _corto(texto, maximo=20):
@@ -41,7 +46,7 @@ def _marca(contenido, enlace):
     return f'<a href="{escape(enlace)}" class="marca-enlace">{contenido}</a>'
 
 
-def barras(categorias, series, formato=_num, enlaces=None, eje=None, titulo=""):
+def barras(categorias, series, formato=_num, enlaces=None, eje=None, titulo="", ancho_total=ANCHO):
     """Barras horizontales; con varias series, apiladas.
 
     `series`: lista de (nombre, clase, valores) con un valor por categoría. `formato`
@@ -49,13 +54,14 @@ def barras(categorias, series, formato=_num, enlaces=None, eje=None, titulo=""):
     """
     if not categorias:
         return Markup("")
-    izquierda, derecha, alto_barra, separacion = 180, 90, 24, 12
-    util = ANCHO - izquierda - derecha
+    compacto = ancho_total < ANCHO
+    izquierda, derecha, alto_barra, separacion = (112, 58, 24, 12) if compacto else (180, 90, 24, 12)
+    util = ancho_total - izquierda - derecha
     totales = [sum(s[2][i] or 0 for s in series) for i in range(len(categorias))]
     tope, marcas = _escala(max(totales) if totales else 0)
     alto = len(categorias) * (alto_barra + separacion) + 28
-    partes = [f'<svg class="grafico" viewBox="0 0 {ANCHO} {alto}" role="img" aria-label="{escape(titulo)}" '
-              f'preserveAspectRatio="xMinYMin meet">']
+    partes = [f'<svg class="{_clase(ancho_total)}" viewBox="0 0 {ancho_total} {alto}" role="img" '
+              f'aria-label="{escape(titulo)}" preserveAspectRatio="xMinYMin meet">']
     for marca in marcas:  # guías recesivas
         x = izquierda + util * marca / tope
         partes.append(f'<line class="guia" x1="{x:.1f}" y1="0" x2="{x:.1f}" y2="{alto - 22}"/>')
@@ -64,7 +70,7 @@ def barras(categorias, series, formato=_num, enlaces=None, eje=None, titulo=""):
     for i, categoria in enumerate(categorias):
         y = i * (alto_barra + separacion) + 4
         partes.append(f'<text class="etiqueta" x="{izquierda - 8}" y="{y + alto_barra / 2 + 4.5:.1f}" '
-                      f'text-anchor="end"><title>{escape(categoria)}</title>{escape(_corto(categoria))}</text>')
+                      f'text-anchor="end"><title>{escape(categoria)}</title>{escape(_corto(categoria, 12 if compacto else 20))}</text>')
         x = izquierda
         detalle = "; ".join(f"{nombre}: {formato(valores[i] or 0)}" for nombre, _c, valores in series)
         tip = f"{categoria} · {detalle}" if len(series) > 1 else f"{categoria}: {formato(series[0][2][i] or 0)}"
@@ -87,13 +93,13 @@ def barras(categorias, series, formato=_num, enlaces=None, eje=None, titulo=""):
     return Markup("".join(partes))
 
 
-def lineas(etiquetas, series, formato=_num, titulo=""):
+def lineas(etiquetas, series, formato=_num, titulo="", ancho_total=ANCHO):
     """Líneas sobre un eje X de categorías ordenadas (días u horas). Un solo eje Y."""
     if not etiquetas:
         return Markup("")
     izquierda, derecha, arriba, abajo = 44, 16, 10, 40
     alto = 240
-    util_x, util_y = ANCHO - izquierda - derecha, alto - arriba - abajo
+    util_x, util_y = ancho_total - izquierda - derecha, alto - arriba - abajo
     maximo = max((v or 0) for _n, _c, valores in series for v in valores) if series else 0
     tope, marcas = _escala(maximo)
     paso = util_x / max(len(etiquetas) - 1, 1)
@@ -102,12 +108,13 @@ def lineas(etiquetas, series, formato=_num, titulo=""):
         x = izquierda + (paso * i if len(etiquetas) > 1 else util_x / 2)
         return x, arriba + util_y * (1 - (v or 0) / tope)
 
-    partes = [f'<svg class="grafico" viewBox="0 0 {ANCHO} {alto}" role="img" aria-label="{escape(titulo)}">']
+    partes = [f'<svg class="{_clase(ancho_total)}" viewBox="0 0 {ancho_total} {alto}" role="img" aria-label="{escape(titulo)}">']
     for marca in marcas:
         y = arriba + util_y * (1 - marca / tope)
-        partes.append(f'<line class="guia" x1="{izquierda}" y1="{y:.1f}" x2="{ANCHO - derecha}" y2="{y:.1f}"/>')
+        partes.append(f'<line class="guia" x1="{izquierda}" y1="{y:.1f}" x2="{ancho_total - derecha}" y2="{y:.1f}"/>')
         partes.append(f'<text class="eje" x="{izquierda - 6}" y="{y + 4:.1f}" text-anchor="end">{escape(formato(marca))}</text>')
-    cada = max(1, math.ceil(len(etiquetas) / 12))  # no más de ~12 rótulos en el eje X
+    rotulos = 12 if ancho_total >= ANCHO else 5
+    cada = max(1, math.ceil(len(etiquetas) / rotulos))  # no más de ~12 rótulos en el eje X (5 en la compacta)
     for i, etiqueta in enumerate(etiquetas):
         if i % cada == 0 or i == len(etiquetas) - 1:
             x, _ = punto(i, 0)
@@ -130,18 +137,19 @@ def lineas(etiquetas, series, formato=_num, titulo=""):
     return Markup("".join(partes))
 
 
-def columnas(etiquetas, valores, clase="serie-1", formato=_num, titulo=""):
+def columnas(etiquetas, valores, clase="serie-1", formato=_num, titulo="", ancho_total=ANCHO):
     """Columnas verticales de una sola serie (histograma)."""
     if not etiquetas:
         return Markup("")
     izquierda, derecha, arriba, abajo, alto = 44, 16, 18, 40, 220
-    util_x, util_y = ANCHO - izquierda - derecha, alto - arriba - abajo
+    util_x, util_y = ancho_total - izquierda - derecha, alto - arriba - abajo
     tope, marcas = _escala(max(valores) if valores else 0)
+    rotulos = 12 if ancho_total >= ANCHO else 3
     ancho = util_x / len(etiquetas)
-    partes = [f'<svg class="grafico" viewBox="0 0 {ANCHO} {alto}" role="img" aria-label="{escape(titulo)}">']
+    partes = [f'<svg class="{_clase(ancho_total)}" viewBox="0 0 {ancho_total} {alto}" role="img" aria-label="{escape(titulo)}">']
     for marca in marcas:
         y = arriba + util_y * (1 - marca / tope)
-        partes.append(f'<line class="guia" x1="{izquierda}" y1="{y:.1f}" x2="{ANCHO - derecha}" y2="{y:.1f}"/>')
+        partes.append(f'<line class="guia" x1="{izquierda}" y1="{y:.1f}" x2="{ancho_total - derecha}" y2="{y:.1f}"/>')
         partes.append(f'<text class="eje" x="{izquierda - 6}" y="{y + 4:.1f}" text-anchor="end">{escape(formato(marca))}</text>')
     for i, (etiqueta, valor) in enumerate(zip(etiquetas, valores)):
         x = izquierda + i * ancho
@@ -151,11 +159,21 @@ def columnas(etiquetas, valores, clase="serie-1", formato=_num, titulo=""):
                           f'width="{max(ancho - 2, 1):.1f}" height="{alto_col:.1f}" rx="3"/>')
         partes.append(f'<rect class="contacto" x="{x:.1f}" y="{arriba}" width="{ancho:.1f}" height="{util_y}" '
                       f'data-tip="{escape(f"{etiqueta}: {formato(valor)}")}" tabindex="0"/>')
-        if len(etiquetas) <= 12 or i % math.ceil(len(etiquetas) / 12) == 0:
+        if len(etiquetas) <= rotulos or i % math.ceil(len(etiquetas) / rotulos) == 0:
             partes.append(f'<text class="eje" x="{x + ancho / 2:.1f}" y="{alto - abajo + 18}" '
                           f'text-anchor="middle">{escape(etiqueta)}</text>')
     partes.append("</svg>")
     return Markup("".join(partes))
+
+
+def doble(funcion, *args, **kwargs):
+    """El gráfico en su versión amplia y en la compacta; el CSS muestra la que cabe mejor."""
+    amplio = funcion(*args, **kwargs)
+    if not amplio:
+        return Markup("")
+    compacto = funcion(*args, ancho_total=COMPACTO, **kwargs)
+    return Markup(f'<div class="grafico-doble"><div class="version-amplia">{amplio}</div>'
+                  f'<div class="version-compacta">{compacto}</div></div>')
 
 
 # Rampa secuencial azul (claro → oscuro) para el mapa de calor

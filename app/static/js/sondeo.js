@@ -7,6 +7,21 @@
   var estado = document.getElementById("estado-sondeo");
   if (!contenedor || !window.fetch) return;
   var url = contenedor.getAttribute("data-sondeo");
+  var ultimo = null;
+
+  // Reemplaza el contenido sin mover la página: Safari (y todo navegador del iPhone) pierde la
+  // posición del scroll al reemplazar un bloque grande, así que se fija el alto mientras se
+  // cambia y se devuelve el scroll a donde estaba.
+  function reemplazar(html) {
+    var y = window.pageYOffset;
+    contenedor.style.minHeight = contenedor.offsetHeight + "px";
+    contenedor.innerHTML = html;
+    window.scrollTo(0, y);
+    window.requestAnimationFrame(function () {
+      contenedor.style.minHeight = "";
+      if (Math.abs(window.pageYOffset - y) > 1) window.scrollTo(0, y);
+    });
+  }
 
   function actualizar() {
     if (document.hidden) return;
@@ -22,7 +37,8 @@
       })
       .then(function (html) {
         if (html == null) return;
-        contenedor.innerHTML = html;
+        if (html !== ultimo) reemplazar(html);
+        ultimo = html;
         estado.textContent = "Se actualiza automáticamente cada 10 segundos. Última actualización: " +
           new Date().toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) + ".";
       })

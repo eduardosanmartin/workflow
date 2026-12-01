@@ -40,3 +40,10 @@ def test_sin_resultados(staff, proceso):
 def test_filtros_invalidos_se_ignoran(staff, proceso):
     respuesta = staff.get(f"/reportes/dashboard?proceso={proceso.id}&via=X&responsable=abc&fase=999&desde=mal")
     assert respuesta.status_code == 200 and "no es válida" in texto(respuesta)
+
+
+def test_mapa_de_calor_compacto_y_menu_activo(staff, proceso):
+    html = texto(staff.get(f"/reportes/dashboard?proceso={proceso.id}"))
+    assert 'class="mapa-compacto"' in html and 'class="grafico-doble"' in html
+    assert '<a href="/reportes/"' in html and 'aria-current="page">Reportes</a>' in html
+    assert 'class="menu-boton"' in html and "js/app.js" in html
