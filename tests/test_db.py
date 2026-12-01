@@ -20,14 +20,14 @@ def minutos(n):
 
 @pytest.fixture
 def escenario(bd):
-    """Proceso ACTIVO con Iniciado, Becas, Finanzas, Caja, Firma y MNP, y un flujo alternativo."""
+    """Proceso ACTIVO con Recepción, Becas, Finanzas, Caja, Firma y Admisión, y un flujo alternativo."""
     proceso = m.Proceso.create(
         codigo="MAT2027", nombre="Matrícula 2027", fecha_inicio=date(2027, 1, 1),
         fecha_fin=date(2027, 3, 31), fecha_eliminacion=date(2027, 11, 30), estado="ACTIVO",
     )
     fases = {}
     for orden, (ident, nombre, tipo, qr) in enumerate([
-        ("INI", "Iniciado", wf.INICIAL, True),
+        ("INI", "Recepción", wf.INICIAL, True),
         ("BEC", "Becas", wf.CONSULTA, True),
         ("FIN", "Finanzas", wf.CONSULTA, True),
         ("CAJ", "Caja", wf.CONSULTA, False),
@@ -256,7 +256,7 @@ def test_bloqueo_del_expediente_entre_conexiones(base_de_pruebas):
     with db.atomic():
         proceso = m.Proceso.create(codigo="CONC", nombre="Concurrencia", fecha_inicio=date(2027, 1, 1),
                                    fecha_fin=date(2027, 3, 31), fecha_eliminacion=date(2027, 11, 30))
-        ini = m.Fase.create(proceso=proceso, identificador="INI", nombre="Iniciado", tipo=wf.INICIAL, orden=1)
+        ini = m.Fase.create(proceso=proceso, identificador="INI", nombre="Recepción", tipo=wf.INICIAL, orden=1)
         m.Fase.create(proceso=proceso, identificador="MNP", nombre="MNP", tipo=wf.CIERRE_DIGITAL, orden=2)
         usuario = m.Usuario.create(email="conc@unach.cl", nombre="Conc", rol="ADMIN")
         postulante = m.Postulante.create(rut="22222222-2", nombres="Ana", apellidos="Soto",

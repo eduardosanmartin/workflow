@@ -20,37 +20,47 @@ rol y los pasos típicos de un día de matrícula.
 
 ### Cómo avanza un postulante
 
-1. **Inicio:** el postulante escanea el QR «Inicia aquí» o lo inicia el staff. Recibe su
-   número y un enlace de seguimiento por correo.
-2. **Fases de consulta** (si tiene dudas): Becas, Finanzas u otras, en el orden de su ruta.
-3. **MNP:** completa la matrícula en la plataforma, asistido en un tótem. Queda con **«Proceso terminado»**.
+1. **Inicio:** todos escanean el QR «Inicia aquí» con su teléfono y quedan en espera en
+   **Recepción**. Si el postulante no tiene teléfono, un staff lo lleva a Recepción, donde
+   un responsable inicia el proceso por él y le entrega su número. Recibe su número de
+   atención y un enlace de seguimiento por correo.
+2. **Recepción:** lo orienta y lo deriva a Admisión.
+3. **Admisión:** la primera fase operativa. Revisa con él si tiene dudas:
+   - **Sin dudas:** completa la matrícula en la plataforma MNP (Matrícula No Presencial),
+     asistido en un tótem. Queda con **«Proceso terminado»**.
+   - **Con dudas:** lo deriva a las consultas que necesite (Becas, Finanzas u otras) y, al
+     terminarlas, vuelve a Admisión para cerrar.
 
-Si el caso no puede terminar en MNP (ej.: pago en efectivo), se deriva a un **flujo
+Si el caso no puede cerrar en Admisión (ej.: pago en efectivo), se deriva a un **flujo
 alternativo**: una secuencia fija de fases que termina con un **cierre manual**.
 
-En su celular, el postulante ve a qué fase dirigirse y, cuando lo llaman, a qué módulo
-(*"Dirígete a: Becas, Módulo 3"*). La página se actualiza sola cada 10 segundos.
+En su celular, el postulante ve, en un recuadro informativo celeste, desde qué fase lo
+llamarán (*"Serás llamado desde: Becas"*) y, cuando lo llaman, a qué módulo ir
+(*"Dirígete a: Becas, Módulo 3"*). La página se actualiza sola cada 10 segundos. Si toca
+**«🔔 Activar aviso con sonido y vibración»**, el teléfono suena y vibra cuando cambia esa
+indicación; debe mantener la página abierta (en iPhone solo suena, no vibra).
 
 ---
 
-## Responsable de «Iniciado»
+## Responsable de «Recepción»
 
-Recibe a los postulantes y define su ruta.
+Recibe a los postulantes, los orienta y los deriva a Admisión.
+
+**Postulantes que iniciaron por QR** (la mayoría): aparecen **en espera** en su bandeja.
+Llámelos, presione **Atender** y luego **Finalizar y derivar**: siguen a Admisión.
+
+**Postulantes sin teléfono:** inícieles el proceso usted.
 
 **Iniciar el proceso de un postulante** (menú **Iniciar proceso**):
 1. Ingrese el RUT.
 2. Si ya está registrado, revise sus datos y corrija lo necesario. El RUT no se puede
    cambiar. Si es nuevo, complete el formulario.
-3. Responda **«¿El postulante tiene dudas?»**:
-   - **No:** va directo a MNP.
-   - **Sí:** numere 1, 2, 3… las fases de consulta que debe visitar, en ese orden.
-   - **Flujo alternativo:** si el caso no puede terminar en MNP. Elija el flujo y la fase de
-     entrada.
-4. **Confirmar.** Indíquele al postulante su número de atención y a qué fase dirigirse.
+3. **Confirmar.** Entréguele su número de atención: será llamado desde Admisión.
 
-**Postulantes que iniciaron por QR:** aparecen **en espera** en su bandeja, con las dudas que
-marcaron como ruta propuesta. Presione **Atender** y luego **Finalizar y derivar**: confirme o
-ajuste la ruta.
+Si el proceso está configurado para preguntar las dudas al iniciar, también responde
+**«¿El postulante tiene dudas?»** (No: directo a Admisión; Sí: numere 1, 2, 3… las consultas;
+o elija un flujo alternativo), y los que iniciaron por QR traen las dudas que marcaron como
+ruta propuesta, que usted confirma o ajusta.
 
 Si tiene el permiso de carga manual, también puede usar **Registrar postulante**. Eso solo
 registra los datos: no inicia el proceso ni envía correos.
@@ -85,14 +95,14 @@ número del puesto donde atiende y presione **Guardar**. Si cambia de puesto, ac
    **Completado con observaciones** (la observación es obligatoria y el postulante no la ve).
 4. En **¿Cómo sigue?**, elija:
    - **Continuar la ruta:** pasa a la siguiente fase. Puede agregar, quitar o reordenar las
-     fases de consulta pendientes; MNP siempre queda al final.
+     fases de consulta pendientes; Admisión siempre queda al final.
    - **Derivar ahora:** lo envía a otra fase de consulta sin terminar su atención. Su fase se
      vuelve a planificar para después.
-   - **Derivar a flujo alternativo:** si el caso no puede terminar en MNP.
+   - **Derivar a flujo alternativo:** si el caso no puede cerrar en Admisión.
 
 **Si el postulante se fue de la fila:** use **Abandonó**. Sale de la bandeja y su celular
 muestra que la atención quedó en pausa. Si vuelve, se le **reactiva** desde su ficha (lo
-puede hacer el responsable de la fase en que abandonó, o el de «Iniciado»).
+puede hacer el responsable de la fase en que abandonó, o el de «Recepción»).
 
 > Si finaliza sin haber presionado **Atender**, el sistema pide confirmarlo y la atención
 > queda «sin tiempo de atención» en los reportes.
@@ -119,16 +129,20 @@ muestra números de atención, fases y módulos, nunca nombres ni RUT).
 
 ---
 
-## Responsable de MNP
+## Responsable de Admisión
 
-Usa la **Bandeja** como cualquier fase.
+Admisión es la primera fase operativa. Usa la **Bandeja** como cualquier fase.
 
-1. **Atender** al postulante y acompañarlo en la plataforma MNP.
-2. **Finalizar y derivar** → **Completar la matrícula**. El postulante queda con **«Proceso terminado»**,
-   lo ve en su celular y recibe el correo de matrícula completada.
+1. **Llamar** y **Atender** al postulante. Pregúntele si tiene dudas.
+2. **Sin dudas:** acompáñelo en la plataforma MNP (Matrícula No Presencial) y presione
+   **Finalizar y derivar** → **Completar la matrícula**. Queda con **«Proceso terminado»**,
+   lo ve en su celular y recibe el correo de proceso terminado.
+3. **Con dudas:** en **Finalizar y derivar**, marque **«El postulante tiene dudas»** y los temas.
+   Visita esas consultas en el orden de las fases y vuelve a Admisión para cerrar.
+4. **No puede cerrar en Admisión** (ej.: pago en efectivo): **Derivar a flujo alternativo**.
 
-Si en MNP surge una duda, use **Derivar ahora** hacia la fase de consulta. MNP se vuelve a
-planificar después de esa fase.
+Si al volver a Admisión surge otra duda, use **Derivar ahora** hacia la fase de consulta.
+Admisión se vuelve a planificar después de esa fase.
 
 ---
 
@@ -193,7 +207,7 @@ flask --app app:create_app datos-demo
 ```
 
 - Muestra los correos y las contraseñas temporales de los usuarios de prueba: un Gestor y los
-  responsables de Iniciado, Becas, Finanzas (con Caja y Firma de contrato) y MNP.
+  responsables de Recepción, Becas, Finanzas (con Caja y Firma de contrato) y Admisión.
 - Los postulantes usan correos `@example.com`: ningún correo llega a una persona real.
 - Se niega a correr si ya hay un proceso activo o expedientes, para no mezclarse con datos
   reales.

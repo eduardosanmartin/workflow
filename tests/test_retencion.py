@@ -46,7 +46,7 @@ def test_al_cerrar_se_calculan_los_totales(escenario):
     assert (total.matriculados, total.matriculados_cierre_manual, total.proceso_pendiente) == (1, 0, 2)
     assert [(f.carrera.nombre, f.matriculados, f.proceso_pendiente) for f in datos["carreras"]] == [("Enfermería", 1, 2)]
     assert [(f.fase.nombre, f.matriculados, f.proceso_pendiente) for f in datos["fases"]] == [
-        ("Becas", 0, 1), ("Admisión (MNP)", 1, 1)]
+        ("Becas", 0, 1), ("Admisión", 1, 1)]
 
 
 # ── Eliminación ──

@@ -47,7 +47,7 @@ def test_administrador_ve_y_cambia_la_opcion(app, staff, admin):
                   "fecha_fin": "2027-03-31", "prefijo_atencion": "M", "enmascarar_datos_qr": "on"}
     staff.post(url, data=formulario)  # casilla sin marcar: no se envía
     assert m.Proceso.get_by_id(proceso.id).preguntar_dudas is False
-    assert "Se preguntan en Admisión (MNP)" in texto(staff.get(f"/admin/procesos/{proceso.id}"))
+    assert "Se preguntan en Admisión" in texto(staff.get(f"/admin/procesos/{proceso.id}"))
 
 
 def test_qr_sin_preguntas_de_dudas(app, admin):
@@ -69,7 +69,7 @@ def test_iniciado_no_ve_la_pregunta_de_dudas(app, staff, admin):
     html = texto(staff.post("/iniciar/buscar", data={"rut": "12.345.678-5"}))
     assert "¿El postulante tiene dudas?" not in html and 'value="si"' not in html
     assert f'name="orden_{fase(proceso, "BEC").id}"' not in html
-    assert "Directo a Admisión (MNP)" in html and 'value="flujo"' in html
+    assert "Directo a Admisión" in html and 'value="flujo"' in html
 
 
 def test_finalizar_en_iniciado_no_ofrece_consultas(app, staff, admin):
@@ -79,7 +79,7 @@ def test_finalizar_en_iniciado_no_ofrece_consultas(app, staff, admin):
         from tests.test_inicio import datos
         expediente = inicio.iniciar_por_qr(datos(), [])
     html = texto(staff.get(f"/bandeja/{expediente.id}/finalizar"))
-    assert "pasa directo a Admisión (MNP)" in html and f'name="orden_{fase(proceso, "BEC").id}"' not in html
+    assert "pasa directo a Admisión" in html and f'name="orden_{fase(proceso, "BEC").id}"' not in html
 
 
 def test_mnp_ve_las_casillas_de_dudas(app, staff, admin):

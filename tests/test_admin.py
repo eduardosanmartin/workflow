@@ -98,7 +98,7 @@ def test_crear_proceso_y_ver_su_detalle(cliente):
     proceso = crear_proceso(cliente)
     detalle = texto(cliente.get(f"/admin/procesos/{proceso.id}"))
     assert "Matrícula 2027" in detalle and "Borrador" in detalle
-    assert "Iniciado" in detalle and "MNP" in detalle
+    assert "Recepción" in detalle and "MNP" in detalle
     assert "Para activar el proceso falta" in detalle and "Sin responsables" in detalle
     assert "MAT2027" in texto(cliente.get("/admin/procesos"))
 
@@ -202,7 +202,7 @@ def test_activar_y_cerrar_proceso(cliente, admin):
 def test_activar_sin_responsables_muestra_lo_que_falta(cliente):
     proceso = crear_proceso(cliente)
     respuesta = cliente.post(f"/admin/procesos/{proceso.id}/activar", follow_redirects=True)
-    assert "La fase «Iniciado» no tiene responsables" in texto(respuesta)
+    assert "La fase «Recepción» no tiene responsables" in texto(respuesta)
     assert m.Proceso.get_by_id(proceso.id).estado == "BORRADOR"
 
 

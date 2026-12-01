@@ -67,7 +67,7 @@ def fase_inicial(proceso):
 
 
 def puede_iniciar(usuario, proceso=None) -> bool:
-    """§4: Administrador y Gestor siempre; Usuario de fase solo si es responsable de "Iniciado"
+    """§4: Administrador y Gestor siempre; Usuario de fase solo si es responsable de "Recepción"
     del proceso activo."""
     if usuario is None or not usuario.activo:
         return False
@@ -198,15 +198,15 @@ def expediente_en(proceso, postulante):
 def ruta_desde_formulario(form, estructura) -> dict:
     """Lee la respuesta a "¿Tiene dudas?" del inicio por staff.
 
-    - `dudas=no`: ruta directa a MNP.
+    - `dudas=no`: ruta directa a Admisión.
     - `dudas=si`: fases de consulta numeradas en `orden_<fase_id>` (1, 2, 3…), en ese orden.
     - `dudas=flujo`: `entrada=<flujo_id>:<fase_id>`, un flujo alternativo desde una de sus fases.
     """
     dudas = (form.get("dudas") or "").strip()
     if not estructura.dudas_en_inicio and dudas == "":
-        dudas = "no"  # no se pregunta: va directo a MNP
+        dudas = "no"  # no se pregunta: va directo a Admisión
     if dudas == "si" and not estructura.dudas_en_inicio:
-        raise _invalido("El proceso no pregunta por dudas al iniciar: el postulante va directo a Admisión (MNP)")
+        raise _invalido("El proceso no pregunta por dudas al iniciar: el postulante va directo a Admisión")
     if dudas not in DUDAS:
         raise _invalido("Indique si el postulante tiene dudas")
     if dudas == "no":
@@ -286,7 +286,7 @@ def iniciar_por_staff(datos: dict, ruta: dict, por, ahora=None):
     with db.atomic():
         proceso = _exigir_proceso_activo()
         if not puede_iniciar(por, proceso):
-            raise wf.ReglaVioladaError("Solo los responsables de «Iniciado» pueden iniciar procesos", 403)
+            raise wf.ReglaVioladaError("Solo los responsables de «Recepción» pueden iniciar procesos", 403)
         rut = normalizar_rut(datos.get("rut"))
         postulante = buscar_postulante(rut)
         _exigir_activo(postulante)

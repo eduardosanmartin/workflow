@@ -316,11 +316,11 @@ def finalizar(expediente_id, form, usuario, ahora=None) -> str:
 
     - `seguir`: termina la atención con su `resultado` y pasa a la fase siguiente. En el flujo
       principal, las fases de consulta numeradas (`orden_<id>`) reemplazan la ruta planificada
-      (sin ninguna, va directo a MNP). En la fase final de un flujo alternativo, exige
+      (sin ninguna, va directo a Admisión). En la fase final de un flujo alternativo, exige
       `detalle_cierre` y `confirmar_cierre`.
     - `derivar`: «Derivar ahora» a la fase de consulta `destino`, interrumpiendo la atención.
-    - `dudas`: solo en MNP, cuando el proceso no pregunta por dudas al iniciar. Deriva a los
-      temas de duda marcados (`dudas`, uno o más), en el orden de las fases, y vuelve a MNP.
+    - `dudas`: solo en Admisión, cuando el proceso no pregunta por dudas al iniciar. Deriva a los
+      temas de duda marcados (`dudas`, uno o más), en el orden de las fases, y vuelve a Admisión.
     - `flujo`: deriva al flujo alternativo `entrada=<flujo_id>:<fase_id>`.
     - `devolver`: devuelve al flujo principal con `motivo` y la nueva ruta.
     """

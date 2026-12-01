@@ -109,8 +109,12 @@ def vista(expediente, ahora=None) -> dict:
         modulo = llamados.modulo_de(m.Atencion.get_by_id(actual.id))
         if modulo:
             nombre = f"{nombre}, Módulo {modulo}"
-        instruccion = (f"Estás siendo atendido en: {nombre}" if actual.estado == wf.EN_ATENCION
-                       else f"Dirígete a: {nombre}")
+        if actual.estado == wf.EN_ATENCION:
+            instruccion = f"Estás siendo atendido en: {nombre}"
+        elif modulo:  # lo llamaron: va al módulo
+            instruccion = f"Dirígete a: {nombre}"
+        else:  # espera en el hall hasta que lo llamen
+            instruccion = f"Serás llamado desde: {nombre}"
     return {
         "finalizado": False,
         "proceso": proceso.nombre,
@@ -120,6 +124,8 @@ def vista(expediente, ahora=None) -> dict:
         "pasos": pasos,
         "total": total,
         "instruccion": instruccion,
+        # En espera (en el hall o llamado a un módulo): si cambia, el teléfono suena y vibra
+        "avisar": actual is not None and actual.estado == wf.EN_ESPERA,
         "matriculado": expediente.estado == wf.MATRICULADO,
         "en_pausa": expediente.estado == wf.ABANDONO,
     }

@@ -63,7 +63,7 @@ def test_correo_de_inicio_con_resumen_y_enlace(admin, proceso, smtp):
     enlace = f"http://localhost:5001/seguimiento/{expediente.token_seguimiento}"
     for cuerpo in cuerpos(mensaje):
         assert enlace in cuerpo and "M-0001" in cuerpo and "Juan" in cuerpo
-        assert "Dirígete a: Becas" in cuerpo and "Enfermería" in cuerpo and "MNP" in cuerpo
+        assert "Serás llamado desde: Becas" in cuerpo and "Enfermería" in cuerpo and "Admisión" in cuerpo
         assert "personal" in cuerpo and "no respondas" in cuerpo.lower()
         assert "12345678" not in cuerpo and "Pérez" not in cuerpo  # sin RUT ni apellidos
 
@@ -100,13 +100,13 @@ def test_correo_final_repite_el_recorrido_del_movil_con_interrumpidas_y_tiempos(
     texto, html = cuerpos(smtp[-1])
     lineas = [linea.strip() for linea in texto.splitlines()]
     assert lineas[lineas.index("Fases recorridas:") + 1:][:5] == [
-        "✓ Iniciado: menos de 1 min", "↷ Admisión (MNP) (interrumpida): 9 min", "✓ Finanzas: 5 min",
-        "✓ Admisión (MNP): 1 h 06 min", "Tiempo total: 1 h 20 min"]
+        "✓ Recepción: menos de 1 min", "↷ Admisión (interrumpida): 9 min", "✓ Finanzas: 5 min",
+        "✓ Admisión: 1 h 06 min", "Tiempo total: 1 h 20 min"]
     assert "· interrumpida" in html and "1 h 06 min" in html and "Tiempo total" in html and "1 h 20 min" in html
     # Las mismas fases que el móvil, en el mismo orden
     vista = seguimiento.vista(m.Expediente.get_by_id(expediente.id))
     assert [(p["fase"], p["tiempo"]["texto"]) for p in vista["pasos"]] == [
-        ("Iniciado", "menos de 1 min"), ("Admisión (MNP)", "9 min"), ("Finanzas", "5 min"), ("Admisión (MNP)", "1 h 06 min")]
+        ("Recepción", "menos de 1 min"), ("Admisión", "9 min"), ("Finanzas", "5 min"), ("Admisión", "1 h 06 min")]
 
 
 def test_correo_en_curso_no_muestra_tiempos(admin, proceso, smtp):
@@ -123,8 +123,8 @@ def test_correo_de_matricula_completada_una_sola_vez(admin, proceso, smtp):
     texto, html = cuerpos(smtp[-1])
     assert "Proceso terminado" in smtp[-1]["Subject"]
     for cuerpo in (texto, html):
-        assert "Proceso terminado" in cuerpo and "✓ Admisión (MNP)" in cuerpo.replace("&#10003;", "✓")
-        assert "Dirígete" not in cuerpo
+        assert "Proceso terminado" in cuerpo and "✓ Admisión" in cuerpo.replace("&#10003;", "✓")
+        assert "Dirígete" not in cuerpo and "Serás llamado" not in cuerpo
 
     # Se reabre MNP y se vuelve a completar: no se reenvía automáticamente
     atencion = ficha.ver(expediente.postulante_id, admin)["expedientes"][0]["a_reabrir"]["id"]

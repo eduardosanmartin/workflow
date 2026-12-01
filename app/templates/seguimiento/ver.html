@@ -2,6 +2,23 @@
 {% block titulo %}Tu matrícula{% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='js/seguimiento.js') }}" defer></script>{% endblock %}
 {% block contenido %}
+{% if not finalizado %}
+{# Aviso con campanita y vibración: el navegador solo permite sonido después de un toque.
+   Oculto sin JavaScript; seguimiento.js lo muestra. #}
+<section class="tarjeta aviso-sonoro" id="aviso-sonoro" hidden>
+  <div id="aviso-inactivo">
+    <button type="button" class="primario" id="activar-aviso">
+      <span aria-hidden="true">🔔</span> Activar aviso con sonido y vibración</button>
+    <p class="nota">Cuando te llamen, sonará una campanita y el teléfono vibrará.
+      Mantén esta página abierta.</p>
+  </div>
+  <div id="aviso-activo" hidden>
+    <p class="aviso-activo-texto" role="status"><span aria-hidden="true">🔔</span>
+      <strong>Aviso activado.</strong> Mantén esta página abierta: la pantalla no se apagará.</p>
+    <button type="button" class="enlace" id="probar-aviso">Probar sonido</button>
+  </div>
+</section>
+{% endif %}
 <div id="seguimiento" data-sondeo="{{ url_for('seguimiento.estado', token=token) }}" data-firma="{{ firma }}">
 {% include "seguimiento/_estado.html" %}
 </div>

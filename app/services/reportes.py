@@ -312,7 +312,7 @@ def _estado(d: _Datos) -> dict:
         conteo[e.estado] += 1
         if e.estado == wf.MATRICULADO:
             observados += e.con_observaciones
-            tipo = ("Cierre digital (MNP)" if e.tipo_cierre == wf.DIGITAL
+            tipo = ("Cierre digital (Admisión)" if e.tipo_cierre == wf.DIGITAL
                     else f"Cierre manual · {d.flujos.get(e.flujo_alternativo_id, '—')}")
             cierres[tipo] = cierres.get(tipo, 0) + 1
         if e.estado == wf.PROCESO_PENDIENTE:

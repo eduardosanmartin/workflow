@@ -64,7 +64,7 @@ def test_qr_rechaza_dudas_y_va_directo_a_mnp(admin):
     assert ruta_de(expediente) == [("INI", wf.EN_ESPERA), ("MNP", wf.PLANIFICADA)]
 
 
-# ── Responsable de Iniciado ──
+# ── Responsable de Recepción ──
 
 def test_inicio_por_staff_va_directo_a_mnp(admin):
     sin_dudas(admin)
@@ -102,7 +102,7 @@ def test_finalizar_en_iniciado_va_directo_a_mnp(admin):
 
 def test_deshabilitar_con_postulantes_en_espera_descarta_sus_dudas_del_qr(admin):
     """Si el Administrador deshabilita las preguntas con postulantes ya inscritos por QR,
-    al finalizar en Iniciado van directo a MNP aunque hubieran marcado dudas."""
+    al finalizar en Recepción van directo a Admisión aunque hubieran marcado dudas."""
     proceso = armar_proceso(admin)
     expediente = inicio.iniciar_por_qr(datos(), [str(fase(proceso, "BEC").id)])
     assert ("BEC", wf.PLANIFICADA) in ruta_de(expediente)

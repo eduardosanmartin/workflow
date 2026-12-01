@@ -243,13 +243,13 @@ def test_el_movil_indica_el_modulo_al_ser_llamado(admin, proceso, becas):
     from app.services import seguimiento
     expediente = iniciar(admin, consultas=["BEC"])
     token = expediente.token_seguimiento
-    assert instruccion(expediente) == "Dirígete a: Becas"  # espera en el hall
+    assert instruccion(expediente) == "Serás llamado desde: Becas"  # espera en el hall
     antes = seguimiento.firma(token)
     llamados.llamar(expediente.id, becas, ahora=T0)
     assert seguimiento.firma(token) != antes  # el sondeo de 10 s lo nota
     assert instruccion(expediente) == "Dirígete a: Becas, Módulo 4"
     llamados.cancelar(expediente.id, becas, ahora=en(5))
-    assert instruccion(expediente) == "Dirígete a: Becas"
+    assert instruccion(expediente) == "Serás llamado desde: Becas"
 
 
 def test_el_movil_indica_el_modulo_en_atencion(admin, proceso, becas):
@@ -264,3 +264,14 @@ def test_atendido_sin_llamar_el_movil_indica_el_modulo_de_quien_atiende(admin, p
     expediente = iniciar(admin, consultas=["BEC"])
     bandeja.atender(expediente.id, version(expediente), becas, ahora=T0)
     assert instruccion(expediente) == "Estás siendo atendido en: Becas, Módulo 4"
+
+
+def test_aviso_en_el_movil_mientras_espera_y_al_ser_llamado(admin, proceso, becas):
+    from app.services import seguimiento
+    expediente = iniciar(admin, consultas=["BEC"])
+    vista = lambda: seguimiento.vista(m.Expediente.get_by_id(expediente.id))  # noqa: E731
+    assert vista()["avisar"]  # «Serás llamado desde: Becas»
+    llamados.llamar(expediente.id, becas, ahora=T0)
+    assert vista()["avisar"] and vista()["instruccion"] == "Dirígete a: Becas, Módulo 4"
+    bandeja.atender(expediente.id, version(expediente), becas, ahora=en(10))
+    assert not vista()["avisar"]
