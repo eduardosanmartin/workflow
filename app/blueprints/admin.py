@@ -90,7 +90,7 @@ def proceso_nuevo():
         datos = _casillas("enmascarar_datos_qr", "preguntar_dudas")
         proceso, ok = _ejecutar(cfg.crear_proceso, datos, g.usuario)
         if ok:
-            flash(f"Proceso «{proceso.nombre}» creado en borrador, con sus fases Iniciado y Admisión (MNP).", "exito")
+            flash(f"Proceso «{proceso.nombre}» creado en borrador, con sus fases Recepción y Admisión.", "exito")
             return redirect(url_for("admin.proceso", proceso_id=proceso.id))
     return render_template("admin/proceso_form.html", datos=datos, proceso=None, iniciado=False)
 

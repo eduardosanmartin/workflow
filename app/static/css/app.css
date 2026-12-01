@@ -399,7 +399,10 @@ tr.fila-actual td, tr.fila-actual:hover td { background: var(--info-fondo); }
 .centrada { text-align: center; }
 .centrada .mensaje { text-align: left; }
 .numero-atencion { font-size: clamp(2.4rem, 10vw, 3rem); font-weight: 800; letter-spacing: .05em; margin: 0 0 .5rem; color: var(--primario); }
-.destino { font-size: 1.2rem; margin: .5rem 0 1rem; }
+.destino { font-size: 1.15rem; line-height: 1.35; margin: .75rem 0 .25rem; align-items: center; }
+.destino .icono { flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--info-texto); color: #fff; font-size: 1rem; }
+.destino strong { min-width: 0; }
 .angosta-publica { max-width: 560px; padding-bottom: 5rem; }
 .recorrido { list-style: none; padding: 0; margin: 0 0 1rem; }
 .recorrido li { display: flex; gap: .6rem; align-items: center; padding: .55rem .35rem; border-bottom: 1px solid var(--borde); min-width: 0; }
@@ -414,7 +417,15 @@ tr.fila-actual td, tr.fila-actual:hover td { background: var(--info-fondo); }
 .paso-actual .tiempo-paso { color: inherit; }
 .tiempo-total { margin: 0 0 1rem; text-align: right; }
 /* Seguimiento: resalta por un momento lo que cambió en la última actualización */
-.recien-cambiado .destino, .recien-cambiado .numero-atencion { animation: resalte 2.5s ease-out; }
+.recien-cambiado .numero-atencion { animation: resalte 2.5s ease-out; }
+/* Aviso con campanita y vibración del seguimiento */
+.aviso-sonoro { margin-bottom: 1rem; }
+.aviso-sonoro .primario { margin-top: 0; font-size: 1.05rem; }
+.aviso-sonoro .nota { margin: .6rem 0 0; text-align: center; }
+.aviso-activo-texto { margin: 0 0 .35rem; padding: .6rem .8rem; border-radius: var(--radio-chico);
+  background: var(--exito-fondo); color: var(--exito-texto); }
+.recien-cambiado .destino { animation: resalte-destino 2.5s ease-out; }
+@keyframes resalte-destino { from { box-shadow: 0 0 0 6px color-mix(in srgb, var(--info-texto) 30%, transparent); } to { box-shadow: none; } }
 @keyframes resalte { from { background: var(--info-fondo); box-shadow: 0 0 0 6px var(--info-fondo); } to { background: transparent; box-shadow: none; } }
 @media (prefers-reduced-motion: reduce) { .recien-cambiado .destino, .recien-cambiado .numero-atencion { animation: none; } }
 .estado-fijo {

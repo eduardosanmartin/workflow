@@ -79,7 +79,7 @@ class Estructura:
     """Fases y flujos alternativos de un proceso.
 
     `dudas_en_inicio`: si es falso, ni el QR ni la fase inicial preguntan por dudas; el
-    postulante va directo a MNP y allí se le pregunta (RF-14).
+    postulante va directo a Admisión y allí se le pregunta (RF-14).
     """
 
     def __init__(self, fases, flujos=(), dudas_en_inicio=True):
@@ -122,7 +122,7 @@ class Estructura:
 
 
 _SIN_DUDAS_EN_INICIO = ("El proceso no pregunta por dudas al iniciar: el postulante va directo "
-                        "a Admisión (MNP) y allí se consultan sus dudas")
+                        "a Admisión y allí se consultan sus dudas")
 
 
 def validar_flujo(estructura: Estructura, flujo: FlujoAlternativo):
@@ -146,7 +146,7 @@ def validar_activacion(estructura: Estructura, fases_con_responsable: set):
     if estructura.inicial is None:
         errores.append("El proceso debe tener exactamente una fase inicial")
     if estructura.mnp is None:
-        errores.append("El proceso debe tener exactamente una fase de cierre digital (MNP)")
+        errores.append("El proceso debe tener exactamente una fase de cierre digital (Admisión)")
     for fase in estructura.fases:
         if fase.id not in fases_con_responsable:
             errores.append(f"La fase «{fase.nombre}» no tiene responsables")
@@ -296,7 +296,7 @@ class Recorrido:
         """Termina la atención actual y pasa a la siguiente fase de la ruta.
 
         En el flujo principal, `consultas` (si se indica) reemplaza las fases de consulta
-        que quedaban planificadas; MNP queda siempre al final. En la fase final de un
+        que quedaban planificadas; Admisión queda siempre al final. En la fase final de un
         flujo alternativo, `detalle_cierre` es obligatorio y registra el cierre manual.
         """
         actual = self._exigir_actual()
@@ -308,9 +308,9 @@ class Recorrido:
         if fase.tipo == INICIAL and not self.estructura.dudas_en_inicio:
             if consultas:
                 raise ReglaVioladaError(_SIN_DUDAS_EN_INICIO, 400)
-            consultas = []  # descarta lo que haya quedado planificado: va directo a MNP
+            consultas = []  # descarta lo que haya quedado planificado: va directo a Admisión
         if fase.tipo == CIERRE_DIGITAL and consultas:
-            raise ReglaVioladaError("Para enviarlo a una consulta desde Admisión (MNP) use «Derivar ahora»")
+            raise ReglaVioladaError("Para enviarlo a una consulta desde Admisión use «Derivar ahora»")
         if es_final_manual and not _texto(detalle_cierre):
             raise ReglaVioladaError("Debe ingresar el detalle del cierre manual", 400)
         if detalle_cierre and not es_final_manual:
@@ -411,7 +411,7 @@ class Recorrido:
         if not _texto(motivo):
             raise ReglaVioladaError("Debe ingresar el motivo", 400)
         if self.fase_actual.tipo == CIERRE_DIGITAL and consultas:
-            raise ReglaVioladaError("Para enviarlo a una consulta desde Admisión (MNP) use «Derivar ahora»")
+            raise ReglaVioladaError("Para enviarlo a una consulta desde Admisión use «Derivar ahora»")
         self._validar_consultas(consultas)
         self._quitar_planificadas()
         self._planificar_principal(consultas, usuario)

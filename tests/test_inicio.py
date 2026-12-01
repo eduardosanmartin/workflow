@@ -353,10 +353,10 @@ def test_vista_de_seguimiento_no_expone_datos_personales(admin, proceso):
     expediente = inicio.iniciar_por_staff(datos(carrera2="KIN"), {"consultas": [fase(proceso, "BEC").id]}, admin)
     vista = seguimiento.vista(seguimiento.por_token(expediente.token_seguimiento))
     assert vista["numero"] == "M-0001" and vista["primer_nombre"] == "Juan"
-    assert vista["instruccion"] == "Dirígete a: Becas"
+    assert vista["instruccion"] == "Serás llamado desde: Becas"
     assert vista["carreras"] == ["Enfermería", "Kinesiología"]
     assert [(p["fase"], p["estado"]) for p in vista["pasos"]] == [
-        ("Iniciado", "hecho"), ("Becas", "actual"), ("Admisión (MNP)", "pendiente")]
+        ("Recepción", "hecho"), ("Becas", "actual"), ("Admisión", "pendiente")]
     assert not vista["matriculado"]
     texto = repr(vista)
     for dato in ("12345678-5", "juan.perez@gmail.com", "56912345678", "Pérez"):

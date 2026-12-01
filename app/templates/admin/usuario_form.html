@@ -21,7 +21,7 @@
 
     <fieldset class="lista-casillas">
       <legend>Fases asignadas</legend>
-      <small>Obligatorio para el Usuario de fase (al menos una). Asignarlo a «Iniciado» lo habilita para iniciar procesos.</small>
+      <small>Obligatorio para el Usuario de fase (al menos una). Asignarlo a «Recepción» lo habilita para iniciar procesos.</small>
       {% for proceso, fases in grupos %}
         <p class="grupo">{{ proceso.nombre }} {{ ui.estado_proceso(proceso) }}</p>
         {% for f in fases %}

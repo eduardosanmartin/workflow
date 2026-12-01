@@ -6,7 +6,7 @@
 {% set anuncio = 'Este proceso ha finalizado.' if finalizado else
                  ('Proceso terminado.' if matriculado else
                   ('Tu atención quedó en pausa.' if en_pausa else instruccion or '')) %}
-<span hidden data-anuncio="{{ anuncio }}"></span>
+<span hidden data-anuncio="{{ anuncio }}"{% if avisar and not en_pausa and not matriculado %} data-avisar{% endif %}></span>
 {% if finalizado %}
 <section class="tarjeta" data-finalizado>
   <div class="mensaje mensaje-info" role="status"><span class="icono" aria-hidden="true">ℹ</span>
@@ -21,7 +21,8 @@
   <div class="mensaje mensaje-aviso" role="status"><span class="icono" aria-hidden="true">⚠</span>
     <span>Tu atención quedó en pausa. Acércate a un punto de atención para retomarla.</span></div>
   {% elif instruccion %}
-  <p class="destino"><strong>{{ instruccion }}</strong></p>
+  <div class="mensaje mensaje-info destino"><span class="icono" aria-hidden="true">ℹ</span>
+    <strong>{{ instruccion }}</strong></div>
   {% endif %}
 </section>
 

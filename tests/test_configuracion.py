@@ -95,7 +95,7 @@ def test_crear_proceso_en_borrador_con_sus_fases_de_sistema(proceso):
     assert proceso.enmascarar_datos_qr is True
     assert proceso.fecha_eliminacion == date(2027, 11, 30)
     ini, mnp = fases(proceso)
-    assert (ini.tipo, ini.nombre, ini.orden) == (wf.INICIAL, "Iniciado", 1)
+    assert (ini.tipo, ini.nombre, ini.orden) == (wf.INICIAL, "Recepción", 1)
     assert (mnp.tipo, mnp.identificador, mnp.orden) == (wf.CIERRE_DIGITAL, "MNP", 2)
     [registro] = auditorias("CREAR_PROCESO")
     assert registro.valor_nuevo["codigo"] == "MAT2027"
@@ -139,7 +139,7 @@ def test_activar_exige_responsables_en_todas_las_fases(proceso, admin):
     with pytest.raises(cfg.ConfiguracionInvalidaError) as error:
         cfg.activar_proceso(proceso.id, admin)
     assert error.value.errores == [
-        "La fase «Iniciado» no tiene responsables", "La fase «Admisión (MNP)» no tiene responsables",
+        "La fase «Recepción» no tiene responsables", "La fase «Admisión» no tiene responsables",
     ]
     listo_para_activar(proceso, admin)
     cfg.activar_proceso(proceso.id, admin)
@@ -285,7 +285,7 @@ def test_reordenar_consultas_sin_mover_las_de_sistema(proceso, admin):
     iniciar_expediente(proceso)  # el orden de presentación se puede cambiar igual
     cfg.mover_fase(finanzas.id, -1, admin)
     assert [f.identificador for f in fases(proceso)] == ["INI", "FIN", "BEC", "MNP"]
-    cfg.mover_fase(finanzas.id, -1, admin)  # ya es la primera consulta: no pasa de Iniciado
+    cfg.mover_fase(finanzas.id, -1, admin)  # ya es la primera consulta: no pasa de Recepción
     assert [f.identificador for f in fases(proceso)] == ["INI", "FIN", "BEC", "MNP"]
     cfg.mover_fase(becas.id, +1, admin)
     assert [f.identificador for f in fases(proceso)] == ["INI", "FIN", "BEC", "MNP"]

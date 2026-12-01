@@ -34,7 +34,7 @@
 <section class="tarjeta media separada">
   <h2>Responsables</h2>
   <p class="nota">Atienden a los postulantes en esta fase y los derivan.
-    {% if fase.tipo == 'INICIAL' %}Los responsables de Iniciado son quienes inician procesos.{% endif %}
+    {% if fase.tipo == 'INICIAL' %}Los responsables de Recepción son quienes inician procesos por el postulante.{% endif %}
     {% if proceso.estado == 'ACTIVO' %}Con el proceso activo, la fase debe conservar al menos un responsable.{% endif %}</p>
   <form method="post" action="{{ url_for('admin.fase_responsables', fase_id=fase.id) }}">
     {{ ui.csrf() }}

@@ -131,16 +131,16 @@ def _crear(admin, ahora) -> Resumen:
         f = {x.identificador: x.id for x in m.Fase.select().where(m.Fase.proceso == proceso.id)}
         flujo = cfg.crear_flujo(proceso.id, {
             "codigo": "EFE", "nombre": "Pago en efectivo", "fases": [f["FIN"], f["CAJA"], f["FIRMA"]],
-            "descripcion": "Pago presencial y firma manual del contrato, sin pasar por MNP.",
+            "descripcion": "Pago presencial y firma manual del contrato, sin pasar por Admisión.",
         }, admin)
 
         usuarios = {}
         for clave, nombre, rol, fases, carga in (
             ("gestor", "Gabriela Gestora (demo)", "GESTOR", [], False),
-            ("inicio", "Inés Inicio (demo)", "USUARIO_FASE", [f["INI"]], True),
+            ("inicio", "Inés Recepción (demo)", "USUARIO_FASE", [f["INI"]], True),
             ("becas", "Beatriz Becas (demo)", "USUARIO_FASE", [f["BEC"]], False),
             ("finanzas", "Felipe Finanzas (demo)", "USUARIO_FASE", [f["FIN"], f["CAJA"], f["FIRMA"]], False),
-            ("mnp", "Marta Tótem MNP (demo)", "USUARIO_FASE", [f["MNP"]], False),
+            ("mnp", "Marta Admisión (demo)", "USUARIO_FASE", [f["MNP"]], False),
         ):
             usuario, temporal = cfg.crear_usuario({
                 "email": f"{PREFIJO_CORREO}{clave}@unach.cl", "nombre": nombre, "rol": rol, "fases": fases,
@@ -201,17 +201,17 @@ def _recorridos(resumen, u, f, flujo, carreras, admin, ahora):
         staff(i, minuto, ["BEC"])                               # en espera en Becas
     e = staff(11, 100, ["FIN"])
     _atender(e, finanzas, t(110))
-    _finalizar(e, finanzas, t(124))                             # en espera en MNP, viene de Finanzas
-    staff(12, 155)                                              # en espera en MNP
+    _finalizar(e, finanzas, t(124))                             # en espera en Admisión, viene de Finanzas
+    staff(12, 155)                                              # en espera en Admisión
     e = staff(13, 145)
-    _atender(e, mnp, t(160))                                    # en atención en MNP
+    _atender(e, mnp, t(160))                                    # en atención en Admisión
     e = staff(14, 90, ["FIN"])
     _finalizar(e, finanzas, t(105), accion="flujo", entrada=efectivo("FIN"))
     _atender(e, finanzas, t(115))
     _finalizar(e, finanzas, t(130))                             # en espera en Caja (flujo alternativo)
     staff(15, 170, ["FIN"])                                     # en espera en Finanzas
 
-    # Por QR: esperan en "Iniciado" con la ruta que propusieron
+    # Por QR: esperan en "Recepción" con la ruta que propusieron
     inicio.iniciar_por_qr(_datos(16, carreras), [f["BEC"]], ahora=t(172))
     inicio.iniciar_por_qr(_datos(17, carreras), [], ahora=t(175))
 

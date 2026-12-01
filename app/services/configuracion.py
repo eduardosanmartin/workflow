@@ -130,11 +130,11 @@ def crear_proceso(datos, por):
     with db.atomic():
         valores = _validar_proceso(datos)
         proceso = m.Proceso.create(estado="BORRADOR", **valores)
-        m.Fase.create(proceso=proceso, identificador="INI", nombre="Iniciado", tipo=wf.INICIAL,
+        m.Fase.create(proceso=proceso, identificador="INI", nombre="Recepción", tipo=wf.INICIAL,
                       orden=1, mostrar_en_qr=False)
-        m.Fase.create(proceso=proceso, identificador="MNP", nombre="Admisión (MNP)", tipo=wf.CIERRE_DIGITAL,
+        m.Fase.create(proceso=proceso, identificador="MNP", nombre="Admisión", tipo=wf.CIERRE_DIGITAL,
                       orden=2, mostrar_en_qr=False,
-                      descripcion="Matrícula No Presencial (cierre digital)")
+                      descripcion="Primera fase operativa: revisa las dudas y cierra la matrícula en la plataforma Matrícula No Presencial (cierre digital)")
         auditoria.registrar("CREAR_PROCESO", "proceso", proceso.id,
                             nuevo=_foto(proceso, _CAMPOS_PROCESO), usuario=por)
     return proceso
@@ -278,7 +278,7 @@ def _validar_fase(datos, proceso_id, fase_id=None):
 
 
 def agregar_fase(proceso_id, datos, por):
-    """Agrega una fase de consulta, que se presenta antes de MNP."""
+    """Agrega una fase de consulta, que se presenta antes de Admisión (cierre digital)."""
     with db.atomic():
         proceso = _obtener(m.Proceso, proceso_id, "El proceso")
         _exigir_estructura_libre(proceso)
@@ -322,7 +322,7 @@ def eliminar_fase(fase_id, por):
     with db.atomic():
         fase = _obtener(m.Fase, fase_id, "La fase")
         if fase.tipo != wf.CONSULTA:
-            raise wf.ReglaVioladaError("Las fases de sistema (inicial y Admisión (MNP)) no se pueden eliminar")
+            raise wf.ReglaVioladaError("Las fases de sistema (Recepción y Admisión) no se pueden eliminar")
         _exigir_estructura_libre(fase.proceso)
         flujos = [
             f.nombre for f in m.FlujoAlternativo.select().join(m.FlujoAlternativoFase)
@@ -341,7 +341,7 @@ def eliminar_fase(fase_id, por):
 
 
 def mover_fase(fase_id, direccion, por):
-    """Sube (-1) o baja (+1) una fase de consulta en el orden de presentación. Inicial y MNP
+    """Sube (-1) o baja (+1) una fase de consulta en el orden de presentación. Recepción y Admisión
     quedan siempre al principio y al final. Se permite con el proceso iniciado (RF-05)."""
     with db.atomic():
         fase = _obtener(m.Fase, fase_id, "La fase")

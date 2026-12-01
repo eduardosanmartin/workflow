@@ -57,7 +57,7 @@ ACCIONES = {
     # Expedientes
     "INICIAR_PROCESO": "Inicio de proceso", "LLAMAR": "Llamado a módulo", "VOLVER_A_LLAMAR": "Nuevo llamado a módulo",
     "CANCELAR_LLAMADO": "Llamado cancelado", "ATENDER": "Atender", "FINALIZAR_ATENCION": "Finalizar y derivar",
-    "DERIVAR_AHORA": "Derivar ahora", "DERIVAR_POR_DUDAS": "Derivación por dudas (Admisión (MNP))", "DERIVAR_A_FLUJO": "Derivación a flujo alternativo",
+    "DERIVAR_AHORA": "Derivar ahora", "DERIVAR_POR_DUDAS": "Derivación por dudas (Admisión)", "DERIVAR_A_FLUJO": "Derivación a flujo alternativo",
     "DEVOLVER_A_PRINCIPAL": "Devolución al flujo principal", "CIERRE_MANUAL": "Cierre manual de matrícula",
     "ABANDONO": "Abandonó", "REACTIVAR": "Reactivación", "CORREGIR_RUTA": "Corrección de ruta",
     "REABRIR_ATENCION": "Reapertura de atención", "ENVIAR_CORREO": "Envío de correo",

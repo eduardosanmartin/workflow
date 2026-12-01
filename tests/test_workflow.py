@@ -44,7 +44,7 @@ def minutos(n):
 @pytest.fixture
 def est():
     fases = [
-        Fase(INI, "Iniciado", INICIAL),
+        Fase(INI, "Recepción", INICIAL),
         Fase(BEC, "Becas", CONSULTA),
         Fase(BEN, "Beneficios", CONSULTA),
         Fase(FIN, "Finanzas", CONSULTA),

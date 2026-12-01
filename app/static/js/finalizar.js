@@ -1,4 +1,4 @@
-// "Finalizar y derivar" en MNP: la opción "El postulante tiene dudas" la controlan las casillas
+// "Finalizar y derivar" en Admisión: la opción "El postulante tiene dudas" la controlan las casillas
 // de temas de duda (RF-14). Se marca al elegir un tema y se desmarca al quitarlos todos; el
 // usuario no la marca directamente. Elegir otra opción de "¿Cómo sigue?" limpia los temas.
 (function () {

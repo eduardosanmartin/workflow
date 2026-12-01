@@ -28,7 +28,7 @@ def test_estado_parcial_sin_cambios_responde_304(staff, publico, proceso):
     respuesta = publico.get(f"{url}/estado")
     assert respuesta.status_code == 200
     html = texto(respuesta)
-    assert "<html" not in html and "M-0001" in html and "Dirígete a: Admisión (MNP)" in html
+    assert "<html" not in html and "M-0001" in html and "Serás llamado desde: Admisión" in html
     etiqueta = respuesta.headers["ETag"]
     assert etiqueta == f'"{seguimiento.firma(expediente.token_seguimiento)}"'
     assert respuesta.headers["Cache-Control"] == "no-store"
@@ -44,7 +44,7 @@ def test_un_cambio_del_recorrido_cambia_la_firma(app, staff, publico, admin, pro
         bandeja.atender(expediente.id, version(expediente), admin)
     respuesta = publico.get(f"{url}/estado", headers={"If-None-Match": etiqueta})
     assert respuesta.status_code == 200 and respuesta.headers["ETag"] != etiqueta
-    assert "Estás siendo atendido en: Admisión (MNP)" in texto(respuesta)
+    assert "Estás siendo atendido en: Admisión" in texto(respuesta)
 
 
 def test_firma_cambia_al_editar_datos_y_al_cerrar_el_proceso(app, staff, publico, admin, proceso):
@@ -73,3 +73,29 @@ def test_token_inexistente_en_el_sondeo(publico, proceso):
     assert publico.get("/seguimiento/no-existe/estado").status_code == 404
     assert seguimiento.firma("no-existe") is None
     assert seguimiento.firma("x" * 65) is None
+
+
+# ── Aviso con campanita y vibración ──
+
+def test_la_pagina_ofrece_activar_el_aviso(staff, publico, proceso):
+    _, url = preparar(staff)
+    html = texto(publico.get(url))
+    assert 'id="aviso-sonoro" hidden' in html  # sin JavaScript no se muestra
+    assert "Activar aviso con sonido y vibración" in html and 'id="probar-aviso"' in html
+
+
+def test_marca_de_aviso_solo_en_espera(app, staff, publico, admin, proceso):
+    expediente, url = preparar(staff)
+    assert "data-avisar" in texto(publico.get(f"{url}/estado"))  # «Serás llamado desde…»
+    with app.app_context():
+        bandeja.atender(expediente.id, version(expediente), admin)
+    html = texto(publico.get(f"{url}/estado"))
+    assert "Estás siendo atendido" in html and "data-avisar" not in html
+
+
+def test_proceso_cerrado_sin_aviso(app, staff, publico, admin, proceso):
+    _, url = preparar(staff)
+    with app.app_context():
+        cfg.cerrar_proceso(proceso.id, admin)
+    html = texto(publico.get(url))
+    assert "aviso-sonoro" not in html and "data-avisar" not in html

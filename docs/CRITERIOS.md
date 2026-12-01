@@ -13,11 +13,11 @@ Revisión del 30-11-2026 (SPEC v0.10): se agregan los 6 criterios de las pregunt
 |---|---|
 | Un usuario de fase no actúa en una fase no asignada (403), ni por interfaz ni por API | `test_bandeja_pantallas::test_actuar_sobre_una_fase_ajena_es_403`, `test_bandeja::test_solo_actua_el_responsable_de_la_fase_actual` |
 | No se guarda un usuario de fase sin fases | `test_configuracion::test_usuario_de_fase_exige_al_menos_una_fase`, `test_admin::test_usuario_de_fase_sin_fases_muestra_error` |
-| Sin ser responsable de "Iniciado" no inicia procesos (403) | `test_inicio::test_usuario_de_fase_sin_iniciado_no_puede_iniciar`, `test_inicio_pantallas::test_usuario_de_fase_sin_iniciado_recibe_403` |
-| El responsable de "Iniciado" inicia un RUT nuevo sin `puede_registrar_postulantes` | `test_inicio::test_responsable_de_iniciado_inicia_un_rut_nuevo_sin_permiso_de_carga` |
+| Sin ser responsable de "Recepción" no inicia procesos (403) | `test_inicio::test_usuario_de_fase_sin_iniciado_no_puede_iniciar`, `test_inicio_pantallas::test_usuario_de_fase_sin_iniciado_recibe_403` |
+| El responsable de "Recepción" inicia un RUT nuevo sin `puede_registrar_postulantes` | `test_inicio::test_responsable_de_iniciado_inicia_un_rut_nuevo_sin_permiso_de_carga` |
 | Un usuario de fase nuevo no tiene permiso de carga manual (403) | `test_configuracion::test_crear_usuario_con_clave_temporal`, `test_postulantes_pantallas::test_menu_segun_rol` |
 | Con el permiso, carga manual sí; edición y carga masiva no | `test_postulantes_pantallas::test_usuario_de_fase_con_permiso_solo_registra`, `test_registro::test_usuario_de_fase_no_edita` |
-| "Iniciado" corrige datos en el inicio (no el RUT), auditado | `test_inicio::test_staff_corrige_datos_existentes_y_cada_cambio_queda_auditado` |
+| "Recepción" corrige datos en el inicio (no el RUT), auditado | `test_inicio::test_staff_corrige_datos_existentes_y_cada_cambio_queda_auditado` |
 | El Gestor ve solo la auditoría de expedientes y postulantes, sin modificar | `test_auditoria_consulta::test_gestor_solo_ve_expedientes_postulantes_y_cargas`, `test_auditoria_consulta::test_pantalla_y_permisos` |
 | No se activa un proceso con otro ACTIVO | `test_configuracion::test_solo_un_proceso_activo` |
 
@@ -43,37 +43,37 @@ Revisión del 30-11-2026 (SPEC v0.10): se agregan los 6 criterios de las pregunt
 
 | Criterio | Prueba |
 |---|---|
-| Staff no confirma sin responder "¿Tiene dudas?"; "no" → Iniciado → MNP | `test_inicio_pantallas::test_sin_responder_dudas_no_se_confirma`, `test_inicio::test_staff_rut_nuevo_sin_dudas_va_directo_a_mnp` |
-| "Sí": una o más consultas, MNP al final | `test_inicio::test_staff_con_dudas_respeta_el_orden_y_deja_mnp_al_final` |
-| QR queda EN_ESPERA en Iniciado, en la bandeja, con ruta propuesta | `test_inicio::test_qr_rut_nuevo_queda_en_espera_en_iniciado_con_ruta_propuesta`, `test_bandeja::test_iniciado_ve_en_espera_a_los_del_qr_con_su_ruta_propuesta` |
-| "Iniciado" confirma o cambia la ruta propuesta del QR | `test_bandeja::test_iniciado_confirma_la_ruta_propuesta_del_qr` |
+| Staff no confirma sin responder "¿Tiene dudas?"; "no" → Recepción → Admisión | `test_inicio_pantallas::test_sin_responder_dudas_no_se_confirma`, `test_inicio::test_staff_rut_nuevo_sin_dudas_va_directo_a_mnp` |
+| "Sí": una o más consultas, Admisión al final | `test_inicio::test_staff_con_dudas_respeta_el_orden_y_deja_mnp_al_final` |
+| QR queda EN_ESPERA en Recepción, en la bandeja, con ruta propuesta | `test_inicio::test_qr_rut_nuevo_queda_en_espera_en_iniciado_con_ruta_propuesta`, `test_bandeja::test_iniciado_ve_en_espera_a_los_del_qr_con_su_ruta_propuesta` |
+| "Recepción" confirma o cambia la ruta propuesta del QR | `test_bandeja::test_iniciado_confirma_la_ruta_propuesta_del_qr` |
 | Derivación visible en el móvil y en la bandeja en ≤ 10 s | `test_seguimiento_sondeo::test_un_cambio_del_recorrido_cambia_la_firma`, `test_bandeja_pantallas::test_parcial_para_el_sondeo` (sondeo cada 10 s) |
-| Agregar, quitar o reordenar consultas; MNP siempre al final | `test_bandeja::test_finalizar_con_la_ruta_modificada`, `test_bandeja::test_orden_repetido_o_invalido`, `test_workflow::test_mnp_no_acepta_nueva_ruta` |
-| Desde MNP se deriva a una consulta; MNP queda DERIVADA y se replanifica | `test_bandeja::test_derivar_ahora_desde_mnp_y_volver` |
+| Agregar, quitar o reordenar consultas; Admisión siempre al final | `test_bandeja::test_finalizar_con_la_ruta_modificada`, `test_bandeja::test_orden_repetido_o_invalido`, `test_workflow::test_mnp_no_acepta_nueva_ruta` |
+| Desde Admisión se deriva a una consulta; Admisión queda DERIVADA y se replanifica | `test_bandeja::test_derivar_ahora_desde_mnp_y_volver` |
 | Nadie actúa sobre una atención que no es la actual (409) | `test_bandeja::test_atender_dos_veces_o_con_version_vieja_responde_409` |
 | Nunca más de una atención activa, aun con dos responsables a la vez | `test_db::test_bloqueo_del_expediente_entre_conexiones` (y el índice único `atencion_una_activa`) |
 | Se registran los tiempos y aparecen en los reportes | `test_reportes::test_atencion_por_fase_y_responsable` |
 | COMPLETADO_CON_OBSERVACIONES sin texto es rechazado | `test_bandeja::test_finalizar_exige_resultado_y_texto_de_observacion` |
-| Matriculado si y solo si se completa MNP o la fase final de un flujo | `test_workflow::test_completar_mnp_matricula_con_cierre_digital`, `test_workflow::test_cierre_manual_matricula`, `test_bandeja::test_finalizar_mnp_matricula`, `test_bandeja::test_flujo_alternativo_sigue_su_secuencia_y_cierra_manual` |
+| Matriculado si y solo si se completa Admisión o la fase final de un flujo | `test_workflow::test_completar_mnp_matricula_con_cierre_digital`, `test_workflow::test_cierre_manual_matricula`, `test_bandeja::test_finalizar_mnp_matricula`, `test_bandeja::test_flujo_alternativo_sigue_su_secuencia_y_cierra_manual` |
 | Con observaciones: así en reportes; el postulante ve "Matriculado" | `test_reportes::test_estado_de_los_postulantes`, `test_criterios::test_matriculado_con_observaciones_el_postulante_ve_matriculado` |
 | "Abandonó": sale de la bandeja y del reporte de espera; seguimiento en pausa | `test_bandeja::test_el_abandono_sale_de_la_bandeja`, `test_reportes::test_postulantes_en_espera_en_tiempo_real`, `test_criterios::test_abandono_deja_la_atencion_en_pausa_en_el_seguimiento` |
 | Reactivación desde la ficha: EN_ESPERA y conserva la ruta | `test_ficha::test_reactivar_en_la_misma_fase`, `test_workflow::test_reactivar_en_la_misma_fase_conserva_la_ruta` |
 | Al cerrar, "Abandonó" → "Proceso pendiente" con abandono indicado | `test_reportes::test_estado_al_cierre_muestra_la_fase_detenida` |
-| El Gestor reabre la última completada si la siguiente no comenzó; no "Iniciado" | `test_ficha::test_reabrir_la_ultima_completada`, `test_ficha::test_reabrir_dos_veces_no_reabre_otra_atencion` |
+| El Gestor reabre la última completada si la siguiente no comenzó; no "Recepción" | `test_ficha::test_reabrir_la_ultima_completada`, `test_ficha::test_reabrir_dos_veces_no_reabre_otra_atencion` |
 | Con expedientes, cambiar la estructura es 409 | `test_configuracion::test_proceso_iniciado_bloquea_la_estructura` |
 | Sin expedientes, se agregan, eliminan y reordenan fases | `test_configuracion::test_eliminar_fase`, `test_configuracion::test_reordenar_consultas_sin_mover_las_de_sistema` |
-| No se activa sin una fase inicial y una MNP | `test_workflow::test_activacion_exige_una_inicial_y_una_mnp` |
+| No se activa sin una fase inicial y una Admisión | `test_workflow::test_activacion_exige_una_inicial_y_una_mnp` |
 
 ## Preguntas de dudas deshabilitadas (`preguntar_dudas = no`)
 
 | Criterio | Prueba |
 |---|---|
 | El Administrador las habilita o deshabilita, y queda auditado | `test_dudas::test_el_administrador_deshabilita_las_preguntas_y_queda_auditado`, `test_dudas_pantallas::test_administrador_ve_y_cambia_la_opcion` |
-| El QR no muestra la pregunta, rechaza temas y deja ruta directa a MNP | `test_dudas::test_qr_no_ofrece_temas_de_duda`, `test_dudas::test_qr_rechaza_dudas_y_va_directo_a_mnp`, `test_dudas_pantallas::test_qr_sin_preguntas_de_dudas` |
-| "Iniciado" no ve la pregunta ni elige consultas; va directo a MNP; puede derivar a flujo alternativo | `test_dudas::test_inicio_por_staff_va_directo_a_mnp`, `test_dudas::test_inicio_por_staff_rechaza_fases_de_consulta`, `test_dudas::test_finalizar_en_iniciado_va_directo_a_mnp`, `test_dudas::test_inicio_por_staff_puede_derivar_a_flujo_alternativo`, `test_dudas_pantallas::test_iniciado_no_ve_la_pregunta_de_dudas`, `test_dudas_pantallas::test_finalizar_en_iniciado_no_ofrece_consultas` |
-| Las dudas marcadas por QR antes del cambio se descartan al finalizar en "Iniciado" | `test_dudas::test_deshabilitar_con_postulantes_en_espera_descarta_sus_dudas_del_qr` |
-| MNP ve las casillas; deriva a las consultas marcadas en orden y vuelve a MNP; exige un tema y solo acepta temas de duda | `test_dudas::test_mnp_deriva_a_las_dudas_marcadas_y_vuelve_a_mnp`, `test_dudas::test_tras_las_consultas_vuelve_a_mnp_y_se_matricula`, `test_dudas::test_mnp_exige_marcar_al_menos_un_tema`, `test_dudas::test_mnp_solo_acepta_temas_de_duda`, `test_dudas::test_las_dudas_solo_se_registran_en_mnp`, `test_dudas_pantallas::test_mnp_ve_las_casillas_de_dudas` |
-| Con las preguntas habilitadas, MNP no muestra las casillas | `test_dudas_pantallas::test_mnp_sin_casillas_si_se_pregunta_al_iniciar`, `test_dudas_pantallas::test_qr_con_preguntas_de_dudas` |
+| El QR no muestra la pregunta, rechaza temas y deja ruta directa a Admisión | `test_dudas::test_qr_no_ofrece_temas_de_duda`, `test_dudas::test_qr_rechaza_dudas_y_va_directo_a_mnp`, `test_dudas_pantallas::test_qr_sin_preguntas_de_dudas` |
+| "Recepción" no ve la pregunta ni elige consultas; va directo a Admisión; puede derivar a flujo alternativo | `test_dudas::test_inicio_por_staff_va_directo_a_mnp`, `test_dudas::test_inicio_por_staff_rechaza_fases_de_consulta`, `test_dudas::test_finalizar_en_iniciado_va_directo_a_mnp`, `test_dudas::test_inicio_por_staff_puede_derivar_a_flujo_alternativo`, `test_dudas_pantallas::test_iniciado_no_ve_la_pregunta_de_dudas`, `test_dudas_pantallas::test_finalizar_en_iniciado_no_ofrece_consultas` |
+| Las dudas marcadas por QR antes del cambio se descartan al finalizar en "Recepción" | `test_dudas::test_deshabilitar_con_postulantes_en_espera_descarta_sus_dudas_del_qr` |
+| Admisión ve las casillas; deriva a las consultas marcadas en orden y vuelve a Admisión; exige un tema y solo acepta temas de duda | `test_dudas::test_mnp_deriva_a_las_dudas_marcadas_y_vuelve_a_mnp`, `test_dudas::test_tras_las_consultas_vuelve_a_mnp_y_se_matricula`, `test_dudas::test_mnp_exige_marcar_al_menos_un_tema`, `test_dudas::test_mnp_solo_acepta_temas_de_duda`, `test_dudas::test_las_dudas_solo_se_registran_en_mnp`, `test_dudas_pantallas::test_mnp_ve_las_casillas_de_dudas` |
+| Con las preguntas habilitadas, Admisión no muestra las casillas | `test_dudas_pantallas::test_mnp_sin_casillas_si_se_pregunta_al_iniciar`, `test_dudas_pantallas::test_qr_con_preguntas_de_dudas` |
 
 ## Flujos alternativos
 
@@ -81,9 +81,9 @@ Revisión del 30-11-2026 (SPEC v0.10): se agregan los 6 criterios de las pregunt
 |---|---|
 | Varios flujos; una fase en el principal y en varios flujos | `test_criterios::test_una_fase_puede_estar_en_el_principal_y_en_varios_flujos` |
 | Con expedientes, cambiar flujos es 409 | `test_configuracion::test_flujo_con_proceso_iniciado_solo_cambia_nombre_descripcion_y_activo` |
-| Derivar a un flujo desde Iniciado, consulta o MNP, eligiendo la entrada | `test_workflow::TestFlujoAlternativo`, `test_bandeja::test_derivar_a_flujo_alternativo` |
+| Derivar a un flujo desde Recepción, consulta o Admisión, eligiendo la entrada | `test_workflow::TestFlujoAlternativo`, `test_bandeja::test_derivar_a_flujo_alternativo` |
 | En el flujo, secuencia fija; cambiar la ruta es 409 | `test_bandeja::test_en_flujo_alternativo_no_se_cambia_la_ruta` |
-| Devolver al principal con motivo; la ruta termina en MNP | `test_bandeja::test_devolver_al_flujo_principal` |
+| Devolver al principal con motivo; la ruta termina en Admisión | `test_bandeja::test_devolver_al_flujo_principal` |
 | La fase final no se finaliza sin detalle del cierre | `test_bandeja::test_flujo_alternativo_sigue_su_secuencia_y_cierra_manual` |
 | Cierre manual: Matriculado MANUAL, correo y "Matriculado" | `test_correo::test_correo_de_matricula_por_cierre_manual`, `test_bandeja::test_flujo_alternativo_sigue_su_secuencia_y_cierra_manual` |
 | El QR solo ofrece consultas con `mostrar_en_qr` | `test_inicio::test_qr_no_acepta_temas_no_ofrecidos`, `test_inicio_pantallas::test_qr_enmascarado_no_envia_los_datos_completos` |

@@ -13,7 +13,7 @@ bp = Blueprint("iniciar", __name__, url_prefix="/iniciar")
 @bp.before_request
 def _permiso():
     """Sin proceso activo, se informa a todo el staff. Con proceso activo, solo pueden entrar
-    el Administrador, el Gestor y los responsables de "Iniciado" (§4)."""
+    el Administrador, el Gestor y los responsables de "Recepción" (§4)."""
     g.proceso = inicio.proceso_activo()
     if g.proceso is None:
         if request.method == "POST":

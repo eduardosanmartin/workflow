@@ -29,7 +29,7 @@
     {{ ui.casilla('enmascarar_datos_qr', 'Enmascarar los datos del postulante en el formulario QR', datos,
                   ayuda='Recomendado. Muestra solo parte del nombre, correo y teléfono (RF-10).') }}
     {{ ui.casilla('preguntar_dudas', 'Preguntar por dudas al iniciar (formulario QR y fase inicial)', datos,
-                  ayuda='Si la desmarca, el postulante va directo a la fase de cierre digital, Admisión (MNP), y allí se le preguntan sus dudas.') }}
+                  ayuda='Si la desmarca, el postulante va directo a la fase de cierre digital, Admisión, y allí se le preguntan sus dudas.') }}
     <div class="acciones">
       <button type="submit" class="primario-corto">Guardar</button>
       <a href="{{ url_for('admin.proceso', proceso_id=proceso.id) if proceso else url_for('admin.procesos') }}">Cancelar</a>

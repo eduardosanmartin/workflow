@@ -41,7 +41,7 @@ def test_abandono_deja_la_atencion_en_pausa_en_el_seguimiento(app, admin, proces
         expediente = iniciar(admin, consultas=["BEC"])
         bandeja.marcar_abandono(expediente.id, version(expediente), admin, ahora=T0)
     html = ver_seguimiento(app, expediente)
-    assert "Tu atención quedó en pausa" in html and "Dirígete a" not in html
+    assert "Tu atención quedó en pausa" in html and "Dirígete a" not in html and "Serás llamado" not in html
 
 
 def test_matriculado_con_observaciones_el_postulante_ve_matriculado(app, admin, proceso):

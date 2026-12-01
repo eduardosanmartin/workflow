@@ -1,6 +1,13 @@
 # Diagramas BPMN del Sistema WorkFlow Matrícula
 
-Diagramas BPMN 2.0 de la operación completa del sistema (SPEC v0.8). Se abren y editan en
+Diagramas BPMN 2.0 de la operación completa del sistema (SPEC v0.8).
+
+> **Pendiente de actualizar (SPEC v0.11):** estos diagramas usan los nombres anteriores de las
+> fases de sistema, **«Iniciado»** (hoy **Recepción**) y **«MNP»** (hoy **Admisión**), y muestran
+> la variante en que las dudas se preguntan al iniciar (`preguntar_dudas = sí`). La forma de
+> operar actual, en que todos inician por QR en Recepción y Admisión es la primera fase
+> operativa que revisa las dudas, está en la SPEC (§9.0 y §9.5) y en los diagramas Mermaid de
+> `docs/diagramas/` (`flujos` y `recorrido`). Se abren y editan en
 **Camunda Modeler** (Archivo → Abrir) o en cualquier editor BPMN 2.0 (bpmn.io, Bizagi, etc.).
 Cada `.bpmn` tiene al lado una imagen `.png` de vista previa.
 

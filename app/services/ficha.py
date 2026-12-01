@@ -187,7 +187,7 @@ def _puede(usuario, fase_id) -> bool:
 
 
 def _puede_reactivar(usuario, rec) -> bool:
-    """RF-28: responsable de la fase en que abandonó o de "Iniciado", el Gestor o el Administrador."""
+    """RF-28: responsable de la fase en que abandonó o de "Recepción", el Gestor o el Administrador."""
     if usuario.rol in wf.ROLES_TODAS_LAS_FASES:
         return True
     if usuario.rol != "USUARIO_FASE":
