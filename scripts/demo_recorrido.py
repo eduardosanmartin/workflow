@@ -63,7 +63,7 @@ def configurar(admin, hoy):
         f = {x.identificador: x.id for x in m.Fase.select().where(m.Fase.proceso == proceso.id)}
         flujo = cfg.crear_flujo(proceso.id, {
             "codigo": "EFE", "nombre": "Pago en efectivo", "fases": [f["FIN"], f["CAJA"], f["FIRMA"]],
-            "descripcion": "Pago presencial en Caja y firma manual del contrato, sin pasar por MNP.",
+            "descripcion": "Pago presencial en Caja y firma manual del contrato, sin pasar por Admisión.",
         }, admin)
         usuarios, credenciales = {}, []
         for clave, nombre, rol, fases, carga in (
@@ -110,12 +110,12 @@ def recorridos(f, flujo, u, admin, ahora):
     def efectivo(entrada):
         return f"{flujo.id}:{f[entrada]}"
 
-    # Caso 1 · Flujo 1 (directo) terminado: Iniciado → MNP, cierre digital
+    # Caso 1 · Flujo 1 (directo) terminado: Recepción → Admisión, cierre digital
     e = staff(1, 0)
     atender(e, mnp, 5)
     finalizar(e, mnp, 18)
 
-    # Caso 4 · Flujo 2 (con consultas) terminado: Becas (con observaciones) → Finanzas → MNP
+    # Caso 4 · Flujo 2 (con consultas) terminado: Becas (con observaciones) → Finanzas → Admisión
     e = staff(4, 8, ["BEC", "FIN"])
     atender(e, bec, 14)
     finalizar(e, bec, 29, resultado="observaciones",
@@ -145,23 +145,23 @@ def recorridos(f, flujo, u, admin, ahora):
     atender(e, fin, 110)
     finalizar(e, fin, 118)
 
-    # Caso 6 · Flujo 2 en curso: pasó por Becas y está en atención en MNP
+    # Caso 6 · Flujo 2 en curso: pasó por Becas y está en atención en Admisión
     e = staff(6, 85, ["BEC"])
     atender(e, bec, 95)
     finalizar(e, bec, 108)
     atender(e, mnp, 135)
 
-    # Caso 5 · Flujo 2 en curso: en atención en Becas, ruta Becas → MNP
+    # Caso 5 · Flujo 2 en curso: en atención en Becas, ruta Becas → Admisión
     e = staff(5, 120, ["BEC"])
     atender(e, bec, 132)
 
     # Caso 10 · Flujo 2 en curso: espera en Finanzas
     staff(10, 128, ["FIN"])
 
-    # Caso 2 · Flujo 1 en curso: espera en MNP
+    # Caso 2 · Flujo 1 en curso: espera en Admisión
     staff(2, 138)
 
-    # Caso 7 · Inicio por QR: espera en Iniciado con la ruta que propuso (Becas y Finanzas)
+    # Caso 7 · Inicio por QR: espera en Recepción con la ruta que propuso (Becas y Finanzas)
     inicio.iniciar_por_qr(datos(7), [f["BEC"], f["FIN"]], ahora=t(142))
 
     # Caso 3 · Cargado por el Administrador, sin proceso iniciado (se inicia en vivo)

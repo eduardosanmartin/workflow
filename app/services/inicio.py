@@ -408,7 +408,8 @@ def iniciar_por_qr(datos: dict, consultas, ahora=None):
         auditoria.registrar("INICIAR_PROCESO", "expediente", expediente.id, actor="PUBLICO", nuevo={
             "via": "QR", "postulante_id": postulante.id,
             "numero_atencion": numero_visible(proceso, expediente.numero_atencion),
-            "ruta_propuesta": _foto_ruta(recorrido, estructura),
+            # Sin dudas al iniciar, la ruta ya queda definida: espera directo en Admisión
+            ("ruta_propuesta" if estructura.dudas_en_inicio else "ruta"): _foto_ruta(recorrido, estructura),
         })
     _correo().enviar_inicio(expediente, ahora)
     return expediente

@@ -93,15 +93,16 @@
       <bpmn:incoming>F_M_Datos_T_Completar</bpmn:incoming>
       <bpmn:outgoing>F_T_Completar_T_Crear</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:serviceTask id="T_Crear" name="Crear expediente EN_ESPERA en «Recepción», asignar número y enviar correo">
+    <bpmn:serviceTask id="T_Crear" name="Crear expediente en espera en «Admisión», asignar número y enviar correo">
+      <bpmn:documentation>RF-10, RF-11. Sin preguntas de dudas al iniciar (forma habitual), la atención de Recepción queda completada en el mismo instante, sin responsable, y el postulante espera directo en Admisión. Con preguntas de dudas, espera en Recepción con su ruta propuesta.</bpmn:documentation>
       <bpmn:incoming>F_T_Completar_T_Crear</bpmn:incoming>
       <bpmn:outgoing>F_T_Crear_T_Seguimiento</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:task id="T_Seguimiento" name="Ve su número y «Serás llamado desde: Recepción» en el celular">
+    <bpmn:task id="T_Seguimiento" name="Ve su número y «Serás llamado desde: Admisión» (o «Recepción») en el celular">
       <bpmn:incoming>F_T_Crear_T_Seguimiento</bpmn:incoming>
       <bpmn:outgoing>F_T_Seguimiento_F_Qr</bpmn:outgoing>
     </bpmn:task>
-    <bpmn:endEvent id="F_Qr" name="Espera en «Recepción»">
+    <bpmn:endEvent id="F_Qr" name="Espera en «Admisión» (o en «Recepción»)">
       <bpmn:incoming>F_T_Seguimiento_F_Qr</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="F_I_Qr_G_Activo" sourceRef="I_Qr" targetRef="G_Activo" />

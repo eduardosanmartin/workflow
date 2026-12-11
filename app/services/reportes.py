@@ -398,8 +398,10 @@ _COLUMNAS_TIEMPOS = ["Atenciones", "Sin tiempo de atención", "Espera promedio",
 
 
 def _fila_tiempos(etiqueta, atenciones) -> list:
-    esperas = [(a.inicio_atencion - a.en_espera_desde).total_seconds() for a in atenciones if a.en_espera_desde]
-    duraciones = [(a.fin_atencion - a.inicio_atencion).total_seconds() for a in atenciones if not a.sin_tiempo_atencion]
+    # Las atenciones instantáneas cuentan como atenciones, pero no entran en los tiempos (RF-18)
+    medibles = [a for a in atenciones if not wf.instantanea(a)]
+    esperas = [(a.inicio_atencion - a.en_espera_desde).total_seconds() for a in medibles if a.en_espera_desde]
+    duraciones = [(a.fin_atencion - a.inicio_atencion).total_seconds() for a in medibles if not a.sin_tiempo_atencion]
     sin_tiempo = sum(1 for a in atenciones if a.sin_tiempo_atencion)
     return [etiqueta, len(atenciones), sin_tiempo, *_estadisticas(esperas), *_estadisticas(duraciones)]
 
@@ -418,7 +420,7 @@ def _atencion(d: _Datos) -> dict:
     orden = {f.id: f.orden for f in d.fases.values()}
     por_fase = agrupar(lambda a: a.fase_id)
     por_responsable = agrupar(lambda a: d.usuarios.get(a.atendido_por_id, "Postulante (QR)") if a.atendido_por_id
-                              else "Sin responsable")
+                              else "Inicio por QR" if wf.instantanea(a) else "Sin responsable")
     por_dia = agrupar(lambda a: a.inicio_atencion.astimezone(tiempo.ZONA).date())
     por_hora = agrupar(lambda a: a.inicio_atencion.astimezone(tiempo.ZONA).hour)
     columnas = _COLUMNAS_TIEMPOS

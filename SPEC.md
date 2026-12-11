@@ -1,6 +1,12 @@
 # SPEC — Sistema WorkFlow
 
-> Versión: 0.11 · Fecha: 2026-12-01 · Estado: refleja el sistema construido (el código es la fuente de verdad)
+> Versión: 0.12 · Fecha: 2026-12-10 · Estado: refleja el sistema construido (el código es la fuente de verdad)
+>
+> **Cambios v0.12 (QR directo a Admisión):**
+> - Con `preguntar_dudas = no`, el inicio por QR deja al postulante **en espera directo en Admisión**: la atención de Recepción queda completada en el mismo instante, sin responsable, como en el inicio por staff. Su móvil le indica *"Serás llamado desde: Admisión"*. Recepción no tiene nada que decidir en esa forma de operar (RF-10, RF-11, §9.0).
+> - Con `preguntar_dudas = sí` no cambia nada: el postulante del QR espera en Recepción, que confirma o ajusta su ruta propuesta.
+> - Quienes ya esperaban en Recepción cuando se deshabilitan las preguntas siguen ahí y, al finalizar, van directo a Admisión (RF-14).
+> - Reportes (RF-18): las atenciones instantáneas de la fase inicial (inicio por staff, o por QR sin preguntas de dudas) cuentan como atenciones, pero ya no entran en las estadísticas de espera ni de atención, igual que en el dashboard. En *"Por responsable"*, las del QR aparecen como *"Inicio por QR"*.
 >
 > **Cambios v0.11 (Recepción y Admisión; avisos al postulante):**
 > - Las fases de sistema se llaman **"Recepción"** (fase inicial, antes "Iniciado") y **"Admisión"** (cierre digital, antes "Admisión (MNP)"). Sus identificadores internos `INI` y `MNP` no cambian. MNP sigue siendo la sigla de la plataforma Matrícula No Presencial que se usa en Admisión (RF-03).
@@ -138,7 +144,7 @@ El caso de uso inicial es el **proceso de matrícula**. Aun así, el modelo debe
 | **Proceso / Workflow** | Conjunto de fases por las que puede pasar un postulante (ej.: "Matrícula 2027"). Tiene una fase inicial, una fase de cierre digital (Admisión), cero o más fases de consulta y cero o más flujos alternativos. |
 | **Proceso iniciado** | Proceso que ya tiene al menos un expediente creado. Su estructura de fases queda bloqueada (RF-05). |
 | **Fase** | Lugar de atención del proceso (ej.: Recepción, Becas, Finanzas, Admisión). Tiene identificador, descripción, tipo, orden de presentación y responsables. |
-| **Fase inicial ("Recepción")** | Fase de sistema, primera de toda ruta. Recibe al postulante: el que inicia por QR espera aquí, y el que no tiene teléfono es iniciado aquí por el staff, que le entrega su número de atención. Es mayormente informativa: orienta al postulante y lo deriva a Admisión (RF-03). Si el proceso pregunta las dudas al iniciar (`preguntar_dudas = sí`), aquí también se define la ruta (RF-14). |
+| **Fase inicial ("Recepción")** | Fase de sistema, primera de toda ruta. Recibe al postulante: el que no tiene teléfono es iniciado aquí por el staff; el que inicia por QR espera aquí solo si el proceso pregunta las dudas al iniciar (con `preguntar_dudas = no` su atención queda completada al instante y espera directo en Admisión), que le entrega su número de atención. Es mayormente informativa: orienta al postulante y lo deriva a Admisión (RF-03). Si el proceso pregunta las dudas al iniciar (`preguntar_dudas = sí`), aquí también se define la ruta (RF-14). |
 | **Fase de consulta** | Fase opcional donde el postulante aclara dudas (ej.: Becas, Beneficios, Finanzas). Solo la visita si fue derivado a ella. |
 | **Fase de cierre digital ("Admisión")** | Fase de sistema, obligatoria, y **primera fase operativa**. Allí se revisan las dudas del postulante: si no tiene, completa la matrícula en la plataforma web **Matrícula No Presencial (MNP)**, asistido en un tótem; si tiene, se le deriva a las fases de consulta y vuelve a Admisión para cerrar. Es el destino del flujo principal, pero no es la fase final para todos (ver flujo alternativo). Al completarla, el proceso queda terminado (RF-03, RF-16). |
 | **Flujo principal** | Recorrido que termina en Admisión: Recepción → Admisión (Principal 1) o Recepción → Admisión → fases de consulta → Admisión (Principal 2). Es dinámico: cada fase puede cambiar la ruta (RF-12, RF-14). |
@@ -229,7 +235,7 @@ El caso de uso inicial es el **proceso de matrícula**. Aun así, el modelo debe
 
 **RF-03 — Fases de sistema: inicial y de cierre digital (Admisión).** Todo proceso tiene dos fases de sistema que no se pueden eliminar ni cambiar de tipo:
 - **Fase inicial "Recepción"** (tipo INICIAL, se presenta primero; identificador `INI`):
-  - Sus responsables son los usuarios del staff que reciben a los postulantes: atienden a quienes iniciaron por QR y esperan en Recepción, e inician el proceso de quienes no tienen teléfono (RF-09). Es mayormente informativa y deriva al postulante a Admisión. Si el proceso pregunta las dudas al iniciar, también definen la ruta (RF-14).
+  - Sus responsables son los usuarios del staff que reciben a los postulantes: atienden a quienes iniciaron por QR y esperan en Recepción (solo con `preguntar_dudas = sí`), e inician el proceso de quienes no tienen teléfono (RF-09). Es mayormente informativa y deriva al postulante a Admisión. Si el proceso pregunta las dudas al iniciar, también definen la ruta (RF-14).
   - Es siempre la primera atención de la ruta.
   - Su atención completada no se puede revertir, porque equivale a la existencia del expediente. Si la ruta quedó mal definida, se corrige (RF-27).
 - **Fase de cierre digital "Admisión"** (tipo CIERRE_DIGITAL, se presenta al final; identificador `MNP`). Es la **primera fase operativa**: revisa las dudas del postulante y cierra la matrícula. Su nombre es configurable:
@@ -335,7 +341,8 @@ Flujo:
 4. **Si el postulante ya tiene expediente** en el proceso activo, no se crea otro. Se le reenvía el enlace **a su correo registrado** y se le muestra el mensaje *"Te enviamos tu enlace a j\*\*\*@gmail.com"*. El enlace no se muestra en pantalla, para no exponer el expediente a quien solo conoce el RUT.
 5. Antes de enviar, el formulario pregunta *"¿Tienes dudas sobre alguno de estos temas?"* y muestra las fases de consulta del proceso con `mostrar_en_qr = sí`, con un nombre comprensible para el postulante (ej.: Becas, Beneficios, Pago). El postulante puede marcar una o más, o indicar que no tiene dudas. **Si el proceso tiene `preguntar_dudas = no`, esta pregunta no se muestra** y el postulante va directo a Admisión, donde se le preguntan sus dudas (RF-14).
 6. Al enviar, se crea el expediente (RF-11) y se redirige al postulante a su enlace de seguimiento (RF-20), que muestra su número de atención. **Es el mismo enlace que recibe por correo.**
-7. El postulante queda `EN_ESPERA` en la fase inicial, con una **ruta propuesta** según lo que marcó. Un responsable de "Recepción" lo atiende, revisa con él sus dudas y **confirma o ajusta la ruta** (RF-14). Su vista de seguimiento le indica que se dirija a la fase inicial.
+7. **Con `preguntar_dudas = sí`:** el postulante queda `EN_ESPERA` en la fase inicial, con una **ruta propuesta** según lo que marcó. Un responsable de "Recepción" lo atiende, revisa con él sus dudas y **confirma o ajusta la ruta** (RF-14). Su vista de seguimiento le indica *"Serás llamado desde: Recepción"*.
+   **Con `preguntar_dudas = no`:** Recepción no tiene nada que decidir. Su atención queda completada en el mismo instante y el postulante queda `EN_ESPERA` directo en Admisión. Su vista de seguimiento le indica *"Serás llamado desde: Admisión"*.
 
 Protección contra abuso:
 - Límite de **30 solicitudes por minuto por IP** en los envíos del formulario, y CAPTCHA (Cloudflare Turnstile) en el paso del RUT. El paso siguiente solo acepta el RUT que pasó el CAPTCHA, durante 30 minutos. Sin claves de Turnstile configuradas, el CAPTCHA queda desactivado (solo desarrollo, §14.1).
@@ -346,7 +353,8 @@ Protección contra abuso:
 - Se crea el postulante, si no existía, o se actualizan sus datos. En el QR solo se completan los pendientes; en el inicio por staff también se aplican las correcciones. Queda registrado el origen (`INICIO_STAFF` o `INICIO_QR`).
 - Se crea la ruta del expediente, que siempre empieza con la atención de la fase inicial:
   - **Inicio por staff:** la atención de "Recepción" queda `COMPLETADO`, con el usuario del staff como responsable. Se crean las atenciones de la ruta definida (RF-14): la primera queda `EN_ESPERA` y las demás `PLANIFICADA`, con Admisión al final.
-  - **Inicio por QR:** la atención de "Recepción" queda `EN_ESPERA`, registrando el origen `PUBLICO`. Se crean como `PLANIFICADA` las atenciones de las fases de consulta que marcó el postulante (ruta propuesta) y la de Admisión. Un responsable de "Recepción" confirma o ajusta esa ruta al atenderlo.
+  - **Inicio por QR, con `preguntar_dudas = sí`:** la atención de "Recepción" queda `EN_ESPERA`, registrando el origen `PUBLICO`. Se crean como `PLANIFICADA` las atenciones de las fases de consulta que marcó el postulante (ruta propuesta) y la de Admisión. Un responsable de "Recepción" confirma o ajusta esa ruta al atenderlo.
+  - **Inicio por QR, con `preguntar_dudas = no`:** la atención de "Recepción" queda `COMPLETADO` en el mismo instante, **sin responsable** (actor `PUBLICO`), y la de Admisión queda `EN_ESPERA`. La auditoría registra la ruta como definitiva (`ruta`), no como propuesta.
 - Se asigna un número de atención (RF-19).
 - Se genera el token del enlace de seguimiento (RF-20).
 
@@ -390,8 +398,8 @@ Un postulante puede tener **un solo expediente por proceso**.
   - **Sí:** el responsable elige una o más fases de consulta según las dudas (becas, beneficios, pago, etc.), en el orden en que debe visitarlas. Admisión queda al final.
   - Si el postulante inició por QR, la pantalla muestra preseleccionadas las fases que él marcó (RF-10, paso 5). El responsable las confirma o las ajusta.
 - **Preguntas de dudas deshabilitadas** (`preguntar_dudas = no`, RF-01):
-  - Ni el postulante (formulario QR) ni el responsable de la fase inicial ven la pregunta de dudas. Al iniciar o al finalizar en "Recepción", la ruta queda directa a Admisión; el responsable de "Recepción" solo puede, además, derivar a un flujo alternativo (RF-29).
-  - Si había postulantes inscritos por QR con dudas marcadas antes del cambio, al finalizar en "Recepción" esas fases se descartan y van directo a Admisión.
+  - Ni el postulante (formulario QR) ni el responsable de la fase inicial ven la pregunta de dudas. El postulante del QR espera directo en Admisión (RF-10, paso 7). Al iniciar o al finalizar en "Recepción", la ruta queda directa a Admisión; el responsable de "Recepción" solo puede, además, derivar a un flujo alternativo (RF-29).
+  - Si había postulantes inscritos por QR esperando en "Recepción" antes del cambio, siguen ahí; al finalizar, las dudas que marcaron se descartan y van directo a Admisión.
   - **En Admisión se pregunta por las dudas:** la pantalla *"Finalizar y derivar"* ofrece *"El postulante tiene dudas"* con una casilla por cada tema de duda (fases de consulta con `mostrar_en_qr = sí`). El responsable marca uno o más: la atención de Admisión queda `DERIVADA`, el postulante pasa a la primera consulta marcada, las demás quedan planificadas en el orden de las fases del proceso y Admisión se vuelve a planificar al final. Queda auditado como `DERIVAR_POR_DUDAS`.
 - **Al finalizar una atención en cualquier fase**, el responsable confirma o modifica el resto de la ruta: puede agregar, quitar o reordenar las fases de consulta `PLANIFICADA`. Por defecto se propone la ruta que ya estaba planificada. También puede derivarlo a un **flujo alternativo** si el caso no puede terminar en Admisión (RF-29).
 - **Durante una atención**, el responsable también puede derivar al postulante a una fase de consulta antes de terminarla. **Si en Admisión el postulante no logra completar la matrícula en el tótem** (ej.: falta un documento o surge una duda sobre el pago), el responsable de Admisión lo deriva a la fase apropiada. La atención actual queda `DERIVADA`, la nueva fase pasa a `EN_ESPERA` y la fase interrumpida se vuelve a planificar a continuación. Esto permite, por ejemplo, que desde Admisión se envíe al postulante a Finanzas y que luego vuelva a Admisión.
@@ -480,7 +488,7 @@ Cierre manual:
 - **Íconos o botones con texto:** el Administrador elige en *Administración › Ajustes* cómo se muestran las acciones de cada fila (ajuste `bandeja_acciones`, por defecto `iconos`). Con **íconos**, cada acción es un ícono pequeño con su nombre al pasar el mouse o al llegar con el teclado (y como nombre accesible), las filas son más bajas y angostas, y *"Guardar"* del módulo, *"Filtrar"* y *"Quitar filtros"* también pasan a íconos. Con **botones con texto**, se ven como botones rotulados. *"Iniciar proceso"* es siempre un botón con texto. El cambio queda auditado (`EDITAR_AJUSTE`).
 - La bandeja se actualiza automáticamente **cada 10 segundos**.
 - Se puede filtrar por fecha y por carrera.
-- Los responsables de "Recepción" tienen además acceso directo a la pantalla *"Iniciar proceso"* (RF-09). Ven en espera a los postulantes que iniciaron por QR, con la ruta que propusieron (RF-10, paso 7).
+- Los responsables de "Recepción" tienen además acceso directo a la pantalla *"Iniciar proceso"* (RF-09). Con `preguntar_dudas = sí`, ven en espera a los postulantes que iniciaron por QR, con la ruta que propusieron (RF-10, paso 7).
 
 ### 5.6 Reportería (Gestor y Administrador)
 
@@ -508,7 +516,7 @@ Cierre manual:
 - **Indicadores:** expedientes, en espera y en atención ahora (con la espera actual más larga), procesos terminados (y su porcentaje), atenciones realizadas, espera mediana y atención mediana (con el valor bajo el que queda el 90 %), tiempo total mediano de los procesos terminados y abandonos.
 - **Cuello de botella:** aviso con la fase de mayor espera mediana (entre las que tienen al menos 3 atenciones) y la fase con la cola más larga en este momento. La fase se destaca en el detalle por fase.
 - **Gráficos y tablas:** tiempo mediano por fase (espera y atención apiladas); cola actual por fase; detalle por fase (atenciones, espera mediana y percentil 90, atención mediana, en espera ahora, espera actual más larga, responsables y abandonos); mapa de calor de la espera mediana por fase y hora de llegada; actividad por día (inicios, procesos terminados y abandonos); llegadas y atenciones por hora; distribución del tiempo total de los procesos terminados; estado y tipo de ruta; atenciones por responsable; y los 25 postulantes con mayor tiempo total (espera y atención sumadas, con enlace a su ficha).
-- **Definiciones** iguales a las de los reportes: espera, desde que llega a la fase hasta que lo atienden; atención, desde «Atender» hasta que termina (no cuentan las finalizadas sin «Atender»); tiempo total, desde la llegada a la fase inicial hasta «Proceso terminado», o hasta ahora. Las atenciones instantáneas de los inicios por staff cuentan como atenciones, pero no entran en las estadísticas de tiempo.
+- **Definiciones** iguales a las de los reportes: espera, desde que llega a la fase hasta que lo atienden; atención, desde «Atender» hasta que termina (no cuentan las finalizadas sin «Atender»); tiempo total, desde la llegada a la fase inicial hasta «Proceso terminado», o hasta ahora. Las atenciones instantáneas de la fase inicial (inicio por staff, o por QR con `preguntar_dudas = no`) cuentan como atenciones, pero no entran en las estadísticas de tiempo, ni aquí ni en los reportes.
 - Cada marca muestra su detalle al pasar el mouse o con el foco del teclado. Se puede actualizar sola cada minuto (opción que recuerda cada navegador).
 
 **RF-19 — Número de atención.** Correlativo **por proceso**, sin reinicio diario, con el prefijo configurado en el proceso (ej.: `M-0001`, `M-0002`, …). Es único dentro del proceso (`UNIQUE(proceso_id, numero_atencion)`) y se asigna dentro de la transacción de creación del expediente, bloqueando el contador del proceso para evitar duplicados. Internamente se guarda la fecha y hora de asignación (`expediente.creado_en`), que se usa en estadísticas y reportes (inicios por día, por hora, etc.). Se muestra al usuario del staff, en la vista de seguimiento y en el correo.
@@ -827,11 +835,11 @@ auditoria (id, fecha_hora, usuario_id NULL, rol[ADMIN|GESTOR|USUARIO_FASE] NULL,
 
 ### 9.0 Forma de operar
 
-- **Todos inician por el QR.** El postulante escanea el QR "Inicia aquí" con su teléfono, ingresa su RUT y completa sus datos (§9.4). Se crea su expediente, recibe su número de atención y su enlace de seguimiento (en pantalla y por correo), y queda en espera en **Recepción**.
+- **Todos inician por el QR.** El postulante escanea el QR "Inicia aquí" con su teléfono, ingresa su RUT y completa sus datos (§9.4). Se crea su expediente, recibe su número de atención y su enlace de seguimiento (en pantalla y por correo), y queda en espera **directo en Admisión**: en esta forma de operar, Recepción no tiene nada que decidir y su atención queda completada al instante (RF-10, paso 7).
 - **Sin teléfono:** un staff lo lleva a **Recepción**, donde un responsable inicia el proceso por él con su RUT y le entrega su número de atención (§9.3).
-- **Recepción** es mayormente informativa: orienta al postulante y lo deriva a Admisión.
+- **Recepción** es mayormente informativa: inicia el proceso de quienes no tienen teléfono, los orienta y los deriva a Admisión.
 - **Admisión** es la **primera fase operativa**: revisa con el postulante si tiene dudas. Si no tiene, cierra allí su matrícula (Principal 1). Si tiene, lo deriva a las fases de consulta y vuelve a Admisión para cerrar (Principal 2). Si el caso no puede cerrar en Admisión, lo deriva a un flujo alternativo (cierre manual).
-- Esta forma de operar corresponde a `preguntar_dudas = no` (RF-14): ni el QR ni Recepción preguntan por dudas, y las dudas se revisan en Admisión. Con `preguntar_dudas = sí`, el QR y Recepción definen la ruta con las consultas antes de llegar a Admisión.
+- Esta forma de operar corresponde a `preguntar_dudas = no` (RF-14): ni el QR ni Recepción preguntan por dudas, y las dudas se revisan en Admisión. Con `preguntar_dudas = sí`, el postulante del QR espera en Recepción, y el QR y Recepción definen la ruta con las consultas antes de llegar a Admisión.
 
 ### 9.1 Configuración
 
@@ -861,9 +869,9 @@ auditoria (id, fecha_hora, usuario_id NULL, rol[ADMIN|GESTOR|USUARIO_FASE] NULL,
 
 1. El postulante escanea el QR e ingresa su RUT.
 2. Si el RUT existe, ve sus datos (enmascarados, si así está configurado) y completa solo los pendientes. Si no existe, completa todo el formulario.
-3. Al enviar, se crea el expediente, el postulante es redirigido a su enlace de seguimiento con su número de atención y recibe el mismo enlace por correo. Su móvil le indica *"Serás llamado desde: Recepción"*.
-4. Queda en espera en Recepción, que lo orienta y lo deriva a Admisión.
-5. Con `preguntar_dudas = sí`, el formulario además pregunta si tiene dudas y sobre qué temas, y queda una ruta propuesta que Recepción confirma o ajusta.
+3. Al enviar, se crea el expediente, el postulante es redirigido a su enlace de seguimiento con su número de atención y recibe el mismo enlace por correo. Su móvil le indica *"Serás llamado desde: Admisión"*.
+4. Queda en espera directo en Admisión. Su atención de Recepción queda completada al instante, sin responsable.
+5. Con `preguntar_dudas = sí`, el formulario además pregunta si tiene dudas y sobre qué temas; el postulante queda en espera en Recepción (*"Serás llamado desde: Recepción"*), con una ruta propuesta que Recepción confirma o ajusta.
 6. Si ya tenía expediente, se le reenvía el enlace a su correo registrado.
 
 ### 9.5 Recorrido por las fases
@@ -884,13 +892,13 @@ Además, `docs/diagramas/bpmn/` tiene seis diagramas **BPMN 2.0** descriptivos d
 
 #### 9.6.1 Flujos del proceso
 
-Vista simplificada del inicio y de los tres tipos de recorrido (§9.0, RF-12, RF-29). Todos llegan a Recepción, por QR o, sin teléfono, iniciados por el staff. Admisión es la primera fase operativa. Se puede entrar a un flujo alternativo desde cualquier fase del flujo principal, normalmente Admisión, en la fase de la secuencia que corresponda al caso.
+Vista simplificada del inicio y de los tres tipos de recorrido (§9.0, RF-12, RF-29). Todos pasan por Recepción: sin teléfono, el staff los inicia ahí; por QR, su atención de Recepción queda completada al instante y esperan directo en Admisión (con `preguntar_dudas = sí`, esperan en Recepción). Admisión es la primera fase operativa. Se puede entrar a un flujo alternativo desde cualquier fase del flujo principal, normalmente Admisión, en la fase de la secuencia que corresponda al caso.
 
 ```mermaid
 flowchart TB
-    subgraph IN["Inicio · todos llegan a Recepción"]
+    subgraph IN["Inicio · todos pasan por Recepción"]
         direction LR
-        Q["📱 QR<br/>(vía habitual)"] --> R0["Recepción<br/>informativa"]
+        Q["📱 QR<br/>(vía habitual)"] -- "se completa al instante" --> R0["Recepción<br/>informativa"]
         S["🧑‍💼 Staff<br/>(sin teléfono)"] --> R0
     end
 
@@ -972,7 +980,7 @@ flowchart TD
 
         Q7 --> E1
         S7 --> E1
-        E1["CREAR EXPEDIENTE (1 transacción)<br/>• Staff: Recepción COMPLETADO y<br/>primera fase de la ruta EN_ESPERA<br/>• QR: Recepción EN_ESPERA<br/>con la ruta propuesta<br/>• número de atención · token del enlace"]
+        E1["CREAR EXPEDIENTE (1 transacción)<br/>• Staff: Recepción COMPLETADO y<br/>primera fase de la ruta EN_ESPERA<br/>• QR sin preguntas de dudas: igual,<br/>sin responsable, Admisión EN_ESPERA<br/>• QR con preguntas de dudas:<br/>Recepción EN_ESPERA con la ruta propuesta<br/>• número de atención · token del enlace"]
         E1 --> E2["Correo de inicio:<br/>resumen + enlace único"]
         E1 --> E3["QR: redirige a la vista de seguimiento<br/>Staff: entrega el número de atención<br/>y la fase a la que debe dirigirse"]
     end
@@ -1003,14 +1011,15 @@ flowchart TD
     P0 -- Sí --> V{"¿Tiene teléfono?"}
 
     V -- "Sí (vía habitual)" --> Q1["Escanea el QR y<br/>completa el formulario"]
-    Q1 --> Q3["Expediente creado<br/>📱 número de atención y enlace<br/>Serás llamado desde: Recepción"]
-    Q3 --> R_E
+    Q1 --> Q3["Expediente creado<br/>📱 número de atención y enlace<br/>Serás llamado desde: Admisión"]
+    Q3 --> ADM_E
+    Q1 -. "con preguntas de dudas:<br/>espera en Recepción" .-> R_E
 
     V -- "No" --> S1["Un staff lo lleva a Recepción:<br/>el responsable inicia el proceso<br/>y le entrega su número"]
     S1 --> R_A
 
     subgraph REC["Fase INICIAL · Recepción · informativa"]
-        R_E["EN ESPERA<br/>🖥️ aparece en la bandeja"]
+        R_E["EN ESPERA (solo QR con<br/>preguntas de dudas)<br/>🖥️ aparece en la bandeja"]
         R_E -- "Atender" --> R_A["Orienta al postulante"]
     end
 
@@ -1187,7 +1196,7 @@ stateDiagram-v2
 **Recorrido y derivación**
 - [ ] En el inicio por staff no se puede confirmar sin responder *"¿Tiene dudas?"*. Si la respuesta es "no", la ruta queda Recepción → Admisión.
 - [ ] Con la respuesta "sí", el responsable elige una o más fases de consulta. Admisión queda al final de la ruta.
-- [ ] Un expediente iniciado por QR queda `EN_ESPERA` en la fase inicial y aparece en la bandeja de sus responsables, con las fases de consulta que marcó el postulante como ruta propuesta.
+- [ ] Con las preguntas de dudas habilitadas, un expediente iniciado por QR queda `EN_ESPERA` en la fase inicial y aparece en la bandeja de sus responsables, con las fases de consulta que marcó el postulante como ruta propuesta.
 - [ ] Al atender a un postulante que inició por QR, el responsable de "Recepción" puede confirmar la ruta propuesta o cambiarla.
 - [ ] Al derivar a Becas, el postulante ve *"Dirígete a: Becas"* en su móvil y aparece en espera en la bandeja de los responsables de Becas, ambos en 10 s o menos.
 - [ ] El responsable de cualquier fase puede agregar, quitar o reordenar las fases de consulta pendientes de la ruta, pero no puede quitar Admisión ni dejarla antes de otra fase.
@@ -1209,8 +1218,10 @@ stateDiagram-v2
 **Preguntas de dudas deshabilitadas (`preguntar_dudas = no`)**
 - [ ] El Administrador habilita o deshabilita las preguntas de dudas del proceso, y el cambio queda auditado.
 - [ ] El formulario QR no muestra la pregunta de dudas y rechaza temas enviados; el postulante queda con ruta directa a Admisión.
+- [ ] Un expediente iniciado por QR deja la atención de "Recepción" `COMPLETADO` en el mismo instante y sin responsable, y queda `EN_ESPERA` en Admisión; su móvil indica *"Serás llamado desde: Admisión"*.
 - [ ] El responsable de "Recepción" no ve la pregunta de dudas ni puede elegir fases de consulta, al iniciar ni al finalizar; el postulante va directo a Admisión. Sí puede derivar a un flujo alternativo.
 - [ ] Los postulantes que marcaron dudas por QR antes del cambio van directo a Admisión al finalizar en "Recepción".
+- [ ] En los reportes, la atención instantánea de "Recepción" cuenta como atención, aparece como *"Inicio por QR"* en *"Por responsable"* y no entra en las estadísticas de espera ni de atención.
 - [ ] En Admisión, el responsable ve las casillas de temas de duda; al marcarlas, el postulante visita esas consultas en el orden de las fases y vuelve a Admisión. Exige al menos un tema y solo acepta temas de duda.
 - [ ] Con las preguntas habilitadas, Admisión no muestra las casillas de dudas.
 

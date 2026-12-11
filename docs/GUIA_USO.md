@@ -20,11 +20,12 @@ rol y los pasos típicos de un día de matrícula.
 
 ### Cómo avanza un postulante
 
-1. **Inicio:** todos escanean el QR «Inicia aquí» con su teléfono y quedan en espera en
-   **Recepción**. Si el postulante no tiene teléfono, un staff lo lleva a Recepción, donde
-   un responsable inicia el proceso por él y le entrega su número. Recibe su número de
+1. **Inicio:** todos escanean el QR «Inicia aquí» con su teléfono y quedan en espera
+   **directo en Admisión**. Si el postulante no tiene teléfono, un staff lo lleva a Recepción,
+   donde un responsable inicia el proceso por él y le entrega su número. Recibe su número de
    atención y un enlace de seguimiento por correo.
-2. **Recepción:** lo orienta y lo deriva a Admisión.
+2. **Recepción:** inicia el proceso de quienes no tienen teléfono, los orienta y los deriva
+   a Admisión.
 3. **Admisión:** la primera fase operativa. Revisa con él si tiene dudas:
    - **Sin dudas:** completa la matrícula en la plataforma MNP (Matrícula No Presencial),
      asistido en un tótem. Queda con **«Proceso terminado»**.
@@ -46,8 +47,8 @@ indicación; debe mantener la página abierta (en iPhone solo suena, no vibra).
 
 Recibe a los postulantes, los orienta y los deriva a Admisión.
 
-**Postulantes que iniciaron por QR** (la mayoría): aparecen **en espera** en su bandeja.
-Llámelos, presione **Atender** y luego **Finalizar y derivar**: siguen a Admisión.
+**Postulantes que iniciaron por QR** (la mayoría): no pasan por su bandeja, porque esperan
+directo en Admisión. Si alguno se le acerca, indíquele que espere el llamado de Admisión.
 
 **Postulantes sin teléfono:** inícieles el proceso usted.
 
@@ -59,8 +60,9 @@ Llámelos, presione **Atender** y luego **Finalizar y derivar**: siguen a Admisi
 
 Si el proceso está configurado para preguntar las dudas al iniciar, también responde
 **«¿El postulante tiene dudas?»** (No: directo a Admisión; Sí: numere 1, 2, 3… las consultas;
-o elija un flujo alternativo), y los que iniciaron por QR traen las dudas que marcaron como
-ruta propuesta, que usted confirma o ajusta.
+o elija un flujo alternativo). En ese caso, los que iniciaron por QR sí esperan en su
+bandeja: llámelos, presione **Atender** y, en **Finalizar y derivar**, confirme o ajuste la
+ruta que propusieron con las dudas que marcaron.
 
 Si tiene el permiso de carga manual, también puede usar **Registrar postulante**. Eso solo
 registra los datos: no inicia el proceso ni envía correos.

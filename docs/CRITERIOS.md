@@ -7,6 +7,8 @@ Revisión del 27-11-2026 (SPEC v0.9): se agregan los 15 criterios de la pantalla
 
 Revisión del 30-11-2026 (SPEC v0.10): se agregan los 6 criterios de las preguntas de dudas configurables y el de los tiempos en el seguimiento. Luego, 2 criterios de "Proceso terminado" y del correo final, y 3 del dashboard. **100 de 100 criterios con prueba asociada.**
 
+Revisión del 10-12-2026 (SPEC v0.12): se agregan 2 criterios del inicio por QR directo a Admisión cuando el proceso no pregunta por dudas. **102 de 102 criterios con prueba asociada.**
+
 ## Permisos
 
 | Criterio | Prueba |
@@ -45,7 +47,7 @@ Revisión del 30-11-2026 (SPEC v0.10): se agregan los 6 criterios de las pregunt
 |---|---|
 | Staff no confirma sin responder "¿Tiene dudas?"; "no" → Recepción → Admisión | `test_inicio_pantallas::test_sin_responder_dudas_no_se_confirma`, `test_inicio::test_staff_rut_nuevo_sin_dudas_va_directo_a_mnp` |
 | "Sí": una o más consultas, Admisión al final | `test_inicio::test_staff_con_dudas_respeta_el_orden_y_deja_mnp_al_final` |
-| QR queda EN_ESPERA en Recepción, en la bandeja, con ruta propuesta | `test_inicio::test_qr_rut_nuevo_queda_en_espera_en_iniciado_con_ruta_propuesta`, `test_bandeja::test_iniciado_ve_en_espera_a_los_del_qr_con_su_ruta_propuesta` |
+| Con preguntas de dudas, el QR queda EN_ESPERA en Recepción, en la bandeja, con ruta propuesta | `test_inicio::test_qr_rut_nuevo_queda_en_espera_en_iniciado_con_ruta_propuesta`, `test_bandeja::test_iniciado_ve_en_espera_a_los_del_qr_con_su_ruta_propuesta` |
 | "Recepción" confirma o cambia la ruta propuesta del QR | `test_bandeja::test_iniciado_confirma_la_ruta_propuesta_del_qr` |
 | Derivación visible en el móvil y en la bandeja en ≤ 10 s | `test_seguimiento_sondeo::test_un_cambio_del_recorrido_cambia_la_firma`, `test_bandeja_pantallas::test_parcial_para_el_sondeo` (sondeo cada 10 s) |
 | Agregar, quitar o reordenar consultas; Admisión siempre al final | `test_bandeja::test_finalizar_con_la_ruta_modificada`, `test_bandeja::test_orden_repetido_o_invalido`, `test_workflow::test_mnp_no_acepta_nueva_ruta` |
@@ -70,8 +72,10 @@ Revisión del 30-11-2026 (SPEC v0.10): se agregan los 6 criterios de las pregunt
 |---|---|
 | El Administrador las habilita o deshabilita, y queda auditado | `test_dudas::test_el_administrador_deshabilita_las_preguntas_y_queda_auditado`, `test_dudas_pantallas::test_administrador_ve_y_cambia_la_opcion` |
 | El QR no muestra la pregunta, rechaza temas y deja ruta directa a Admisión | `test_dudas::test_qr_no_ofrece_temas_de_duda`, `test_dudas::test_qr_rechaza_dudas_y_va_directo_a_mnp`, `test_dudas_pantallas::test_qr_sin_preguntas_de_dudas` |
+| El QR completa "Recepción" al instante y sin responsable, y espera en Admisión; el móvil indica que será llamado desde Admisión | `test_dudas::test_qr_completa_recepcion_al_instante_sin_responsable`, `test_dudas::test_qr_le_indica_que_sera_llamado_desde_admision`, `test_dudas::test_qr_con_dudas_sigue_esperando_en_recepcion` |
 | "Recepción" no ve la pregunta ni elige consultas; va directo a Admisión; puede derivar a flujo alternativo | `test_dudas::test_inicio_por_staff_va_directo_a_mnp`, `test_dudas::test_inicio_por_staff_rechaza_fases_de_consulta`, `test_dudas::test_finalizar_en_iniciado_va_directo_a_mnp`, `test_dudas::test_inicio_por_staff_puede_derivar_a_flujo_alternativo`, `test_dudas_pantallas::test_iniciado_no_ve_la_pregunta_de_dudas`, `test_dudas_pantallas::test_finalizar_en_iniciado_no_ofrece_consultas` |
 | Las dudas marcadas por QR antes del cambio se descartan al finalizar en "Recepción" | `test_dudas::test_deshabilitar_con_postulantes_en_espera_descarta_sus_dudas_del_qr` |
+| La atención instantánea de "Recepción" cuenta en los reportes como «Inicio por QR», sin entrar en los tiempos | `test_dudas::test_recepcion_instantanea_del_qr_no_entra_en_los_tiempos` |
 | Admisión ve las casillas; deriva a las consultas marcadas en orden y vuelve a Admisión; exige un tema y solo acepta temas de duda | `test_dudas::test_mnp_deriva_a_las_dudas_marcadas_y_vuelve_a_mnp`, `test_dudas::test_tras_las_consultas_vuelve_a_mnp_y_se_matricula`, `test_dudas::test_mnp_exige_marcar_al_menos_un_tema`, `test_dudas::test_mnp_solo_acepta_temas_de_duda`, `test_dudas::test_las_dudas_solo_se_registran_en_mnp`, `test_dudas_pantallas::test_mnp_ve_las_casillas_de_dudas` |
 | Con las preguntas habilitadas, Admisión no muestra las casillas | `test_dudas_pantallas::test_mnp_sin_casillas_si_se_pregunta_al_iniciar`, `test_dudas_pantallas::test_qr_con_preguntas_de_dudas` |
 

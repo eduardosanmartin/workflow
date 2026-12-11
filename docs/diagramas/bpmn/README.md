@@ -1,6 +1,6 @@
 # Diagramas BPMN del Sistema WorkFlow Matrícula
 
-Diagramas BPMN 2.0 de la operación completa del sistema (SPEC v0.11: fases de sistema «Recepción» y «Admisión»; todos inician por QR y, sin teléfono, los inicia el staff en Recepción; Admisión es la primera fase operativa). Se abren y editan en
+Diagramas BPMN 2.0 de la operación completa del sistema (SPEC v0.12: fases de sistema «Recepción» y «Admisión»; todos inician por QR y esperan directo en Admisión, salvo que el proceso pregunte las dudas al iniciar; sin teléfono, los inicia el staff en Recepción; Admisión es la primera fase operativa). Se abren y editan en
 **Camunda Modeler** (Archivo → Abrir) o en cualquier editor BPMN 2.0 (bpmn.io, Bizagi, etc.).
 Cada `.bpmn` tiene al lado una imagen `.png` de vista previa.
 
@@ -14,7 +14,7 @@ sistema. No están pensados para desplegarse en un motor Camunda.
 | Archivo | Qué muestra |
 |---|---|
 | `01-recorrido-general.bpmn` | **Visión general.** El recorrido completo del postulante: inicio por QR (o por el staff si no tiene teléfono), Recepción, Admisión (revisa dudas y cierre digital), fases de consulta o flujo alternativo (cierre manual), hasta «Proceso terminado». |
-| `02-inicio-por-qr.bpmn` | Inicio por QR, la vía habitual: proceso activo, CAPTCHA, RUT existente o nuevo, datos enmascarados, reenvío del enlace si ya tiene expediente. |
+| `02-inicio-por-qr.bpmn` | Inicio por QR, la vía habitual: proceso activo, CAPTCHA, RUT existente o nuevo, datos enmascarados, reenvío del enlace si ya tiene expediente; espera directo en Admisión (o en Recepción, si se preguntan las dudas). |
 | `03-inicio-por-staff.bpmn` | Inicio por el responsable de «Recepción» para el postulante sin teléfono: revisión de datos y ruta directa a Admisión (o, si el proceso pregunta las dudas al iniciar, con consultas o flujo alternativo). |
 | `04-atencion-en-una-fase.bpmn` | El trabajo en la bandeja de cualquier fase: atender, finalizar, continuar la ruta, derivar ahora, derivar a flujo alternativo, completar la matrícula en Admisión, y el abandono con su reactivación. |
 | `05-flujo-alternativo.bpmn` | Flujo alternativo con secuencia fija, cierre manual con detalle obligatorio o devolución al flujo principal. |

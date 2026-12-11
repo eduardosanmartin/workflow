@@ -47,7 +47,7 @@ flowchart TD
 
         Q7 --> E1
         S7 --> E1
-        E1["CREAR EXPEDIENTE (1 transacción)<br/>• Staff: Recepción COMPLETADO y<br/>primera fase de la ruta EN_ESPERA<br/>• QR: Recepción EN_ESPERA<br/>con la ruta propuesta<br/>• número de atención · token del enlace"]
+        E1["CREAR EXPEDIENTE (1 transacción)<br/>• Staff: Recepción COMPLETADO y<br/>primera fase de la ruta EN_ESPERA<br/>• QR sin preguntas de dudas: igual,<br/>sin responsable, Admisión EN_ESPERA<br/>• QR con preguntas de dudas:<br/>Recepción EN_ESPERA con la ruta propuesta<br/>• número de atención · token del enlace"]
         E1 --> E2["Correo de inicio:<br/>resumen + enlace único"]
         E1 --> E3["QR: redirige a la vista de seguimiento<br/>Staff: entrega el número de atención<br/>y la fase a la que debe dirigirse"]
     end

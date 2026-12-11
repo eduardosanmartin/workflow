@@ -1,8 +1,8 @@
-%% Flujos del proceso de matrícula (SPEC v0.11, §9.0 y §9.5, RF-12, RF-29)
+%% Flujos del proceso de matrícula (SPEC v0.12, §9.0 y §9.5, RF-12, RF-29)
 flowchart TB
-    subgraph IN["Inicio · todos llegan a Recepción"]
+    subgraph IN["Inicio · todos pasan por Recepción"]
         direction LR
-        Q["📱 QR<br/>(vía habitual)"] --> R0["Recepción<br/>informativa"]
+        Q["📱 QR<br/>(vía habitual)"] -- "se completa al instante" --> R0["Recepción<br/>informativa"]
         S["🧑‍💼 Staff<br/>(sin teléfono)"] --> R0
     end
 

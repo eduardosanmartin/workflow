@@ -9,7 +9,7 @@ from app.config import TestConfig
 from app.services import bandeja
 from tests.test_admin import entrar, texto, usuario
 from tests.test_bandeja import iniciar, version
-from tests.test_dudas import sin_dudas
+from tests.test_dudas import en_recepcion_sin_dudas, sin_dudas
 from tests.test_inicio import armar_proceso, fase
 
 
@@ -74,10 +74,7 @@ def test_iniciado_no_ve_la_pregunta_de_dudas(app, staff, admin):
 
 def test_finalizar_en_iniciado_no_ofrece_consultas(app, staff, admin):
     with app.app_context():
-        proceso = sin_dudas(admin)
-        from app.services import inicio
-        from tests.test_inicio import datos
-        expediente = inicio.iniciar_por_qr(datos(), [])
+        proceso, expediente = en_recepcion_sin_dudas(admin)
     html = texto(staff.get(f"/bandeja/{expediente.id}/finalizar"))
     assert "pasa directo a Admisión" in html and f'name="orden_{fase(proceso, "BEC").id}"' not in html
 

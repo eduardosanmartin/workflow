@@ -65,7 +65,7 @@
       <bpmn:incoming>F_M_Inicio_T_Crear</bpmn:incoming>
       <bpmn:outgoing>F_T_Crear_G_Qr</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:exclusiveGateway id="G_Qr" name="¿Inició por QR?">
+    <bpmn:exclusiveGateway id="G_Qr" name="¿Espera en Recepción? (QR con preguntas de dudas)">
       <bpmn:incoming>F_T_Crear_G_Qr</bpmn:incoming>
       <bpmn:outgoing>F_G_Qr_T_Confirmar</bpmn:outgoing>
       <bpmn:outgoing>F_G_Qr_M_Confirmada</bpmn:outgoing>
@@ -149,7 +149,7 @@
     <bpmn:sequenceFlow id="F_M_Inicio_T_Crear" sourceRef="M_Inicio" targetRef="T_Crear" />
     <bpmn:sequenceFlow id="F_T_Crear_G_Qr" sourceRef="T_Crear" targetRef="G_Qr" />
     <bpmn:sequenceFlow id="F_G_Qr_T_Confirmar" name="Sí" sourceRef="G_Qr" targetRef="T_Confirmar" />
-    <bpmn:sequenceFlow id="F_G_Qr_M_Confirmada" name="No: ya atendido en Recepción" sourceRef="G_Qr" targetRef="M_Confirmada" />
+    <bpmn:sequenceFlow id="F_G_Qr_M_Confirmada" name="No: Recepción ya completada" sourceRef="G_Qr" targetRef="M_Confirmada" />
     <bpmn:sequenceFlow id="F_T_Confirmar_M_Confirmada" sourceRef="T_Confirmar" targetRef="M_Confirmada" />
     <bpmn:sequenceFlow id="F_M_Confirmada_M_Ruta" sourceRef="M_Confirmada" targetRef="M_Ruta" />
     <bpmn:sequenceFlow id="F_M_Ruta_G_Tipo" sourceRef="M_Ruta" targetRef="G_Tipo" />
