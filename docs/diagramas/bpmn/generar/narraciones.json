@@ -1,7 +1,7 @@
 {
   "portada": {
     "titulo": "Sistema WorkFlow Matrícula",
-    "subtitulo": "Diagramas BPMN de la operación del sistema · UNACH · SPEC v0.11",
+    "subtitulo": "Diagramas BPMN de la operación del sistema · UNACH · SPEC v0.12",
     "nota": "Diagramas descriptivos en notación BPMN 2.0. Los carriles indican quién realiza cada paso (postulante, responsables de fase, Gestor o Administrador, y el sistema). Las actividades con borde grueso son llamadas a otro diagrama: «Atención en una fase» (4) y «Flujo alternativo» (5). Cada diagrama va seguido de una hoja con su narración. Los archivos .bpmn editables se abren en Camunda Modeler."
   },
   "diagramas": [
@@ -14,7 +14,7 @@
       "pasos": [
         "El postulante llega a matrícula. **Si tiene teléfono** (la vía habitual), escanea el póster «Inicia aquí» y completa el formulario en su celular (diagrama 2). **Si no tiene teléfono**, un staff lo lleva a Recepción, donde un responsable ingresa su RUT y sus datos (diagrama 3).",
         "En ambos casos, el sistema crea el expediente, le asigna un número de atención y envía un correo con su enlace personal de seguimiento.",
-        "Si inició por QR, queda en espera en **Recepción**. Un responsable lo atiende, lo orienta y lo deriva a Admisión. Si lo inició el staff, ya fue atendido en Recepción.",
+        "En la forma habitual, su paso por **Recepción** ya quedó completado: si inició por QR, se completa al instante; si lo inició el staff, ya fue atendido ahí. Solo si el proceso pregunta las dudas al iniciar, quien inició por QR espera en Recepción, donde un responsable lo atiende, confirma su ruta y lo deriva.",
         "El postulante pasa a **Admisión**, la primera fase operativa (diagrama 4). Allí el responsable revisa con él si tiene dudas.",
         "Si **no tiene dudas**, completa su matrícula en la plataforma Matrícula No Presencial (MNP), asistido en el tótem.",
         "Si **tiene dudas**, Admisión lo deriva a las fases de consulta que necesite (diagrama 4). Al terminar cada consulta, se evalúa la fase siguiente y el postulante vuelve a Admisión para cerrar.",
@@ -33,7 +33,7 @@
       "archivo": "02-inicio-por-qr",
       "titulo": "Inicio por QR",
       "subtitulo": "Vía habitual: proceso activo, CAPTCHA, RUT existente o nuevo, datos enmascarados y reenvío del enlace.",
-      "proposito": "Describe cómo el propio postulante inicia su proceso desde el celular, escaneando el QR «Inicia aquí». Es la vía habitual: todos los postulantes con teléfono inician así y quedan en espera en Recepción.",
+      "proposito": "Describe cómo el propio postulante inicia su proceso desde el celular, escaneando el QR «Inicia aquí». Es la vía habitual: todos los postulantes con teléfono inician así y quedan en espera directo en Admisión.",
       "participantes": ["Postulante (formulario público)", "Sistema"],
       "pasos": [
         "El postulante escanea el QR «Inicia aquí».",
@@ -43,15 +43,16 @@
         "Si el RUT **ya tiene un expediente** en el proceso activo, no se crea otro: el sistema reenvía el enlace de seguimiento al correo registrado, con un máximo de 3 reenvíos por hora.",
         "Si el RUT **ya está registrado**, por ejemplo porque se cargó antes en una carga masiva, el sistema muestra sus datos enmascarados y pide solo los que faltan. Si es un RUT nuevo, muestra el formulario completo.",
         "El postulante completa sus datos. Si el proceso pregunta las dudas al iniciar, también marca los temas en que tiene dudas, y con ellos se arma una ruta propuesta.",
-        "El sistema crea el expediente en espera en **«Recepción»**, le asigna un número de atención y envía el correo con el enlace. También deja planificada la fase Admisión (y las consultas que marcó, si corresponde).",
-        "El postulante ve en su celular su número y «Serás llamado desde: Recepción», y espera a que un responsable de Recepción lo llame."
+        "El sistema crea el expediente, le asigna un número de atención y envía el correo con el enlace. En la forma habitual, sin preguntas de dudas, deja la atención de **Recepción** completada al instante y al postulante en espera directo en **«Admisión»**. Si el proceso pregunta las dudas, lo deja en espera en «Recepción», con Admisión y las consultas que marcó planificadas.",
+        "El postulante ve en su celular su número y «Serás llamado desde: Admisión» (o «Recepción», si se preguntan las dudas), y espera a que lo llamen."
       ],
       "reglas": [
         "Con la opción «enmascarar datos» activa (lo predeterminado), la página nunca muestra los datos completos. Por ejemplo, se ve «Ju*** Pé***» o «j***@gmail.com».",
         "Al iniciar, se bloquea el proceso activo: si llegan dos inicios simultáneos del mismo RUT, se crea un solo expediente.",
         "El CAPTCHA usa Cloudflare Turnstile. Mientras no se configuren sus claves, el formulario funciona sin CAPTCHA.",
         "El expediente queda registrado con origen público, para distinguirlo de los iniciados por el staff.",
-        "Si el postulante no tiene teléfono, el inicio lo hace el staff en Recepción (diagrama 3)."
+        "Si el postulante no tiene teléfono, el inicio lo hace el staff en Recepción (diagrama 3).",
+        "La atención de Recepción completada al instante no tiene responsable y no entra en los tiempos de espera ni de atención de los reportes."
       ]
     },
     {

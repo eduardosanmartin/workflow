@@ -8,11 +8,12 @@ consultas, para que luego vuelva a MNP.
 import pytest
 
 from app import models as m
-from app.services import bandeja, inicio, recorridos
+from app.services import bandeja, inicio, recorridos, seguimiento
 from app.services import configuracion as cfg
 from app.services import workflow as wf
 from app.services.workflow import ReglaVioladaError
 from tests.test_bandeja import T0, finalizar, iniciar, orden, rut, version
+from tests.test_reportes import generar, minutos, tabla
 from tests.test_inicio import admin, armar_proceso, auditorias, ctx, datos, fase, ruta_de  # noqa: F401
 
 
@@ -23,6 +24,15 @@ def sin_dudas(admin, temas=("BEC",)):
         (m.Fase.proceso == proceso.id) & m.Fase.identificador.in_(list(temas))).execute()
     cfg.activar_proceso(proceso.id, admin)
     return m.Proceso.get_by_id(proceso.id)
+
+
+def en_recepcion_sin_dudas(admin):
+    """Desde el QR, sin dudas al iniciar, nadie espera en Recepción: solo queda ahí quien se
+    inscribió antes de que el Administrador deshabilitara las preguntas."""
+    proceso = armar_proceso(admin)
+    expediente = inicio.iniciar_por_qr(datos(), [])
+    cfg.editar_proceso(proceso.id, {"preguntar_dudas": ""}, admin)
+    return m.Proceso.get_by_id(proceso.id), expediente
 
 
 def en_mnp(admin, cuerpo=12345678):
@@ -60,8 +70,50 @@ def test_qr_rechaza_dudas_y_va_directo_a_mnp(admin):
     proceso = sin_dudas(admin)
     with pytest.raises(ReglaVioladaError, match="Tema de duda no disponible"):
         inicio.iniciar_por_qr(datos(), [str(fase(proceso, "BEC").id)])
-    expediente = inicio.iniciar_por_qr(datos(), [])
+    expediente = inicio.iniciar_por_qr(datos(), [], ahora=T0)
+    assert ruta_de(expediente) == [("INI", wf.COMPLETADO), ("MNP", wf.EN_ESPERA)]
+
+
+def test_qr_completa_recepcion_al_instante_sin_responsable(admin):
+    """Sin dudas al iniciar, Recepción no decide la ruta: queda completada en el mismo instante,
+    sin responsable, y el postulante espera directo en Admisión."""
+    sin_dudas(admin)
+    expediente = inicio.iniciar_por_qr(datos(), [], ahora=T0)
+    _, rec = recorridos.cargar(expediente.id, bloquear=False)
+    recepcion, admision = rec.ruta
+    assert (recepcion.en_espera_desde, recepcion.inicio_atencion, recepcion.fin_atencion) == (T0, T0, T0)
+    assert recepcion.atendido_por is None and wf.instantanea(recepcion)
+    assert admision.en_espera_desde == T0
+    registro = auditorias("INICIAR_PROCESO")[-1]
+    assert "ruta_propuesta" not in registro.valor_nuevo
+    assert [p["estado"] for p in registro.valor_nuevo["ruta"]] == [wf.COMPLETADO, wf.EN_ESPERA]
+
+
+def test_qr_le_indica_que_sera_llamado_desde_admision(admin):
+    sin_dudas(admin)
+    expediente = inicio.iniciar_por_qr(datos(), [], ahora=T0)
+    assert seguimiento.vista(expediente, ahora=minutos(3))["instruccion"] == "Serás llamado desde: Admisión"
+
+
+def test_recepcion_instantanea_del_qr_no_entra_en_los_tiempos(admin):
+    """Cuenta como atención de Recepción, sin responsable, pero sin espera ni atención que medir."""
+    proceso = sin_dudas(admin)
+    expediente = inicio.iniciar_por_qr(datos(), [], ahora=T0)
+    bandeja.atender(expediente.id, version(expediente), admin, ahora=minutos(4))
+    finalizar(expediente, admin, ahora=minutos(10))
+    resultado = generar("atencion", proceso)
+    por_fase = {f[0]: f for f in tabla(resultado, "Por fase")["filas"]}
+    assert por_fase["Recepción"][1] == 1 and set(por_fase["Recepción"][3:]) == {"—"}
+    assert [str(v) for v in por_fase["Admisión"][3:5]] == ["4 min", "4 min"]
+    por_responsable = {f[0]: f[1] for f in tabla(resultado, "Por responsable")["filas"]}
+    assert por_responsable["Inicio por QR"] == 1
+
+
+def test_qr_con_dudas_sigue_esperando_en_recepcion(admin):
+    armar_proceso(admin)
+    expediente = inicio.iniciar_por_qr(datos(), [], ahora=T0)
     assert ruta_de(expediente) == [("INI", wf.EN_ESPERA), ("MNP", wf.PLANIFICADA)]
+    assert "ruta_propuesta" in auditorias("INICIAR_PROCESO")[-1].valor_nuevo
 
 
 # ── Responsable de Recepción ──
@@ -92,8 +144,8 @@ def test_inicio_por_staff_puede_derivar_a_flujo_alternativo(admin):
 
 
 def test_finalizar_en_iniciado_va_directo_a_mnp(admin):
-    proceso = sin_dudas(admin)
-    expediente = inicio.iniciar_por_qr(datos(), [])
+    """Quien ya esperaba en Recepción al deshabilitar las preguntas va directo a Admisión."""
+    proceso, expediente = en_recepcion_sin_dudas(admin)
     with pytest.raises(ReglaVioladaError, match="no pregunta por dudas"):
         finalizar(expediente, admin, sin_atender="on", **orden(proceso, "BEC"))
     finalizar(expediente, admin, sin_atender="on")
@@ -151,7 +203,6 @@ def test_mnp_solo_acepta_temas_de_duda(admin):
 
 
 def test_las_dudas_solo_se_registran_en_mnp(admin):
-    proceso = sin_dudas(admin)
-    expediente = inicio.iniciar_por_qr(datos(), [])
+    proceso, expediente = en_recepcion_sin_dudas(admin)
     with pytest.raises(ReglaVioladaError, match="cierre digital"):
         finalizar(expediente, admin, accion="dudas", resultado="", dudas=[str(fase(proceso, "BEC").id)])

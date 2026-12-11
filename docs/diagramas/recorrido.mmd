@@ -1,4 +1,4 @@
-%% Recorrido del postulante por las fases (SPEC v0.11, §5.4, §9.0, RF-12 a RF-16, RF-28, RF-29)
+%% Recorrido del postulante por las fases (SPEC v0.12, §5.4, §9.0, RF-12 a RF-16, RF-28, RF-29)
 flowchart TD
     %% ── Inicio ──
     P0{"¿Existe un proceso<br/>ACTIVO?"}
@@ -6,14 +6,15 @@ flowchart TD
     P0 -- Sí --> V{"¿Tiene teléfono?"}
 
     V -- "Sí (vía habitual)" --> Q1["Escanea el QR y<br/>completa el formulario"]
-    Q1 --> Q3["Expediente creado<br/>📱 número de atención y enlace<br/>Serás llamado desde: Recepción"]
-    Q3 --> R_E
+    Q1 --> Q3["Expediente creado<br/>📱 número de atención y enlace<br/>Serás llamado desde: Admisión"]
+    Q3 --> ADM_E
+    Q1 -. "con preguntas de dudas:<br/>espera en Recepción" .-> R_E
 
     V -- "No" --> S1["Un staff lo lleva a Recepción:<br/>el responsable inicia el proceso<br/>y le entrega su número"]
     S1 --> R_A
 
     subgraph REC["Fase INICIAL · Recepción · informativa"]
-        R_E["EN ESPERA<br/>🖥️ aparece en la bandeja"]
+        R_E["EN ESPERA (solo QR con<br/>preguntas de dudas)<br/>🖥️ aparece en la bandeja"]
         R_E -- "Atender" --> R_A["Orienta al postulante"]
     end
 

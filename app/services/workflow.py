@@ -194,6 +194,14 @@ class Atencion:
     version: int = None  # bloqueo optimista (RNF-06); lo asigna la capa de datos
 
 
+def instantanea(atencion) -> bool:
+    """Atención de la fase inicial registrada completa en un instante (llegada = inicio = fin):
+    el inicio por staff y, si el proceso no pregunta por dudas, el inicio por QR. Cuenta como
+    atención, pero no tiene tiempos que medir (RF-18)."""
+    return (atencion.en_espera_desde is not None
+            and atencion.en_espera_desde == atencion.inicio_atencion == atencion.fin_atencion)
+
+
 def tiempo_espera(atencion: Atencion):
     if atencion.inicio_atencion is None or atencion.en_espera_desde is None:
         return None
@@ -242,9 +250,19 @@ class Recorrido:
 
     @classmethod
     def iniciar_por_qr(cls, estructura, ahora, consultas=()):
+        """Con `dudas_en_inicio`, el postulante espera en la fase inicial, que confirma o ajusta
+        la ruta que propuso. Sin él, la fase inicial no tiene nada que decidir: queda completada
+        al instante, sin responsable, y el postulante espera directo en Admisión (RF-10)."""
         ofrecidas = {f.id for f in estructura.consultas_qr()}
         if any(c not in ofrecidas for c in consultas):
             raise ReglaVioladaError("Tema de duda no disponible en el formulario", 400)
+        if not estructura.dudas_en_inicio:
+            iniciado = Atencion(estructura.inicial.id, COMPLETADO, en_espera_desde=ahora,
+                                inicio_atencion=ahora, fin_atencion=ahora)
+            rec = cls(estructura, [iniciado])
+            rec._planificar_principal([], None)
+            rec._activar_siguiente(ahora)
+            return rec
         iniciado = Atencion(estructura.inicial.id, EN_ESPERA, en_espera_desde=ahora)
         rec = cls(estructura, [iniciado])
         rec._planificar_principal(consultas, None)

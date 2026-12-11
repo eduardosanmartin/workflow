@@ -7,8 +7,8 @@ definiciones que los reportes (`reportes._Datos`):
 - **Espera:** desde que el postulante llega a la fase hasta que lo atienden.
 - **Atención:** desde «Atender» hasta que termina (no cuentan las finalizadas sin «Atender»).
 - **Tiempo en la fase:** espera más atención.
-- Las atenciones instantáneas (inicio por staff: llegada, inicio y fin en el mismo momento)
-  cuentan como atenciones, pero no entran en las estadísticas de tiempo.
+- Las atenciones instantáneas (inicio por staff, o por QR si el proceso no pregunta por dudas:
+  llegada, inicio y fin en el mismo momento) cuentan como atenciones, pero no entran en las estadísticas de tiempo.
 - **Tiempo total:** desde que quedó en espera en la fase inicial hasta «Proceso terminado»,
   o hasta ahora si sigue en curso.
 
@@ -101,10 +101,7 @@ def generar(filtros: r.Filtros, extra: Extra, ahora=None) -> dict:
             elif a.estado == wf.ABANDONADA:
                 abandonos.append((e, a))
 
-    def instantanea(a):
-        """Inicio por staff: la atención de la fase inicial se registra completa en un instante
-        (llegada = inicio = fin). Cuenta como atención, pero no tiene tiempos que medir."""
-        return a.en_espera_desde == a.inicio_atencion == a.fin_atencion
+    instantanea = wf.instantanea
 
     def espera(a):
         return None if instantanea(a) else _seg(a.en_espera_desde, a.inicio_atencion)
