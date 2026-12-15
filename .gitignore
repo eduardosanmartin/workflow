@@ -11,3 +11,6 @@ htmlcov/
 
 # Cargas masivas pendientes (temporales, con datos personales)
 instance/
+
+# Archivos de trabajo traídos de fuera (pueden tener datos personales de postulantes)
+datos/
