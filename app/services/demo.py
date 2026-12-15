@@ -167,10 +167,15 @@ def _crear(admin, ahora) -> Resumen:
             ("finanzas", "Felipe Finanzas (demo)", "USUARIO_FASE", [f["FIN"], f["CAJA"], f["FIRMA"]], False),
             ("mnp", "Marta Admisión (demo)", "USUARIO_FASE", [f["MNP"]], False),
         ):
-            usuario, temporal = cfg.crear_usuario({
-                "email": f"{PREFIJO_CORREO}{clave}@unach.cl", "nombre": nombre, "rol": rol, "fases": fases,
-                "puede_registrar_postulantes": "on" if carga else "",
-            }, admin)
+            datos = {"email": f"{PREFIJO_CORREO}{clave}@unach.cl", "nombre": nombre, "rol": rol, "fases": fases,
+                     "puede_registrar_postulantes": "on" if carga else ""}
+            existente = m.Usuario.get_or_none(m.Usuario.email == datos["email"])
+            if existente is None:
+                usuario, temporal = cfg.crear_usuario(datos, admin)
+            else:  # de una demostración anterior: los usuarios no se borran, se reactivan con clave nueva
+                cfg.editar_usuario(existente.id, datos, admin)
+                usuario = cfg.cambiar_estado_usuario(existente.id, True, admin)
+                temporal = cfg.restablecer_password(existente.id, admin)
             usuarios[clave] = usuario
             resumen.usuarios.append((nombre, usuario.email, rol, temporal))
         cfg.activar_proceso(proceso.id, admin)

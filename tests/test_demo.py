@@ -57,6 +57,17 @@ def test_eliminar_la_demostracion(admin):
         demo.eliminar()
 
 
+def test_se_puede_volver_a_crear_reactivando_a_los_usuarios_de_prueba(admin):
+    demo.crear()
+    demo.eliminar()
+    resumen = demo.crear()
+    usuarios = [m.Usuario.get(m.Usuario.email == c) for _n, c, _r, _k in resumen.usuarios]
+    assert len(usuarios) == 5 and all(u.activo and u.must_change_password for u in usuarios)
+    assert m.Usuario.select().where(m.Usuario.email.startswith("demo.")).count() == 5
+    becas = m.Usuario.get(m.Usuario.email == "demo.becas@unach.cl")
+    assert [r.fase.proceso_id for r in becas.fases_asignadas] == [resumen.proceso.id]
+
+
 def test_comando(admin):
     from app import create_app
     from app.config import TestConfig
