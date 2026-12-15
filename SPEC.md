@@ -7,6 +7,7 @@
 > - Dos **modalidades** de postulante: **DEMRE**, que viene en el archivo de admisión con sus postulaciones (preferencia, tipo, estado, puntaje y lugar en la lista), y **ESPECIAL**, registrado a mano con hasta tres carreras (RF-06).
 > - **Una sola carga** desde el archivo DEMRE (una fila por postulación) crea o sobrescribe a los postulantes y sus postulaciones. Solo se conservan las columnas necesarias (RF-08).
 > - **Celular obligatorio y teléfono opcional** en todas las vías (RF-06).
+> - La ventana **Postulaciones** de la bandeja muestra los datos reales: para un DEMRE, tipo, estado, puntaje y lugar; para una matrícula especial, solo sus carreras (RF-17). Los datos de demostración incluyen ambas modalidades.
 > - Nadie cambia las carreras de un postulante DEMRE. En el QR, un DEMRE puede corregir de inmediato sus nombres, apellidos, teléfonos y correo (RF-10).
 >
 > **Cambios v0.12 (QR directo a Admisión):**
@@ -518,6 +519,10 @@ Cierre manual:
 **RF-17 — Bandeja por fase.** Cada responsable ve, para las fases que tiene asignadas:
 - **En espera de atención:** los postulantes `EN_ESPERA` en sus fases, ordenados por llegada a la fila (`en_espera_desde`). Para cada uno se muestran el número de atención, el nombre, la fase de la que viene y el **tiempo que lleva esperando**.
 - **En atención:** los postulantes `EN_ATENCION` en sus fases, con quién los atiende y desde qué hora.
+- **Postulaciones:** en *"En espera de atención"* y *"En atención"*, un ícono de información junto al nombre abre una ventana con las carreras a las que postuló, en orden de preferencia (sin JavaScript, abre una página). Solo la ven los responsables de la fase en que está el postulante.
+  - **DEMRE:** Preferencia (la de su postulación nacional), Código, Carrera, Tipo de postulación, Estado (24 = *Seleccionado/a*, 25 = *En lista de espera*; otro código se muestra como *"Código n"*), Puntaje ponderado y Lugar en la lista.
+  - **Matrícula especial:** Preferencia, Código y Carrera, con la nota de que no tiene postulación DEMRE.
+  - Son datos de solo lectura: este sistema monitorea la matrícula y no cambia el estado de las postulaciones.
 - **Próximos:** los postulantes cuya fase siguiente es una de sus fases, para anticipar la demanda.
 - Acciones directas: *"Llamar"*, *"Atender"*, *"Finalizar y derivar"* y *"Abandonó"*. Para los postulantes en un flujo alternativo, la bandeja muestra el nombre del flujo y, en su fase final, *"Finalizar"* se reemplaza por *"Cerrar matrícula manualmente"* (RF-29).
 - **Módulo y llamados (RF-30):** arriba de la bandeja, el campo *"Mi módulo"* permite indicar el módulo donde atiende el usuario. En la lista de espera, cada postulante llamado muestra *"Llamado n de 3"*, con el módulo, quién lo llamó y la hora, o *"No se presentó · 3 llamados"* cuando se agotaron los avisos. Según el caso, se ofrecen *"Llamar"*, *"Volver a llamar"* (si lo llamó el mismo usuario o el llamado quedó sin respuesta) y *"Cancelar llamado"*.
@@ -1547,7 +1552,7 @@ La guía paso a paso está en `docs/INSTALACION.md`. `docs/DESPLIEGUE_PROMPT.md`
 
 ### 15.5 Datos de demostración
 
-- `flask datos-demo` crea el proceso activo **"Matrícula DEMO"** (código `DEMO`), con sus fases, un flujo alternativo, usuarios de prueba por rol (`demo.<rol>@unach.cl`, con contraseña temporal que se muestra en la consola) y unos 30 postulantes en distintos estados. Usa los mismos servicios que la aplicación, así que todo queda auditado. Los postulantes usan el dominio reservado `example.com` y no se envían correos reales: aparecen en *Reportes › Correos fallidos*.
+- `flask datos-demo` crea el proceso activo **"Matrícula DEMO"** (código `DEMO`), con sus fases, un flujo alternativo, usuarios de prueba por rol (`demo.<rol>@unach.cl`, con contraseña temporal que se muestra en la consola) y 30 postulantes en distintos estados: 20 llegan en un archivo DEMRE sintético (una carga masiva, con postulaciones de prueba) y 10 son matrícula especial. Usa los mismos servicios que la aplicación, así que todo queda auditado. Los postulantes usan el dominio reservado `example.com` y no se envían correos reales: aparecen en *Reportes › Correos fallidos*.
 - `scripts/demo_recorrido.py` arma, con el mismo código `DEMO`, el proceso "Matrícula 2027 (DEMO)" con **10 casos** que recorren los tres flujos: unos terminados, para mostrar el historial y los reportes, y otros detenidos justo antes de la acción que se muestra en vivo. Sus postulantes usan códigos DEMRE, así que el catálogo oficial de carreras debe estar importado antes (RF-25). `docs/Guia_Demostracion_WorkFlow.docx` es la guía para recorrerlos.
 - Ambos se niegan a correr si ya hay un proceso activo o expedientes, para no mezclarse con datos reales.
 - `flask datos-demo --eliminar` borra el proceso `DEMO` con sus expedientes y los postulantes de demostración, y desactiva a los usuarios de prueba. Sirve para ambos.

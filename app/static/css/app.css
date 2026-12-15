@@ -751,7 +751,7 @@ details summary { cursor: pointer; color: var(--primario); }
 .postulante-celda .ico-info:hover { border-color: var(--primario); background: var(--primario-suave); }
 .postulante-celda .ico-info[aria-label]::after { right: auto; left: 0; }
 .dialogo {
-  width: min(46rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); padding: 1.1rem 1.25rem 1.25rem;
+  width: min(58rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); padding: 1.1rem 1.25rem 1.25rem;
   border: 1px solid var(--borde); border-radius: var(--radio); background: var(--superficie); color: var(--texto);
   box-shadow: var(--sombra-alta);
 }
@@ -762,6 +762,7 @@ details summary { cursor: pointer; color: var(--primario); }
 .dialogo .ico[aria-label]::after { display: none; }
 .tabla-postulaciones td.numero-fila { width: 1%; text-align: center; }
 .tabla-postulaciones .insignia { white-space: nowrap; }
+.tabla-postulaciones .celda-numero { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* Postulante DEMRE: carreras de solo lectura y corrección opcional de datos en el QR */
 .lista-carreras { margin: .25rem 0 .5rem; padding-left: 1.4rem; }

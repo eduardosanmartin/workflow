@@ -29,6 +29,14 @@ def test_crea_un_proceso_completo_sin_enviar_correos(admin, monkeypatch):
     assert enviados == []  # ningún correo salió, aunque hubiera SMTP
     assert all(e.estado == "ERROR" for e in m.EnvioCorreo.select())
     assert m.Postulante.select().where(~m.Postulante.correo_personal.endswith("@example.com")).count() == 0
+    # 20 de 30 vienen del archivo DEMRE con sus postulaciones; el resto es matrícula especial
+    modalidades = [p.modalidad for p in m.Postulante.select()]
+    assert modalidades.count("DEMRE") == 20 and modalidades.count("ESPECIAL") == 10
+    demre = m.Postulacion.select().join(m.Postulante).where(m.Postulante.modalidad == "DEMRE")
+    assert all(p.estado in (24, 25) and p.puntaje_ponderado and p.lugar_en_lista for p in demre)
+    especiales = m.Postulacion.select().join(m.Postulante).where(m.Postulante.modalidad == "ESPECIAL")
+    assert especiales.count() >= 10 and all(p.estado is None for p in especiales)
+    assert m.CargaMasiva.select().count() == 1
 
 
 def test_se_niega_en_un_ambiente_con_datos(admin):

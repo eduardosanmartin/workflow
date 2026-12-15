@@ -1,4 +1,4 @@
-"""Ventana «Postulaciones» de la bandeja (RF-17), con datos sintéticos por ahora."""
+"""Ventana «Postulaciones» de la bandeja (RF-17): carreras a las que postuló, DEMRE o especial."""
 
 from app import models as m
 from app.services import postulaciones
@@ -7,27 +7,38 @@ from tests.test_bandeja import iniciar, version
 from tests.test_bandeja_pantallas import admin, app, de_fase, expediente_en_becas, proceso, staff  # noqa: F401
 
 
-def test_sinteticas_respetan_preferencias_y_son_estables(app, admin, proceso):
-    with app.app_context():
-        expediente = iniciar(admin, consultas=["BEC"], carrera1="KIN", carrera2="ENF")
-        postulante = m.Postulante.get_by_id(expediente.postulante_id)
-        filas = postulaciones.de_postulante(postulante)
-        assert [f["preferencia"] for f in filas] == [1, 2]
-        assert [f["codigo"] for f in filas] == ["KIN", "ENF"]
-        assert all(f["estado"] in (24, 25) and f["estado_texto"] == postulaciones.ESTADOS[f["estado"]] for f in filas)
-        assert all(f["tipo_postulacion"] and f["nombre_carrera"] for f in filas)
-        assert postulaciones.de_postulante(postulante) == filas
+def demre(postulante):
+    """Convierte al postulante en DEMRE con dos postulaciones (preferencias nacionales 4 y 6)."""
+    m.Postulante.update(modalidad="DEMRE").where(m.Postulante.id == postulante.id).execute()
+    m.Postulacion.delete().where(m.Postulacion.postulante == postulante.id).execute()
+    for orden, preferencia, codigo, estado, puntaje, lugar in ((2, 6, "ENF", 25, None, 18), (1, 4, "KIN", 24, "712.35", 3)):
+        m.Postulacion.create(postulante=postulante.id, orden=orden, preferencia=preferencia, estado=estado,
+                             tipo_postulacion="REGULAR", puntaje_ponderado=puntaje, lugar_en_lista=lugar,
+                             carrera=m.Carrera.get(m.Carrera.codigo == codigo))
+    return m.Postulante.get_by_id(postulante.id)
 
 
-def test_sin_carreras_registradas_usa_el_catalogo(app, admin, proceso):
+def test_demre_trae_los_datos_del_archivo_en_orden_de_preferencia(app, admin, proceso):
     with app.app_context():
         expediente = iniciar(admin, consultas=["BEC"])
-        postulante = m.Postulante.get_by_id(expediente.postulante_id)
-        m.Postulacion.delete().where(m.Postulacion.postulante == postulante.id).execute()
+        postulante = demre(m.Postulante.get_by_id(expediente.postulante_id))
         filas = postulaciones.de_postulante(postulante)
-        assert 1 <= len(filas) <= 4
-        assert [f["preferencia"] for f in filas] == list(range(1, len(filas) + 1))
-        assert len({f["codigo"] for f in filas}) == len(filas)
+    assert [(f["preferencia"], f["codigo"], f["estado_texto"]) for f in filas] == [
+        (4, "KIN", "Seleccionado/a"), (6, "ENF", "En lista de espera")]
+    assert (filas[0]["puntaje"], filas[0]["lugar_en_lista"], filas[0]["tipo_postulacion"]) == ("712,35", 3, "REGULAR")
+    assert (filas[1]["puntaje"], filas[1]["lugar_en_lista"]) == ("—", 18)
+
+
+def test_especial_solo_tiene_sus_carreras(app, admin, proceso):
+    with app.app_context():
+        expediente = iniciar(admin, consultas=["BEC"], carrera1="KIN", carrera2="ENF")
+        filas = postulaciones.de_postulante(m.Postulante.get_by_id(expediente.postulante_id))
+    assert [(f["preferencia"], f["codigo"]) for f in filas] == [(1, "KIN"), (2, "ENF")]
+    assert all(f["estado"] is None and f["estado_texto"] == "—" and f["tipo_postulacion"] == "—" for f in filas)
+
+
+def test_estado_desconocido_muestra_su_codigo():
+    assert postulaciones.estado_texto(30) == "Código 30" and postulaciones.estado_texto(24) == "Seleccionado/a"
 
 
 def test_icono_en_espera_y_en_atencion_pero_no_en_proximos(app, admin, proceso):
@@ -52,10 +63,23 @@ def test_ventana_parcial_y_pagina(app, admin, proceso):
     parcial = becas.get(f"/bandeja/{expediente.id}/postulaciones?parcial=1")
     html = texto(parcial)
     assert parcial.status_code == 200 and "<html" not in html
-    assert "Preferencia" in html and "Tipo de postulación" in html and "ENF" in html
+    assert "Preferencia" in html and "ENF" in html and "Matrícula especial" in html
+    assert "Tipo de postulación" not in html and "Puntaje ponderado" not in html
     assert parcial.headers["Cache-Control"] == "no-store"
     pagina = texto(becas.get(f"/bandeja/{expediente.id}/postulaciones"))
     assert "Postulaciones de Juan Andrés Pérez Soto" in pagina and "Volver a la bandeja" in pagina
+
+
+def test_ventana_de_un_demre(app, admin, proceso):
+    expediente = expediente_en_becas(app, admin)
+    with app.app_context():
+        demre(m.Postulante.get_by_id(expediente.postulante_id))
+    becas = de_fase(app, proceso, "BEC")
+    html = texto(becas.get(f"/bandeja/{expediente.id}/postulaciones?parcial=1"))
+    for texto_esperado in ("Tipo de postulación", "Puntaje ponderado", "Lugar en la lista", "REGULAR", "712,35",
+                           "Seleccionado/a", "En lista de espera", "Postulación DEMRE"):
+        assert texto_esperado in html
+    assert html.index("Kinesiología") < html.index("Enfermería") and "sintéticos" not in html
 
 
 def test_responsable_de_otra_fase_no_puede_verla(app, admin, proceso):

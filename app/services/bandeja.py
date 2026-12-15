@@ -227,6 +227,7 @@ def postulaciones(expediente_id, usuario) -> dict:
         "expediente": expediente,
         "numero": numero_visible(m.Proceso.get_by_id(expediente.proceso_id), expediente.numero_atencion),
         "nombre": f"{postulante.nombres} {postulante.apellidos}",
+        "demre": postulante.modalidad == "DEMRE",
         "postulaciones": postulaciones_srv.de_postulante(postulante),
     }
 

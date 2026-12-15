@@ -396,37 +396,53 @@ def importar(token, usuario):
                                    "Revise la vista previa e importe de nuevo.", 409) from None
 
 
+def importar_contenido(contenido: bytes, nombre_archivo: str, usuario):
+    """Importa un archivo de una vez, sin vista previa ni carga pendiente en disco (datos de demostración).
+    Devuelve la CargaMasiva."""
+    _exigir_permiso(usuario)
+    filas = archivos.leer_tabla(contenido, nombre_archivo, OBLIGATORIAS)
+    filas = [[numero, {c: fila.get(c, "") for c in COLUMNAS}] for numero, fila in filas]
+    with db.atomic():
+        return _importar_filas(filas, os.path.basename(nombre_archivo)[:255], usuario)[0]
+
+
 def _importar(token, usuario):
     with db.atomic():
         pendiente = _leer(token, usuario)
         if "filas" not in pendiente:
             raise wf.ReglaVioladaError("Esta carga ya fue importada", 409)
-        # Bloquea las cargas concurrentes para que dos importaciones no creen el mismo RUT
-        db.execute_sql("LOCK TABLE carga_masiva IN SHARE ROW EXCLUSIVE MODE")
-        analisis = _analizar(pendiente["filas"])
-        codigos = {c.codigo: c.id for c in m.Carrera.select()}
-        carga = m.CargaMasiva.create(usuario=usuario.id, nombre_archivo=pendiente["archivo"],
-                                     politica_existentes="SOBRESCRIBIR", total_filas=analisis["total"],
-                                     con_error=len(analisis["errores"]))
-        _crear_nuevos(analisis["nuevos"], carga, eliminar_en_para_carga(), codigos)
-        carga.creados = len(analisis["nuevos"])
-        ediciones = _sobrescribir(analisis["existentes"], codigos)
-        carga.actualizados = len(ediciones)
-        carga.omitidos = len(analisis["existentes"]) - len(ediciones)
-        auditoria.registrar_lote("EDITAR_POSTULANTE", "postulante",
-                                 [(pid, antes, {**despues, "carga_id": carga.id}) for pid, antes, despues in ediciones],
-                                 usuario=usuario)
-        carga.save()
-        auditoria.registrar("CARGA_MASIVA", "carga_masiva", carga.id, usuario=usuario, nuevo={
-            "archivo": carga.nombre_archivo, "formato": "DEMRE", "total_filas": carga.total_filas,
-            "postulaciones": analisis["postulaciones"], "creados": carga.creados,
-            "actualizados": carga.actualizados, "sin_cambios": carga.omitidos, "filas_con_error": carga.con_error,
-        })
+        carga, analisis = _importar_filas(pendiente["filas"], pendiente["archivo"], usuario)
         # Ya no se conservan las filas: solo el detalle de errores, para descargarlo
         _guardar(token, {"usuario_id": usuario.id, "archivo": pendiente["archivo"], "creado": pendiente["creado"],
                          "carga_id": carga.id, "errores": analisis["errores"],
                          "postulaciones": analisis["postulaciones"]})
     return carga
+
+
+def _importar_filas(filas, nombre_archivo, usuario) -> tuple:
+    """(CargaMasiva, análisis). Debe correr dentro de una transacción."""
+    # Bloquea las cargas concurrentes para que dos importaciones no creen el mismo RUT
+    db.execute_sql("LOCK TABLE carga_masiva IN SHARE ROW EXCLUSIVE MODE")
+    analisis = _analizar(filas)
+    codigos = {c.codigo: c.id for c in m.Carrera.select()}
+    carga = m.CargaMasiva.create(usuario=usuario.id, nombre_archivo=nombre_archivo,
+                                 politica_existentes="SOBRESCRIBIR", total_filas=analisis["total"],
+                                 con_error=len(analisis["errores"]))
+    _crear_nuevos(analisis["nuevos"], carga, eliminar_en_para_carga(), codigos)
+    carga.creados = len(analisis["nuevos"])
+    ediciones = _sobrescribir(analisis["existentes"], codigos)
+    carga.actualizados = len(ediciones)
+    carga.omitidos = len(analisis["existentes"]) - len(ediciones)
+    auditoria.registrar_lote("EDITAR_POSTULANTE", "postulante",
+                             [(pid, antes, {**despues, "carga_id": carga.id}) for pid, antes, despues in ediciones],
+                             usuario=usuario)
+    carga.save()
+    auditoria.registrar("CARGA_MASIVA", "carga_masiva", carga.id, usuario=usuario, nuevo={
+        "archivo": carga.nombre_archivo, "formato": "DEMRE", "total_filas": carga.total_filas,
+        "postulaciones": analisis["postulaciones"], "creados": carga.creados,
+        "actualizados": carga.actualizados, "sin_cambios": carga.omitidos, "filas_con_error": carga.con_error,
+    })
+    return carga, analisis
 
 
 def resultado(token, usuario) -> dict:
