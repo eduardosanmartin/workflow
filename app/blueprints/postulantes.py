@@ -9,7 +9,7 @@ from app import models as m
 from app.services import carga_masiva as cm
 from app.services import inicio, registro
 from app.services import workflow as wf
-from app.services.inicio import DatosInvalidosError, datos_de, opciones_de_carrera
+from app.services.inicio import DatosInvalidosError, carreras_de, datos_de, es_demre, opciones_de_carrera
 from app.services.postulantes import CAMPOS_EDITABLES, CARRERAS
 
 bp = Blueprint("postulantes", __name__, url_prefix="/postulantes")
@@ -72,7 +72,8 @@ def _postulante(postulante_id):
 def _editar(postulante, datos, errores=None, codigo=200):
     actuales = datos_de(postulante)
     return render_template("postulantes/editar.html", postulante=postulante, datos=datos, errores=errores or {},
-                           carreras=opciones_de_carrera([actuales[c] for c in CARRERAS])), codigo
+                           carreras=opciones_de_carrera([actuales[c] for c in CARRERAS]),
+                           demre=es_demre(postulante), carreras_postulante=carreras_de(postulante)), codigo
 
 
 @bp.get("/<int:postulante_id>/editar")

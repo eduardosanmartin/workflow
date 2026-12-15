@@ -42,7 +42,7 @@ def datos(caso):
     usuario = nombres.lower().translate(str.maketrans("áéíóúñ", "aeioun"))
     return {
         "rut": f"{cuerpo}-{calcular_dv(cuerpo)}", "nombres": nombres, "apellidos": apellidos,
-        "telefono": f"+5699{caso:03d}{cuerpo[-4:]}",
+        "celular": f"+5699{caso:03d}{cuerpo[-4:]}",
         "correo_personal": f"{usuario}.caso{caso}@{demo.DOMINIO_POSTULANTES}",
         "carrera1": carreras[0], "carrera2": carreras[1] if len(carreras) > 1 else "",
         "carrera3": carreras[2] if len(carreras) > 2 else "",

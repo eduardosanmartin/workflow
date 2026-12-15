@@ -33,6 +33,7 @@ from app import models as m
 from app.db import db
 from app.services import archivos, auditoria
 from app.services import workflow as wf
+from app.services.postulantes import normalizar_telefono
 from app.services.registro import eliminar_en_para_carga, puede_editar
 from app.services.rut import RutInvalido, normalizar
 
@@ -131,22 +132,6 @@ def _texto(valor) -> str:
     return " ".join(str(valor or "").split())
 
 
-def telefono(valor):
-    """Normaliza un teléfono: los 9 dígitos chilenos pasan a +56…; vacío → None.
-    Lanza ValueError si no tiene entre 8 y 15 dígitos."""
-    crudo = re.sub(r"[\s\-().]", "", str(valor or ""))
-    if not crudo:
-        return None
-    if not re.fullmatch(r"\+?\d{8,15}", crudo):
-        raise ValueError
-    digitos = crudo.lstrip("+")
-    if len(digitos) == 9:
-        return f"+56{digitos}"
-    if len(digitos) == 11 and digitos.startswith("56"):
-        return f"+{digitos}"
-    return crudo
-
-
 def _decimal(valor):
     texto = _texto(valor).replace(",", ".")
     if not texto:
@@ -181,7 +166,7 @@ def _leer_fila(fila, activas) -> tuple:
     for campo, columna, etiqueta in (("celular", "numero_de_celular", "El celular"),
                                      ("telefono", "nro_de_telefono", "El teléfono")):
         try:
-            personales[campo] = telefono(fila.get(columna))
+            personales[campo] = normalizar_telefono(fila.get(columna))
         except ValueError:
             motivos.append(f"{etiqueta} debe tener entre 8 y 15 dígitos")
     if not personales["celular"] and not any("celular" in mot for mot in motivos):

@@ -6,10 +6,7 @@ from peewee import JOIN
 from app import models as m
 from app.services import bandeja, correo, recorridos, tiempo
 from app.services import workflow as wf
-from app.services.inicio import (
-    buscar_postulante, consultas_numeradas, datos_de, nombres_de_carrera, normalizar_rut, numero_visible,
-)
-from app.services.postulantes import CARRERAS
+from app.services.inicio import buscar_postulante, carreras_de, consultas_numeradas, normalizar_rut, numero_visible
 
 ESTADO_ATENCION = {
     wf.PLANIFICADA: "Planificada", wf.EN_ESPERA: "En espera", wf.EN_ATENCION: "En atención",
@@ -44,12 +41,11 @@ def ver(postulante_id, usuario, ahora=None) -> dict:
     postulante = m.Postulante.get_or_none(m.Postulante.id == postulante_id)
     if postulante is None:
         raise wf.ReglaVioladaError("El postulante no existe", 404)
-    datos = datos_de(postulante)
     expedientes = (m.Expediente.select().where(m.Expediente.postulante == postulante.id)
                    .order_by(m.Expediente.creado_en.desc()))
     return {
         "postulante": postulante,
-        "carreras": nombres_de_carrera([datos[campo] for campo in CARRERAS]),
+        "carreras": carreras_de(postulante),
         "expedientes": [_vista_expediente(e, usuario, ahora) for e in expedientes],
     }
 

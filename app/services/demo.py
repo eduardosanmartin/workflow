@@ -59,7 +59,7 @@ def _datos(i, carreras):
     elegidas = random.sample(carreras, k=min(len(carreras), 1 + i % 3))
     return {
         "rut": f"{cuerpo}-{calcular_dv(cuerpo)}", "nombres": nombres, "apellidos": apellidos,
-        "telefono": f"+569{40000000 + i * 1234567 % 50000000:08d}",
+        "celular": f"+569{40000000 + i * 1234567 % 50000000:08d}",
         "correo_personal": f"{usuario}.{i}@{DOMINIO_POSTULANTES}",
         "carrera1": elegidas[0], "carrera2": elegidas[1] if len(elegidas) > 1 else "",
         "carrera3": elegidas[2] if len(elegidas) > 2 else "",

@@ -69,7 +69,7 @@ def test_agrupa_por_rut_y_ordena_por_preferencia(admin):
     [existente] = previa["existentes"]
     cambios = existente["cambios"]
     assert cambios["nombres"] == ("Juan Andrés", "JUAN") and cambios["modalidad"] == ("ESPECIAL", "DEMRE")
-    assert cambios["celular"] == (None, "+56912345678") and cambios["telefono"] == ("+56912345678", None)
+    assert "celular" not in cambios and "telefono" not in cambios  # el mismo celular, sin teléfono fijo
     assert cambios["postulaciones"][1] == ["2: PSI · REGULAR · 24 · 712.35 · lugar 4"]
 
 
@@ -208,7 +208,7 @@ def test_existente_se_sobrescribe_y_pasa_a_demre(admin):
     juan = m.Postulante.get()
     assert (carga.actualizados, carga.omitidos) == (1, 0)
     assert (juan.nombres, juan.apellidos, juan.modalidad) == ("JUAN", "PÉREZ SOTO", "DEMRE")
-    assert (juan.celular, juan.telefono) == ("+56912345678", None)
+    assert (juan.celular, juan.telefono) == ("+56912345678", None)  # sin cambios: venía igual
     assert carreras(juan) == [(1, 2, "PSI", 24)]
     edicion = auditorias("EDITAR_POSTULANTE")[0]
     assert edicion.valor_anterior["modalidad"] == "ESPECIAL" and edicion.valor_nuevo["carga_id"] == carga.id

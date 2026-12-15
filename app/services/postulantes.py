@@ -7,13 +7,14 @@ import re
 
 from app.services.rut import RutInvalido, normalizar
 
-OBLIGATORIOS = ("rut", "nombres", "apellidos", "telefono", "correo_personal", "carrera1")
-CAMPOS_EDITABLES = ("nombres", "apellidos", "telefono", "correo_personal", "carrera1", "carrera2", "carrera3")
+OBLIGATORIOS = ("rut", "nombres", "apellidos", "celular", "correo_personal", "carrera1")
+PERSONALES = ("nombres", "apellidos", "celular", "telefono", "correo_personal")
 CARRERAS = ("carrera1", "carrera2", "carrera3")
+CAMPOS_EDITABLES = PERSONALES + CARRERAS
 
 _MAX_NOMBRE = 100
 _TELEFONO = re.compile(r"^\+?\d{8,15}$")
-_SEPARADORES_TELEFONO = re.compile(r"[\s\-]")
+_SEPARADORES_TELEFONO = re.compile(r"[\s\-().]")
 _CORREO = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _ESPACIOS = re.compile(r"\s+")
 
@@ -24,11 +25,29 @@ def _texto(valor):
     return _ESPACIOS.sub(" ", str(valor)).strip()
 
 
-def validar_postulante(datos: dict, carreras_activas: set) -> tuple[dict, dict]:
+def normalizar_telefono(valor):
+    """Teléfono sin separadores; los 9 dígitos chilenos pasan a +56… Vacío → None.
+    Lanza ValueError si no tiene entre 8 y 15 dígitos (con + opcional)."""
+    crudo = _SEPARADORES_TELEFONO.sub("", _texto(valor))
+    if not crudo:
+        return None
+    if not _TELEFONO.match(crudo):
+        raise ValueError
+    digitos = crudo.lstrip("+")
+    if len(digitos) == 9:
+        return f"+56{digitos}"
+    if len(digitos) == 11 and digitos.startswith("56"):
+        return f"+{digitos}"
+    return crudo
+
+
+def validar_postulante(datos: dict, carreras_activas: set, con_carreras=True) -> tuple[dict, dict]:
     """Valida y normaliza los datos de RF-06.
 
     Devuelve (limpios, errores). `errores` mapea cada campo con problemas a su motivo.
-    `carreras_activas` es el conjunto de códigos de carrera aceptados.
+    `carreras_activas` es el conjunto de códigos de carrera aceptados. Sin `con_carreras`
+    (postulante DEMRE, cuyas carreras vienen del archivo y no se cambian) no se validan ni se
+    devuelven las carreras.
     """
     limpios: dict = {}
     errores: dict = {}
@@ -51,13 +70,16 @@ def validar_postulante(datos: dict, carreras_activas: set) -> tuple[dict, dict]:
         else:
             limpios[campo] = valor
 
-    telefono = _SEPARADORES_TELEFONO.sub("", _texto(datos.get("telefono")))
-    if not telefono:
-        errores["telefono"] = "El teléfono es obligatorio"
-    elif not _TELEFONO.match(telefono):
-        errores["telefono"] = "El teléfono debe tener entre 8 y 15 dígitos, con + opcional"
-    else:
-        limpios["telefono"] = telefono
+    for campo, etiqueta, obligatorio in (("celular", "El celular", True), ("telefono", "El teléfono", False)):
+        try:
+            valor = normalizar_telefono(datos.get(campo))
+        except ValueError:
+            errores[campo] = f"{etiqueta} debe tener entre 8 y 15 dígitos, con + opcional"
+            continue
+        if valor is None and obligatorio:
+            errores[campo] = f"{etiqueta} es obligatorio"
+        else:
+            limpios[campo] = valor
 
     correo = _texto(datos.get("correo_personal")).lower()
     if not correo:
@@ -67,7 +89,8 @@ def validar_postulante(datos: dict, carreras_activas: set) -> tuple[dict, dict]:
     else:
         limpios["correo_personal"] = correo
 
-    _validar_carreras(datos, carreras_activas, limpios, errores)
+    if con_carreras:
+        _validar_carreras(datos, carreras_activas, limpios, errores)
     return limpios, errores
 
 
@@ -92,8 +115,10 @@ def _validar_carreras(datos, carreras_activas, limpios, errores):
 
 
 def campos_pendientes(datos: dict) -> list[str]:
-    """Campos que el postulante aún debe completar: obligatorios vacíos y carreras opcionales faltantes."""
-    return [campo for campo in CAMPOS_EDITABLES if not _texto(datos.get(campo))]
+    """Campos que el postulante aún puede completar: los vacíos, obligatorios u opcionales. Un
+    postulante DEMRE no completa carreras: vienen de su postulación."""
+    campos = PERSONALES if datos.get("modalidad") == "DEMRE" else CAMPOS_EDITABLES
+    return [campo for campo in campos if not _texto(datos.get(campo))]
 
 
 def enmascarar_nombre(valor):
@@ -119,10 +144,11 @@ def enmascarar_correo(valor):
 
 
 def enmascarar(datos: dict) -> dict:
-    """Copia de los datos del postulante con nombres, teléfono y correo enmascarados (RF-10)."""
+    """Copia de los datos del postulante con nombres, teléfonos y correo enmascarados (RF-10)."""
     resultado = dict(datos)
     resultado["nombres"] = enmascarar_nombre(datos.get("nombres"))
     resultado["apellidos"] = enmascarar_nombre(datos.get("apellidos"))
+    resultado["celular"] = enmascarar_telefono(datos.get("celular"))
     resultado["telefono"] = enmascarar_telefono(datos.get("telefono"))
     resultado["correo_personal"] = enmascarar_correo(datos.get("correo_personal"))
     return resultado

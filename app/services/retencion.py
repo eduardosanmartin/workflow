@@ -17,7 +17,7 @@ from app.services import auditoria, tiempo
 from app.services import workflow as wf
 
 # Claves con datos personales que se quitan de valor_anterior y valor_nuevo
-CLAVES_PERSONALES = {"rut", "nombres", "apellidos", "telefono", "correo_personal", "destinatario", "correo"}
+CLAVES_PERSONALES = {"rut", "nombres", "apellidos", "telefono", "celular", "correo_personal", "destinatario", "correo"}
 _CORREO = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
 _RUT = re.compile(r"\b\d{1,2}\.?\d{3}\.?\d{3}-[\dkK]\b")
 ELIMINADO = "[eliminado]"

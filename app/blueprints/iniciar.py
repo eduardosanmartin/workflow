@@ -32,11 +32,15 @@ def _sin_cache(respuesta):
 
 def _formulario(datos, errores=None, ruta=None, existe=False):
     estructura = recorridos.estructura_del_proceso(g.proceso.id)
+    postulante = inicio.buscar_postulante(datos.get("rut")) if existe else None
+    if postulante is not None:
+        datos = {**datos, "modalidad": postulante.modalidad}
     nombres = {f.id: f.nombre for f in estructura.fases}
     return render_template(
         "iniciar/formulario.html",
         datos=datos, errores=errores or {}, ruta=ruta or {}, existe=existe,
         pendientes=campos_pendientes(datos) if existe else [],
+        demre=inicio.es_demre(postulante), carreras_postulante=inicio.carreras_de(postulante),
         carreras=inicio.opciones_de_carrera([datos.get(c) for c in CARRERAS]),
         consultas=[f for f in estructura.fases if f.tipo == wf.CONSULTA],
         flujos=inicio.opciones_de_flujo(estructura, nombres),

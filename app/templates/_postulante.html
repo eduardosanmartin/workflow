@@ -8,9 +8,11 @@
 <label for="{{ nombre }}">{{ texto }}{% if pendiente %} <span class="insignia insignia-borrador">Pendiente</span>{% endif %}</label>
 {% endmacro %}
 
-{% macro campo(nombre, texto, datos, errores, tipo="text", maximo=None, pendiente=False, autocompletar=None, modo=None) %}
+{% macro campo(nombre, texto, datos, errores, tipo="text", maximo=None, pendiente=False, autocompletar=None, modo=None,
+               requerido=True, ayuda=None) %}
 {{ etiqueta(nombre, texto, pendiente) }}
-<input id="{{ nombre }}" name="{{ nombre }}" type="{{ tipo }}" value="{{ datos.get(nombre) or '' }}" required
+<input id="{{ nombre }}" name="{{ nombre }}" type="{{ tipo }}" value="{{ datos.get(nombre) or '' }}"{% if requerido %} required{% endif %}
+       {% if ayuda %}placeholder="{{ ayuda }}"{% endif %}
        {% if maximo %}maxlength="{{ maximo }}"{% endif %}
        {% if autocompletar %}autocomplete="{{ autocompletar }}"{% endif %}
        {% if modo %}inputmode="{{ modo }}"{% endif %}
@@ -29,4 +31,14 @@
   {% endfor %}
 </select>
 {{ error(nombre, errores) }}
+{% endmacro %}
+
+{# Carreras de un postulante DEMRE: vienen de su postulación y no se modifican #}
+{% macro carreras_demre(lista) %}
+<fieldset>
+  <legend>Carreras a las que postuló (DEMRE)</legend>
+  {% if lista %}<ol class="lista-carreras">{% for nombre in lista %}<li>{{ nombre }}</li>{% endfor %}</ol>
+  {% else %}<p>—</p>{% endif %}
+  <small>Vienen de la postulación DEMRE y no se pueden modificar.</small>
+</fieldset>
 {% endmacro %}

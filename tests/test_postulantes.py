@@ -17,7 +17,7 @@ def datos_validos(**cambios):
         "rut": "12.345.678-5",
         "nombres": "Juan Andrés",
         "apellidos": "Pérez Soto",
-        "telefono": "+56 9 1234-5678",
+        "celular": "+56 9 1234-5678",
         "correo_personal": "Juan.Perez@Gmail.com",
         "carrera1": "enf",
         "carrera2": "",
@@ -35,7 +35,8 @@ class TestValidarPostulante:
             "rut": "12345678-5",
             "nombres": "Juan Andrés",
             "apellidos": "Pérez Soto",
-            "telefono": "+56912345678",
+            "celular": "+56912345678",
+            "telefono": None,
             "correo_personal": "juan.perez@gmail.com",
             "carrera1": "ENF",
             "carrera2": None,
@@ -47,7 +48,7 @@ class TestValidarPostulante:
         assert "rut" in errores
 
     @pytest.mark.parametrize(
-        "campo", ["rut", "nombres", "apellidos", "telefono", "correo_personal", "carrera1"]
+        "campo", ["rut", "nombres", "apellidos", "celular", "correo_personal", "carrera1"]
     )
     def test_campos_obligatorios(self, campo):
         _, errores = validar_postulante(datos_validos(**{campo: "  "}), CARRERAS)
@@ -67,21 +68,28 @@ class TestValidarPostulante:
         limpios, _ = validar_postulante(datos_validos(nombres="  Juan   Andrés "), CARRERAS)
         assert limpios["nombres"] == "Juan Andrés"
 
-    @pytest.mark.parametrize("telefono", ["1234567", "+5691234567890123", "+56 9 abcd 5678", "56-9-12"])
-    def test_telefono_invalido(self, telefono):
-        _, errores = validar_postulante(datos_validos(telefono=telefono), CARRERAS)
-        assert "telefono" in errores
+    @pytest.mark.parametrize("campo", ["celular", "telefono"])
+    @pytest.mark.parametrize("numero", ["1234567", "+5691234567890123", "+56 9 abcd 5678", "56-9-12",
+                                        "+56912345678, +56987654321"])
+    def test_telefonos_invalidos(self, campo, numero):
+        _, errores = validar_postulante(datos_validos(**{campo: numero}), CARRERAS)
+        assert campo in errores
 
-    @pytest.mark.parametrize("telefono", ["12345678", "912345678", "+56912345678", "56 9 1234 5678"])
-    def test_telefono_valido(self, telefono):
-        _, errores = validar_postulante(datos_validos(telefono=telefono), CARRERAS)
-        assert "telefono" not in errores
+    @pytest.mark.parametrize("numero, normalizado", [
+        ("12345678", "12345678"), ("912345678", "+56912345678"), ("+56912345678", "+56912345678"),
+        ("56 9 1234 5678", "+56912345678"), ("(45) 2123-456", "+56452123456"),
+    ])
+    def test_telefonos_validos_se_normalizan(self, numero, normalizado):
+        limpios, errores = validar_postulante(datos_validos(celular=numero, telefono=numero), CARRERAS)
+        assert errores == {} and limpios["celular"] == limpios["telefono"] == normalizado
 
-    def test_un_solo_telefono(self):
-        _, errores = validar_postulante(
-            datos_validos(telefono="+56912345678, +56987654321"), CARRERAS
-        )
-        assert "telefono" in errores
+    def test_telefono_es_opcional(self):
+        limpios, errores = validar_postulante(datos_validos(telefono=""), CARRERAS)
+        assert errores == {} and limpios["telefono"] is None
+
+    def test_sin_carreras_para_demre(self):
+        limpios, errores = validar_postulante(datos_validos(carrera1=""), CARRERAS, con_carreras=False)
+        assert errores == {} and "carrera1" not in limpios
 
     @pytest.mark.parametrize("correo", ["juan", "juan@", "@gmail.com", "juan@gmail", "ju an@gmail.com"])
     def test_correo_invalido(self, correo):
@@ -132,7 +140,8 @@ class TestEnmascarar:
             "rut": "12345678-5",
             "nombres": "Juan Andrés",
             "apellidos": "Pérez Soto",
-            "telefono": "+56912345678",
+            "celular": "+56912345678",
+            "telefono": "452123456",
             "correo_personal": "juan@gmail.com",
             "carrera1": "ENF",
             "carrera2": "KIN",
@@ -143,7 +152,8 @@ class TestEnmascarar:
             "rut": "12345678-5",
             "nombres": "Ju*** An***",
             "apellidos": "Pé*** So***",
-            "telefono": "+569 ****5678",
+            "celular": "+569 ****5678",
+            "telefono": "****3456",
             "correo_personal": "j***@gmail.com",
             "carrera1": "ENF",
             "carrera2": "KIN",
@@ -151,21 +161,27 @@ class TestEnmascarar:
         }
         # Ningún valor completo debe quedar en la respuesta.
         texto = str(resultado)
-        for valor in ("Juan", "Pérez", "12345678 ", "juan@gmail.com", "+56912345678"):
+        for valor in ("Juan", "Pérez", "12345678 ", "juan@gmail.com", "+56912345678", "452123456"):
             assert valor not in texto
 
 
 class TestCamposPendientes:
     def test_sin_pendientes(self):
         datos = {
-            "nombres": "Juan", "apellidos": "Pérez", "telefono": "+56912345678",
+            "nombres": "Juan", "apellidos": "Pérez", "celular": "+56912345678", "telefono": "+56452123456",
             "correo_personal": "j@x.cl", "carrera1": "ENF", "carrera2": "KIN", "carrera3": "PSI",
         }
         assert campos_pendientes(datos) == []
 
     def test_obligatorios_vacios_y_carreras_opcionales(self):
         datos = {
-            "nombres": "Juan", "apellidos": "", "telefono": None,
+            "nombres": "Juan", "apellidos": "", "celular": None, "telefono": None,
             "correo_personal": "j@x.cl", "carrera1": "ENF", "carrera2": None, "carrera3": None,
         }
-        assert campos_pendientes(datos) == ["apellidos", "telefono", "carrera2", "carrera3"]
+        assert campos_pendientes(datos) == ["apellidos", "celular", "telefono", "carrera2", "carrera3"]
+
+    def test_demre_no_completa_carreras(self):
+        datos = {"nombres": "Juan", "apellidos": "Pérez", "celular": "+56912345678", "telefono": None,
+                 "correo_personal": "j@x.cl", "carrera1": None, "carrera2": None, "carrera3": None,
+                 "modalidad": "DEMRE"}
+        assert campos_pendientes(datos) == ["telefono"]

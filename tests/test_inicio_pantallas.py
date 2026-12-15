@@ -94,11 +94,12 @@ def test_flujo_completo_rut_nuevo(staff, proceso):
 
 
 def test_rut_existente_muestra_datos_completos_y_pendientes(staff, proceso):
-    precargar(telefono=None)
+    precargar(celular=None)
     html = texto(staff.post("/iniciar/buscar", data={"rut": "12345678-5"}))
     assert "Postulante registrado" in html
     assert 'value="Juan Andrés"' in html and 'value="juan.perez@gmail.com"' in html
-    assert re.search(r'Teléfono <span class="insignia[^"]*">Pendiente', html)
+    assert re.search(r'Celular <span class="insignia[^"]*">Pendiente', html)
+    assert 'name="carrera1"' in html  # ESPECIAL: sus carreras se pueden corregir
 
 
 def test_rut_invalido(staff, proceso):
@@ -150,12 +151,12 @@ def test_qr_es_publico(publico, proceso):
 
 
 def test_qr_enmascarado_no_envia_los_datos_completos(publico, proceso):
-    precargar(telefono=None)
+    precargar(celular=None)
     html = texto(publico.post("/qr/rut", data={"rut": "12.345.678-5"}))
     assert "Ju*** An***" in html and "j***@gmail.com" in html and "Enfermería" in html
     for completo in ("Juan", "Andrés", "Pérez", "juan.perez"):
         assert completo not in html
-    assert 'name="telefono"' in html and 'name="nombres"' not in html  # solo pendientes
+    assert 'name="celular"' in html and 'name="nombres"' not in html  # solo pendientes
     assert "Becas" in html and "Finanzas" not in html  # solo temas con mostrar_en_qr
 
 
@@ -185,7 +186,7 @@ def test_qr_rut_nuevo_redirige_al_seguimiento(publico, proceso):
 
 def test_qr_errores_vuelven_al_formulario(publico, proceso):
     publico.post("/qr/rut", data={"rut": "12.345.678-5"})
-    respuesta = publico.post("/qr/iniciar", data=datos(telefono="123"))
+    respuesta = publico.post("/qr/iniciar", data=datos(celular="123"))
     assert respuesta.status_code == 422 and "entre 8 y 15 dígitos" in texto(respuesta)
     assert m.Expediente.select().count() == 0
 

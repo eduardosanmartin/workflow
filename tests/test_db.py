@@ -162,8 +162,8 @@ class TestPostulaciones:
         assert not m.Postulacion.select().where(m.Postulacion.postulante == postulante.id).exists()
 
     def test_la_migracion_copia_las_carreras_de_interes(self, base_de_pruebas, tmp_path):
-        """006 sobre una base con postulante_carrera: cada carrera pasa a postulación con orden y
-        preferencia iguales, y el postulante queda ESPECIAL."""
+        """006 y 007 sobre una base con postulante_carrera: cada carrera pasa a postulación con orden
+        y preferencia iguales, y el postulante queda ESPECIAL con su teléfono como celular."""
         conexion = migrate.conectar(TestConfig)
         try:
             with conexion, conexion.cursor() as cur:
@@ -177,8 +177,9 @@ class TestPostulaciones:
                     cur.execute(archivo.read_text(encoding="utf-8"))
                 cur.execute("SELECT orden, preferencia, carrera_id FROM postulacion ORDER BY orden")
                 assert cur.fetchall() == [(1, 1, 2), (2, 2, 1)]
-                cur.execute("SELECT modalidad, celular FROM postulante")
-                assert cur.fetchall() == [("ESPECIAL", None)]
+                # 007: el teléfono único de los ESPECIAL pasa a celular
+                cur.execute("SELECT modalidad, celular, telefono FROM postulante")
+                assert cur.fetchall() == [("ESPECIAL", "+56911112222", None)]
                 cur.execute("SELECT to_regclass('postulante_carrera')")
                 assert cur.fetchone() == (None,)
                 conexion.rollback()
