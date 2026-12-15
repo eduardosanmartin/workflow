@@ -57,6 +57,26 @@ def test_icono_en_espera_y_en_atencion_pero_no_en_proximos(app, admin, proceso):
     assert "No hay postulantes en espera" in html and enlace in html
 
 
+def test_columna_tipo_en_todas_las_tablas_de_la_bandeja(app, admin, proceso):
+    import re
+    with app.app_context():
+        especial = iniciar(admin, consultas=["BEC", "FIN"])
+        demre_ = iniciar(admin, cuerpo=11111111, consultas=["BEC", "FIN"])
+        demre(m.Postulante.get_by_id(demre_.postulante_id))
+    becas = de_fase(app, proceso, "BEC")
+    becas.post(f"/bandeja/{especial.id}/atender", data={"version": version(especial)})
+    html = texto(becas.get("/bandeja/"))
+    # En espera (DEMRE) y en atención (especial): la columna «Tipo» va entre el número y el postulante
+    assert html.count("<th>N°</th><th>Tipo</th><th>Postulante</th>") == 2
+    assert re.search(r'title="Postulación DEMRE"\s+aria-label="Postulación DEMRE">D</span>', html)
+    assert re.search(r'title="Matrícula especial"\s+aria-label="Matrícula especial">E</span>', html)
+    assert 'data-modalidad="DEMRE"' in html and 'data-modalidad="ESPECIAL"' in html
+    # Próximos (Finanzas): también tiene la columna
+    html = texto(de_fase(app, proceso, "FIN", email="fin@unach.cl").get("/bandeja/"))
+    assert "<th>N°</th><th>Tipo</th><th>Postulante</th><th>Ahora está en</th>" in html
+    assert ">D</span>" in html and ">E</span>" in html  # ambos pasarán luego por Finanzas
+
+
 def test_ventana_parcial_y_pagina(app, admin, proceso):
     expediente = expediente_en_becas(app, admin)
     becas = de_fase(app, proceso, "BEC")
@@ -65,6 +85,8 @@ def test_ventana_parcial_y_pagina(app, admin, proceso):
     assert parcial.status_code == 200 and "<html" not in html
     assert "Preferencia" in html and "ENF" in html and "Matrícula especial" in html
     assert "Tipo de postulación" not in html and "Puntaje ponderado" not in html
+    pagina = texto(becas.get(f"/bandeja/{expediente.id}/postulaciones"))
+    assert '<span class="etiqueta-modalidad">ESPECIAL</span>' in pagina
     assert parcial.headers["Cache-Control"] == "no-store"
     pagina = texto(becas.get(f"/bandeja/{expediente.id}/postulaciones"))
     assert "Postulaciones de Juan Andrés Pérez Soto" in pagina and "Volver a la bandeja" in pagina

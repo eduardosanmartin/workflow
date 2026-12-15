@@ -13,7 +13,11 @@
     var enlace = evento.target.closest ? evento.target.closest("a[data-postulaciones]") : null;
     if (!enlace) return;
     evento.preventDefault();
-    titulo.textContent = "Postulaciones de " + enlace.getAttribute("data-nombre");
+    titulo.textContent = "Postulaciones de " + enlace.getAttribute("data-nombre") + " ";
+    var etiqueta = document.createElement("span");  // DEMRE o ESPECIAL, destacada en azul
+    etiqueta.className = "etiqueta-modalidad";
+    etiqueta.textContent = enlace.getAttribute("data-modalidad");
+    titulo.appendChild(etiqueta);
     cuerpo.innerHTML = '<p class="nota">Cargando…</p>';
     dialogo.showModal();
     var url = enlace.getAttribute("href");

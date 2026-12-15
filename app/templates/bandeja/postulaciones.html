@@ -3,7 +3,7 @@
 {% block contenido %}
 <p class="miga"><a href="{{ volver }}">Bandeja</a> › Postulaciones</p>
 <section class="tarjeta">
-  <h1>Postulaciones de {{ nombre }}</h1>
+  <h1>Postulaciones de {{ nombre }} <span class="etiqueta-modalidad">{{ modalidad }}</span></h1>
   <p class="nota">N° de atención {{ numero }}. Carreras en el orden de preferencia que indicó.</p>
   {% include "bandeja/_postulaciones.html" %}
   <div class="acciones"><a href="{{ volver }}">Volver a la bandeja</a></div>

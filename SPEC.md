@@ -519,7 +519,8 @@ Cierre manual:
 **RF-17 — Bandeja por fase.** Cada responsable ve, para las fases que tiene asignadas:
 - **En espera de atención:** los postulantes `EN_ESPERA` en sus fases, ordenados por llegada a la fila (`en_espera_desde`). Para cada uno se muestran el número de atención, el nombre, la fase de la que viene y el **tiempo que lleva esperando**.
 - **En atención:** los postulantes `EN_ATENCION` en sus fases, con quién los atiende y desde qué hora.
-- **Postulaciones:** en *"En espera de atención"* y *"En atención"*, un ícono de información junto al nombre abre una ventana con las carreras a las que postuló, en orden de preferencia (sin JavaScript, abre una página). Solo la ven los responsables de la fase en que está el postulante.
+- **Tipo:** en las tres tablas, entre el número y el postulante, la columna *"Tipo"* muestra **D** (postulación DEMRE) o **E** (matrícula especial), en una insignia azul con el nombre completo al pasar el mouse.
+- **Postulaciones:** en *"En espera de atención"* y *"En atención"*, un ícono de información junto al nombre abre una ventana con las carreras a las que postuló, en orden de preferencia (sin JavaScript, abre una página). El título lleva, a la derecha del nombre, la etiqueta **DEMRE** o **ESPECIAL** destacada en azul. Solo la ven los responsables de la fase en que está el postulante.
   - **DEMRE:** Preferencia (la de su postulación nacional), Código, Carrera, Tipo de postulación, Estado (24 = *Seleccionado/a*, 25 = *En lista de espera*; otro código se muestra como *"Código n"*), Puntaje ponderado y Lugar en la lista.
   - **Matrícula especial:** Preferencia, Código y Carrera, con la nota de que no tiene postulación DEMRE.
   - Son datos de solo lectura: este sistema monitorea la matrícula y no cambia el estado de las postulaciones.

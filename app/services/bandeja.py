@@ -148,6 +148,7 @@ class _Contexto:
             "expediente_id": expediente.id,
             "numero": numero_visible(self.proceso, expediente.numero_atencion),
             "nombre": f"{postulante.nombres} {postulante.apellidos}",
+            "modalidad": postulante.modalidad,
             "fase": self._nombre_fase(atencion.fase_id),
             "estado": atencion.estado,
             "version": atencion.version,
@@ -227,6 +228,7 @@ def postulaciones(expediente_id, usuario) -> dict:
         "expediente": expediente,
         "numero": numero_visible(m.Proceso.get_by_id(expediente.proceso_id), expediente.numero_atencion),
         "nombre": f"{postulante.nombres} {postulante.apellidos}",
+        "modalidad": postulante.modalidad,
         "demre": postulante.modalidad == "DEMRE",
         "postulaciones": postulaciones_srv.de_postulante(postulante),
     }

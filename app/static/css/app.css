@@ -770,3 +770,12 @@ details summary { cursor: pointer; color: var(--primario); }
 .corregir-datos { margin-top: 1rem; padding: .75rem 1rem; border: 1px solid var(--borde); border-radius: var(--radio-chico); }
 .corregir-datos summary { font-weight: 650; }
 .corregir-datos[open] summary { margin-bottom: .5rem; }
+
+/* Modalidad del postulante (DEMRE o ESPECIAL): etiqueta del título de la ventana y columna «Tipo» de la bandeja */
+.etiqueta-modalidad {
+  display: inline-block; margin-left: .35rem; padding: .1rem .55rem; border-radius: 999px;
+  background: var(--primario); color: #fff; font-size: .8em; font-weight: 750; letter-spacing: .04em;
+  vertical-align: .1em; white-space: nowrap;
+}
+.insignia-modalidad { background: var(--primario); color: #fff; min-width: 1.6em; text-align: center; font-weight: 800; }
+.celda-tipo { width: 1%; text-align: center; }

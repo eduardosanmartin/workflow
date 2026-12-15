@@ -2,11 +2,17 @@
 {% import "_iconos.html" as ico with context %}
 {# `iconos` (ajuste del Administrador): acciones como íconos pequeños y filas compactas, o botones con texto #}
 {% set clase_tabla = 'tabla-bandeja compacta' if iconos else 'tabla-bandeja' %}
+{# Modalidad del postulante: D (postulación DEMRE) o E (matrícula especial) #}
+{% macro tipo(f) %}
+  {% set texto = 'Postulación DEMRE' if f.modalidad == 'DEMRE' else 'Matrícula especial' %}
+  <td data-etiqueta="Tipo" class="celda-tipo"><span class="insignia insignia-modalidad" title="{{ texto }}"
+      aria-label="{{ texto }}">{{ 'D' if f.modalidad == 'DEMRE' else 'E' }}</span></td>
+{% endmacro %}
 {% macro nombre(f, info=False) %}
   <div class="postulante-celda">
   <strong>{{ f.nombre }}</strong>
   {% if info %}<a class="ico ico-info" href="{{ url_for('bandeja.postulaciones', expediente_id=f.expediente_id, volver=volver) }}"
-     data-postulaciones data-nombre="{{ f.nombre }}" aria-label="Postulaciones" aria-haspopup="dialog">{{ ico.usar('info') }}</a>{% endif %}
+     data-postulaciones data-nombre="{{ f.nombre }}" data-modalidad="{{ f.modalidad }}" aria-label="Postulaciones" aria-haspopup="dialog">{{ ico.usar('info') }}</a>{% endif %}
   {% if f.flujo %}<span class="insignia insignia-flujo">{{ f.flujo }}</span>{% endif %}
   {% if f.ruta_propuesta %}{% set ruta = ('QR · ' if f.via_qr else '') ~ 'ruta propuesta: ' ~ f.ruta_propuesta|join(' → ') %}
   <small{% if iconos %} title="{{ ruta }}"{% endif %}>{{ ruta }}</small>{% endif %}
@@ -28,11 +34,12 @@
   {% if listas.en_espera %}
   <div class="tabla-desplazable">
   <table class="{{ clase_tabla }}">
-    <thead><tr><th>N°</th><th>Postulante</th>{% if varias_fases %}<th>Fase</th>{% endif %}<th>Viene de</th><th>Esperando</th><th><span class="oculto">Acciones</span></th></tr></thead>
+    <thead><tr><th>N°</th><th>Tipo</th><th>Postulante</th>{% if varias_fases %}<th>Fase</th>{% endif %}<th>Viene de</th><th>Esperando</th><th><span class="oculto">Acciones</span></th></tr></thead>
     <tbody>
     {% for f in listas.en_espera %}
     <tr>
       <td class="numero-fila">{{ f.numero }}</td>
+      {{ tipo(f) }}
       <td data-etiqueta="Postulante" class="celda-principal">{{ nombre(f, info=True) }}</td>
       {% if varias_fases %}<td data-etiqueta="Fase">{{ f.fase }}</td>{% endif %}
       <td data-etiqueta="Viene de">{{ f.viene_de or '—' }}</td>
@@ -105,11 +112,12 @@
   {% if listas.en_atencion %}
   <div class="tabla-desplazable">
   <table class="{{ clase_tabla }}">
-    <thead><tr><th>N°</th><th>Postulante</th>{% if varias_fases %}<th>Fase</th>{% endif %}<th>Atiende</th><th>Desde</th><th><span class="oculto">Acciones</span></th></tr></thead>
+    <thead><tr><th>N°</th><th>Tipo</th><th>Postulante</th>{% if varias_fases %}<th>Fase</th>{% endif %}<th>Atiende</th><th>Desde</th><th><span class="oculto">Acciones</span></th></tr></thead>
     <tbody>
     {% for f in listas.en_atencion %}
     <tr>
       <td class="numero-fila">{{ f.numero }}</td>
+      {{ tipo(f) }}
       <td data-etiqueta="Postulante" class="celda-principal">{{ nombre(f, info=True) }}</td>
       {% if varias_fases %}<td data-etiqueta="Fase">{{ f.fase }}</td>{% endif %}
       <td data-etiqueta="Atiende">{{ f.atendido_por or '—' }}</td>
@@ -130,11 +138,12 @@
   {% if listas.proximos %}
   <div class="tabla-desplazable">
   <table class="{{ clase_tabla }}">
-    <thead><tr><th>N°</th><th>Postulante</th><th>Ahora está en</th>{% if varias_fases %}<th>Llegará a</th>{% endif %}</tr></thead>
+    <thead><tr><th>N°</th><th>Tipo</th><th>Postulante</th><th>Ahora está en</th>{% if varias_fases %}<th>Llegará a</th>{% endif %}</tr></thead>
     <tbody>
     {% for f in listas.proximos %}
     <tr>
       <td class="numero-fila">{{ f.numero }}</td>
+      {{ tipo(f) }}
       <td data-etiqueta="Postulante" class="celda-principal">{{ nombre(f) }}</td>
       <td data-etiqueta="Ahora está en">{{ f.actual }}</td>
       {% if varias_fases %}<td data-etiqueta="Llegará a">{{ f.fase }}</td>{% endif %}
