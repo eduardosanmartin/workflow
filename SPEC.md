@@ -280,24 +280,43 @@ El caso de uso inicial es el **proceso de matrícula**. Aun así, el modelo debe
 - **Quién:** Administrador y Gestor siempre. Usuario de fase solo con el permiso `puede_registrar_postulantes` (RF-23).
 - **Edición** de postulantes ya registrados: Administrador y Gestor, en cualquier momento. Los responsables de "Recepción" también pueden corregir datos, pero solo durante el inicio de proceso (RF-09).
 
-**RF-08 — Carga masiva desde CSV o Excel.** El Administrador y el Gestor pueden precargar postulantes desde un archivo `.csv` o `.xlsx`, con las columnas de RF-06.
+**RF-08 — Carga de postulantes y postulaciones (archivo DEMRE).** El Administrador y el Gestor cargan el archivo de postulaciones de admisión (`.csv` o `.xlsx`). El archivo trae **una fila por postulación**: el RUT se repite tantas veces como carreras a las que postuló la persona. Una sola carga crea o actualiza a los postulantes y sus postulaciones.
+
+**Columnas que se conservan** (las demás se descartan al leer el archivo y no se guardan en ninguna parte, RNF-02):
+
+| Columna | Uso | Obligatoria |
+|---|---|---|
+| `NUMERO_DOCUMENTO` + `DV` | RUT del postulante | Sí |
+| `APELLIDO_1` + `APELLIDO_2` | Apellidos | `APELLIDO_1` |
+| `NOMBRES` | Nombres | Sí |
+| `NUMERO_DE_CELULAR` | Celular | Sí |
+| `NRO_DE_TELEFONO` | Teléfono | No |
+| `EMAIL` | Correo personal | Sí |
+| `PREFERENCIA` | Preferencia de la postulación (nacional, no correlativa) | Sí |
+| `CODIGO` | Código de la carrera; debe existir y estar activa en el catálogo (RF-25) | Sí |
+| `TIPO_POSTULACION` | Ej.: `REGULAR` | Sí |
+| `ESTADO_DE_LA_POSTULACION` | 24 = seleccionado/a, 25 = en lista de espera | Sí |
+| `PUNTAJE_PONDERADO` | Decimal con coma o punto | No |
+| `LUGAR_EN_LA_LISTA` | Entero | No |
 
 **Reglas del archivo:**
-- La primera fila contiene los encabezados. Los nombres de columna **no distinguen mayúsculas de minúsculas** y se ignoran los espacios al inicio y al final.
-- Los encabezados van **sin tildes**. Por compatibilidad, también se aceptan `telefonos_postulante` y `teléfonos_postulante` como alias de `telefono_postulante`.
-- El orden de las columnas es libre. Si falta una columna obligatoria, el archivo se rechaza completo con un mensaje que indica cuál falta. Las columnas adicionales se ignoran.
-- **CSV:** codificación UTF-8 (con o sin BOM). El separador `,` o `;` se detecta automáticamente, porque Excel en configuración regional chilena exporta con `;`.
-- **Excel:** se lee solo la primera hoja. Todas las celdas se leen como texto, para no perder ceros ni dígitos verificadores `K`.
-- Se puede descargar una **plantilla** (`.xlsx` y `.csv`) con estas columnas y una fila de ejemplo. La plantilla `.xlsx` incluye una segunda hoja, "Carreras", con el catálogo vigente (código y nombre) como referencia. Esa hoja no se importa.
+- La primera fila contiene los encabezados, que **no distinguen mayúsculas de minúsculas**. El orden de las columnas es libre. Si falta una columna obligatoria, el archivo se rechaza completo con un mensaje que indica cuál falta.
+- **CSV:** codificación UTF-8 (con o sin BOM). El separador `,` o `;` se detecta automáticamente.
+- **Excel:** se lee solo la primera hoja. Los números se leen sin decimales sobrantes y sin perder la `K` del dígito verificador.
+- Los teléfonos de 9 dígitos se guardan con el prefijo `+56`.
+- Se puede descargar una **plantilla** (`.xlsx` y `.csv`) con estas columnas y una persona de ejemplo con dos postulaciones. La plantilla `.xlsx` incluye la hoja "Carreras" con el catálogo vigente, que no se importa.
 
 **Proceso de carga:**
+- Las filas se **agrupan por RUT**. Las postulaciones de cada persona se ordenan por preferencia y se numeran (`orden` 1, 2, 3…).
 - **Validación previa:** antes de guardar, el sistema muestra una vista previa con tres grupos:
-  - **Nuevos**: RUT válidos que no existen en la base.
-  - **Existentes**: RUT ya registrados. Se muestran los datos que cambiarían.
-  - **Con errores**: RUT inválido, campo obligatorio vacío, correo o teléfono mal formado, código de carrera inexistente o inactivo, o RUT duplicado dentro del archivo. Cada fila indica el número de fila y el motivo.
-- Para los existentes, quien carga elige entre **no modificar** (opción por defecto), **completar solo los campos vacíos** o **sobrescribir**.
-- Las filas con errores no se importan, pero no impiden importar las filas válidas.
-- Al confirmar, la importación se ejecuta en una sola transacción. Al terminar se muestra un resumen (creados, actualizados, omitidos y con error) y se puede descargar el detalle de errores en CSV.
+  - **Nuevos**: RUT que no existen en la base, con sus postulaciones.
+  - **Existentes**: RUT ya registrados, con los datos y las postulaciones que cambian.
+  - **Con errores**: RUT inválido, campo obligatorio vacío, correo o teléfono mal formado, número inválido, código de carrera inexistente o inactivo; y, entre las filas de una misma persona, datos personales distintos, preferencia repetida o carrera repetida. Cada fila indica su número y el motivo.
+- **Si alguna fila de una persona tiene un error, no se importa ninguna fila de esa persona**, para no dejarla con postulaciones a medias. Las demás personas sí se importan.
+- **Cada carga sobrescribe lo existente:** los postulantes ya registrados quedan con los datos personales del archivo y sus postulaciones se reemplazan por completo. No hay opción de no modificar ni de completar.
+- Todos los postulantes de la carga quedan con modalidad **DEMRE**, incluidos los que antes eran ESPECIAL (RF-06).
+- Este sistema solo monitorea la matrícula: tipo, estado, puntaje y lugar en la lista se muestran tal como vienen y **nunca se modifican** en él.
+- Al confirmar, la importación se ejecuta en una sola transacción. Al terminar se muestra un resumen (postulantes creados, actualizados y sin cambios, postulaciones importadas y filas con error) y se puede descargar el detalle de errores en CSV.
 - Límites: hasta **10 MB y 20.000 filas** por archivo.
 
 ### 5.3 Inicio de proceso
@@ -791,13 +810,19 @@ flujo_alternativo_fase (flujo_alternativo_id, posicion, fase_id)          -- la 
       PK(flujo_alternativo_id, posicion), UNIQUE(flujo_alternativo_id, fase_id)  -- solo fases CONSULTA
 fase_responsable (fase_id, usuario_id)                       -- N:M; incluye la fase "Recepción"
 carrera (id, codigo UNIQUE, nombre, activo)
-postulante (id, rut UNIQUE, nombres, apellidos, telefono, correo_personal,
+postulante (id, rut UNIQUE, nombres, apellidos, telefono NULL, celular NULL, correo_personal,
+            modalidad[DEMRE|ESPECIAL] DEFAULT ESPECIAL,
             origen[CARGA_MASIVA|CARGA_MANUAL|INICIO_STAFF|INICIO_QR], carga_id NULL,
             activo, eliminar_en NULL, creado_en, actualizado_en)  -- eliminar_en: solo sin expediente (RF-26)
-postulante_carrera (postulante_id, preferencia[1|2|3], carrera_id)
-            PK(postulante_id, preferencia), UNIQUE(postulante_id, carrera_id)
+postulacion (id, postulante_id, orden, preferencia, carrera_id,                  -- RF-06, RF-08 (migración 006)
+             tipo_postulacion NULL, estado NULL, puntaje_ponderado NULL, lugar_en_lista NULL)
+            UNIQUE(postulante_id, orden), UNIQUE(postulante_id, preferencia), UNIQUE(postulante_id, carrera_id)
+            -- orden: 1, 2, 3… dentro del postulante (orden 1 = primera preferencia de reportes y filtros)
+            -- preferencia: la de la fuente; en DEMRE es nacional y no correlativa (ej.: 4 y 6)
+            -- tipo, estado (24 seleccionado/a, 25 lista de espera), puntaje y lugar: solo DEMRE, de solo lectura
 carga_masiva (id, usuario_id, nombre_archivo, politica_existentes[NO_MODIFICAR|COMPLETAR|SOBRESCRIBIR],
               total_filas, creados, actualizados, omitidos, con_error, creado_en)
+              -- desde la carga DEMRE siempre SOBRESCRIBIR; omitidos = existentes sin cambios; con_error = filas
 expediente (id, proceso_id, postulante_id, via_inicio[STAFF|QR], iniciado_por NULL,
             numero_atencion, token_seguimiento UNIQUE, creado_en, cerrado_en,
             estado[EN_CURSO|ABANDONO|MATRICULADO|PROCESO_PENDIENTE] DEFAULT EN_CURSO,

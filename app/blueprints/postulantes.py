@@ -145,19 +145,15 @@ def previa(token):
         analisis = cm.vista_previa(token, g.usuario)
     except wf.ReglaVioladaError as error:
         return _error_carga(error)
-    return render_template("postulantes/previa.html", POLITICAS=cm.POLITICAS, ETIQUETAS=cm.ETIQUETAS,
-                           mostrar=200, **analisis)
+    return render_template("postulantes/previa.html", ETIQUETAS=cm.ETIQUETAS, mostrar=200, **analisis)
 
 
 @bp.post("/carga/<token>/importar")
 def importar(token):
     _exigir(registro.puede_editar(g.usuario))
     try:
-        cm.importar(token, request.form.get("politica", ""), g.usuario)
+        cm.importar(token, g.usuario)
     except wf.ReglaVioladaError as error:
-        if error.codigo_http == 422:
-            flash(error.mensaje, "error")
-            return redirect(url_for("postulantes.previa", token=token))
         return _error_carga(error)
     return redirect(url_for("postulantes.resultado", token=token))
 
@@ -169,7 +165,7 @@ def resultado(token):
         datos = cm.resultado(token, g.usuario)
     except wf.ReglaVioladaError as error:
         return _error_carga(error)
-    return render_template("postulantes/resultado.html", POLITICAS=cm.POLITICAS, **datos)
+    return render_template("postulantes/resultado.html", **datos)
 
 
 @bp.get("/carga/<token>/errores.csv")
@@ -188,9 +184,9 @@ def plantilla(formato):
     _exigir(registro.puede_editar(g.usuario))
     if formato == "csv":
         return Response(cm.plantilla_csv(), mimetype="text/csv",
-                        headers={"Content-Disposition": "attachment; filename=plantilla_postulantes.csv"})
+                        headers={"Content-Disposition": "attachment; filename=plantilla_postulaciones.csv"})
     if formato == "xlsx":
         return Response(cm.plantilla_xlsx(),
                         mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                        headers={"Content-Disposition": "attachment; filename=plantilla_postulantes.xlsx"})
+                        headers={"Content-Disposition": "attachment; filename=plantilla_postulaciones.xlsx"})
     abort(404)

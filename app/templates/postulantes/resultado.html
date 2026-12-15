@@ -3,12 +3,12 @@
 {% block contenido %}
 <section class="tarjeta media">
   <h1>Carga importada</h1>
-  <p>{{ carga.nombre_archivo }} · {{ carga.total_filas }} filas · existentes: {{ POLITICAS[carga.politica_existentes]|lower }}</p>
+  <p>{{ carga.nombre_archivo }} · {{ carga.total_filas }} filas{% if postulaciones is not none %} · {{ postulaciones }} postulaciones importadas{% endif %}</p>
   <dl class="datos">
-    <div><dt>Creados</dt><dd>{{ carga.creados }}</dd></div>
+    <div><dt>Postulantes creados</dt><dd>{{ carga.creados }}</dd></div>
     <div><dt>Actualizados</dt><dd>{{ carga.actualizados }}</dd></div>
-    <div><dt>Omitidos</dt><dd>{{ carga.omitidos }}</dd></div>
-    <div><dt>Con error</dt><dd>{{ carga.con_error }}</dd></div>
+    <div><dt>Sin cambios</dt><dd>{{ carga.omitidos }}</dd></div>
+    <div><dt>Filas con error</dt><dd>{{ carga.con_error }}</dd></div>
   </dl>
   <div class="acciones">
     {% if carga.con_error %}

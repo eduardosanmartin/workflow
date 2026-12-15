@@ -3,14 +3,21 @@
 {% block titulo %}Carga masiva{% endblock %}
 {% block contenido %}
 <section class="tarjeta media">
-  <h1>Carga masiva de postulantes</h1>
-  <p class="nota">Precarga los datos de los postulantes desde un archivo. <strong>No inicia procesos ni envía correos.</strong></p>
-  <h2>1. Descargue la plantilla</h2>
-  <p>Una fila por postulante, con estas columnas en cualquier orden:
-    <code>rut_postulante</code>, <code>nombres_postulante</code>, <code>apellidos_postulante</code>,
-    <code>telefono_postulante</code>, <code>correo_personal_postulante</code>, <code>carrera1_postulante</code>
-    y, opcionales, <code>carrera2_postulante</code> y <code>carrera3_postulante</code>.
-    Las carreras se escriben con su <strong>código</strong>: la plantilla Excel trae la hoja «Carreras» con el catálogo.</p>
+  <h1>Carga de postulantes y postulaciones (DEMRE)</h1>
+  <p class="nota">Carga el archivo de postulaciones de admisión: crea o actualiza a los postulantes y sus carreras.
+    <strong>No inicia procesos ni envía correos.</strong></p>
+  <h2>1. Prepare el archivo</h2>
+  <p>Una fila por <strong>postulación</strong>: el RUT se repite tantas veces como carreras a las que postuló.
+    Se usan estas columnas, en cualquier orden y sin distinguir mayúsculas:</p>
+  <ul>
+    <li><strong>Obligatorias:</strong> <code>NUMERO_DOCUMENTO</code>, <code>DV</code>, <code>APELLIDO_1</code>, <code>NOMBRES</code>,
+      <code>PREFERENCIA</code>, <code>CODIGO</code>, <code>TIPO_POSTULACION</code>, <code>ESTADO_DE_LA_POSTULACION</code>,
+      <code>NUMERO_DE_CELULAR</code> y <code>EMAIL</code>.</li>
+    <li><strong>Opcionales:</strong> <code>APELLIDO_2</code>, <code>NRO_DE_TELEFONO</code>, <code>PUNTAJE_PONDERADO</code>
+      y <code>LUGAR_EN_LA_LISTA</code>.</li>
+  </ul>
+  <p>Las demás columnas del archivo se descartan al leerlo y no se guardan. El <code>CODIGO</code> de cada carrera debe
+    existir en el catálogo: la plantilla Excel trae la hoja «Carreras» como referencia.</p>
   <div class="acciones">
     <a class="boton secundario" href="{{ url_for('postulantes.plantilla', formato='xlsx') }}">Plantilla Excel (.xlsx)</a>
     <a class="boton secundario" href="{{ url_for('postulantes.plantilla', formato='csv') }}">Plantilla CSV</a>
@@ -25,6 +32,8 @@
       <button type="submit" class="primario-corto">Revisar archivo</button>
     </div>
   </form>
+  <p class="nota">Los postulantes que ya estén registrados se <strong>sobrescriben</strong> con los datos del archivo,
+    y sus carreras se reemplazan por las postulaciones del archivo.</p>
   {% if proceso %}
   <p class="nota">Los datos de quienes no inicien un proceso se eliminarán el {{ proceso.fecha_eliminacion.strftime('%d-%m-%Y') }}
     (fecha de eliminación de {{ proceso.nombre }}).</p>

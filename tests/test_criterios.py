@@ -13,7 +13,7 @@ from app.services import configuracion as cfg
 from app.services.inicio import DatosInvalidosError
 from tests.test_admin import entrar, texto
 from tests.test_bandeja import T0, finalizar, iniciar, version
-from tests.test_carga_masiva import ENCABEZADO
+from tests.test_carga_masiva import ENCABEZADO, fila
 from tests.test_inicio import armar_proceso, datos, fase
 from tests.test_inicio_pantallas import admin, app  # noqa: F401
 
@@ -96,9 +96,8 @@ def test_sin_correo_o_sin_carrera_1_no_se_registra_por_ninguna_via(app, admin, p
         with pytest.raises(DatosInvalidosError) as error:
             inicio.iniciar_por_qr(datos(**{vacio: ""}), [])
         assert vacio in error.value.campos
-        fila = "11.111.111-1;Ana;Paz;+56911111111;{};{};;".format(
-            "" if vacio == "correo_personal" else "a@b.cl", "" if vacio == "carrera1" else "ENF")
-        token = cm.analizar_archivo("\n".join((ENCABEZADO, fila)).encode(), "c.csv", admin)
+        linea = fila(email="" if vacio == "correo_personal" else "a@b.cl", codigo="" if vacio == "carrera1" else "ENF")
+        token = cm.analizar_archivo("\n".join((ENCABEZADO, linea)).encode(), "c.csv", admin)
         previa = cm.vista_previa(token, admin)
         assert previa["nuevos"] == [] and len(previa["errores"]) == 1 and previa["errores"][0]["fila"] == 2
         assert m.Postulante.select().count() == 0
@@ -107,8 +106,8 @@ def test_sin_correo_o_sin_carrera_1_no_se_registra_por_ninguna_via(app, admin, p
 def test_rut_con_k_y_con_ceros_a_la_izquierda_en_excel(app, admin):
     libro = openpyxl.Workbook()
     libro.active.append(ENCABEZADO.split(";"))
-    libro.active.append(["010.000.013-k", "Ana", "Paz", "+56911111111", "a@b.cl", "ENF", None, None])
-    libro.active.append(["07654321-6", "Luis", "Soto", "+56922222222", "l@s.cl", "ENF", None, None])
+    libro.active.append(["010000013", "k", "PAZ", None, "ANA", 1, "ENF", "REGULAR", 24, None, None, None, 911111111, "a@b.cl"])
+    libro.active.append(["07654321", "6", "SOTO", None, "LUIS", 1, "ENF", "REGULAR", 24, None, None, None, 922222222, "l@s.cl"])
     salida = io.BytesIO()
     libro.save(salida)
     with app.app_context():

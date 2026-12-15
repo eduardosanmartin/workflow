@@ -78,6 +78,8 @@ CAMPOS = {
     "fase_actual": "Fase actual", "estado_atencion": "Estado de la atención", "observacion": "Observación",
     "detalle_cierre": "Detalle del cierre", "politica": "Política", "codigo": "Código",
     "descripcion": "Descripción", "postulante_id": "Postulante", "numero": "Número de atención",
+    "celular": "Celular", "modalidad": "Modalidad", "postulaciones": "Postulaciones", "sin_cambios": "Sin cambios",
+    "filas_con_error": "Filas con error", "carga_id": "Carga",
 }
 
 def puede_ver(usuario) -> bool:
