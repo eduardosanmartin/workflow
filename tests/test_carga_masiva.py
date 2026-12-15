@@ -130,7 +130,7 @@ def test_importar_nuevos_sin_iniciar_proceso(admin):
     ana = m.Postulante.get(m.Postulante.rut == "11111111-1")
     assert ana.origen == "CARGA_MASIVA" and ana.carga_id == carga.id and ana.correo_personal == "ana@gmail.com"
     assert ana.telefono == "+56911111111" and ana.eliminar_en == proceso.fecha_eliminacion
-    assert [c.carrera.codigo for c in ana.carreras.order_by(m.PostulanteCarrera.preferencia)] == ["ENF", "KIN"]
+    assert [c.carrera.codigo for c in ana.postulaciones.order_by(m.Postulacion.orden)] == ["ENF", "KIN"]
     assert m.Expediente.select().count() == 0 and m.EnvioCorreo.select().count() == 0
     registro = auditorias("CARGA_MASIVA")[0]
     assert registro.valor_nuevo["creados"] == 2 and registro.valor_nuevo["archivo"] == "carga.csv"
@@ -150,7 +150,7 @@ def test_politica_completar_solo_vacios(admin):
     carga = cm.importar(token, "COMPLETAR", admin)
     postulante = m.Postulante.get()
     assert carga.actualizados == 1 and postulante.nombres == "Juan Andrés" and postulante.telefono == "+56912345678"
-    assert [c.carrera.codigo for c in postulante.carreras.order_by(m.PostulanteCarrera.preferencia)] == ["ENF", "PSI"]
+    assert [c.carrera.codigo for c in postulante.postulaciones.order_by(m.Postulacion.orden)] == ["ENF", "PSI"]
     assert auditorias("EDITAR_POSTULANTE")[0].valor_nuevo["carga_id"] == carga.id
 
 

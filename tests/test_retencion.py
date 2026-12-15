@@ -69,7 +69,7 @@ def test_elimina_los_datos_del_proceso_vencido(escenario):
     assert not m.Atencion.select().where(m.Atencion.expediente.in_([e1.id, e2.id, e3.id])).exists()
     assert not m.EnvioCorreo.select().where(m.EnvioCorreo.expediente.in_([e1.id, e2.id, e3.id])).exists()
     assert not existe(m.Postulante, e1.postulante_id) and not existe(m.Postulante, e2.postulante_id)
-    assert not m.PostulanteCarrera.select().where(m.PostulanteCarrera.postulante == e1.postulante_id).exists()
+    assert not m.Postulacion.select().where(m.Postulacion.postulante == e1.postulante_id).exists()
     assert existe(m.Postulante, e3.postulante_id) and existe(m.Expediente, escenario["e3b"].id)
     # Se conserva la configuración y los totales
     proceso = m.Proceso.get_by_id(escenario["proceso"].id)

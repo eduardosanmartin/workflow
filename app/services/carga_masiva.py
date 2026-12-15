@@ -142,10 +142,12 @@ def _existentes_en_lote(ruts) -> dict:
         datos = {pid: {"rut": p.rut, "nombres": p.nombres, "apellidos": p.apellidos, "telefono": p.telefono or "",
                        "correo_personal": p.correo_personal, **{c: None for c in CARRERAS}}
                  for pid, p in postulantes.items()}
-        filas = (m.PostulanteCarrera.select(m.PostulanteCarrera.postulante, m.PostulanteCarrera.preferencia, m.Carrera.codigo)
-                 .join(m.Carrera).where(m.PostulanteCarrera.postulante.in_(list(postulantes))).tuples())
-        for postulante_id, preferencia, codigo in filas:
-            datos[postulante_id][f"carrera{preferencia}"] = codigo
+        filas = (m.Postulacion.select(m.Postulacion.postulante, m.Postulacion.orden, m.Carrera.codigo)
+                 .join(m.Carrera)
+                 .where(m.Postulacion.postulante.in_(list(postulantes)) & (m.Postulacion.orden <= len(CARRERAS)))
+                 .tuples())
+        for postulante_id, orden, codigo in filas:
+            datos[postulante_id][f"carrera{orden}"] = codigo
         for pid, p in postulantes.items():
             resultado[p.rut] = (p, datos[pid])
     return resultado
@@ -222,12 +224,12 @@ def _crear_nuevos(nuevos, carga, eliminar_en):
         } for n in lote]).returning(m.Postulante.id).tuples().execute())
         carreras = []
         for (postulante_id,), nuevo in zip(ids, lote):
-            for preferencia, campo in enumerate(CARRERAS, 1):
-                if nuevo["datos"][campo]:
-                    carreras.append({"postulante": postulante_id, "preferencia": preferencia,
-                                     "carrera": codigos[nuevo["datos"][campo]]})
+            elegidas = [nuevo["datos"][campo] for campo in CARRERAS if nuevo["datos"][campo]]
+            for orden, codigo in enumerate(elegidas, 1):
+                carreras.append({"postulante": postulante_id, "orden": orden, "preferencia": orden,
+                                 "carrera": codigos[codigo]})
         if carreras:
-            m.PostulanteCarrera.insert_many(carreras).execute()
+            m.Postulacion.insert_many(carreras).execute()
 
 
 def importar(token, politica, usuario):

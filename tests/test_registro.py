@@ -133,7 +133,7 @@ def test_registrar_sin_iniciar_proceso(admin):
     assert postulante.origen == "CARGA_MANUAL" and postulante.rut == "12345678-5"
     assert postulante.eliminar_en == proceso.fecha_eliminacion
     assert m.Expediente.select().count() == 0 and m.EnvioCorreo.select().count() == 0
-    assert [c.carrera.codigo for c in postulante.carreras.order_by(m.PostulanteCarrera.preferencia)] == ["ENF", "KIN"]
+    assert [c.carrera.codigo for c in postulante.postulaciones.order_by(m.Postulacion.orden)] == ["ENF", "KIN"]
     assert auditorias("CREAR_POSTULANTE")[0].valor_nuevo["origen"] == "CARGA_MANUAL"
 
 

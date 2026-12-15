@@ -23,7 +23,7 @@ def test_sin_carreras_registradas_usa_el_catalogo(app, admin, proceso):
     with app.app_context():
         expediente = iniciar(admin, consultas=["BEC"])
         postulante = m.Postulante.get_by_id(expediente.postulante_id)
-        m.PostulanteCarrera.delete().where(m.PostulanteCarrera.postulante == postulante.id).execute()
+        m.Postulacion.delete().where(m.Postulacion.postulante == postulante.id).execute()
         filas = postulaciones.de_postulante(postulante)
         assert 1 <= len(filas) <= 4
         assert [f["preferencia"] for f in filas] == list(range(1, len(filas) + 1))

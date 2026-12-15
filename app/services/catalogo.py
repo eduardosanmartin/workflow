@@ -51,13 +51,13 @@ def _exigir_codigo_libre(codigo, carrera_id=None):
 
 
 def usada(carrera_id) -> bool:
-    return m.PostulanteCarrera.select().where(m.PostulanteCarrera.carrera == carrera_id).exists()
+    return m.Postulacion.select().where(m.Postulacion.carrera == carrera_id).exists()
 
 
 def listar() -> list:
-    cantidad = fn.COUNT(m.PostulanteCarrera.postulante)
+    cantidad = fn.COUNT(m.Postulacion.postulante)
     filas = (m.Carrera.select(m.Carrera, cantidad.alias("postulantes"))
-             .join(m.PostulanteCarrera, JOIN.LEFT_OUTER, on=(m.PostulanteCarrera.carrera == m.Carrera.id))
+             .join(m.Postulacion, JOIN.LEFT_OUTER, on=(m.Postulacion.carrera == m.Carrera.id))
              .group_by(m.Carrera.id)
              .order_by(m.Carrera.activo.desc(), m.Carrera.nombre))
     return [{"carrera": c, "postulantes": c.postulantes} for c in filas]

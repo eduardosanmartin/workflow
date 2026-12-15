@@ -22,8 +22,8 @@ def _semilla(texto: str) -> bytes:
 def de_postulante(postulante) -> list:
     """Postulaciones en el orden de preferencia: dicts con preferencia, codigo, nombre_carrera,
     tipo_postulacion, estado (código) y estado_texto."""
-    filas = list(m.PostulanteCarrera.select(m.PostulanteCarrera, m.Carrera).join(m.Carrera)
-                 .where(m.PostulanteCarrera.postulante == postulante.id))
+    filas = list(m.Postulacion.select(m.Postulacion, m.Carrera).join(m.Carrera)
+                 .where(m.Postulacion.postulante == postulante.id))
     bytes_ = _semilla(postulante.rut)
     carreras = [(f.preferencia, f.carrera) for f in filas]
     if not carreras:  # sin carreras registradas: entre 1 y 4 del catálogo

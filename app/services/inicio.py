@@ -110,10 +110,10 @@ def datos_de(postulante) -> dict:
         "telefono": postulante.telefono or "", "correo_personal": postulante.correo_personal,
     }
     datos.update({campo: None for campo in CARRERAS})
-    filas = (m.PostulanteCarrera.select(m.PostulanteCarrera, m.Carrera).join(m.Carrera)
-             .where(m.PostulanteCarrera.postulante == postulante.id))
+    filas = (m.Postulacion.select(m.Postulacion, m.Carrera).join(m.Carrera)
+             .where((m.Postulacion.postulante == postulante.id) & (m.Postulacion.orden <= len(CARRERAS))))
     for fila in filas:
-        datos[f"carrera{fila.preferencia}"] = fila.carrera.codigo
+        datos[f"carrera{fila.orden}"] = fila.carrera.codigo
     return datos
 
 
@@ -138,12 +138,11 @@ def _codigos_permitidos(actuales: dict) -> set:
 
 
 def _guardar_carreras(postulante, limpios):
-    m.PostulanteCarrera.delete().where(m.PostulanteCarrera.postulante == postulante.id).execute()
+    m.Postulacion.delete().where(m.Postulacion.postulante == postulante.id).execute()
     codigos = [limpios.get(campo) for campo in CARRERAS]
     ids = {c.codigo: c.id for c in m.Carrera.select().where(m.Carrera.codigo.in_([c for c in codigos if c]))}
-    for preferencia, codigo in enumerate(codigos, 1):
-        if codigo:
-            m.PostulanteCarrera.create(postulante=postulante.id, preferencia=preferencia, carrera=ids[codigo])
+    for orden, codigo in enumerate([c for c in codigos if c], 1):
+        m.Postulacion.create(postulante=postulante.id, orden=orden, preferencia=orden, carrera=ids[codigo])
 
 
 def _crear_postulante(limpios, origen):

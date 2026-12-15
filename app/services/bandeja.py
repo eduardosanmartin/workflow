@@ -55,7 +55,7 @@ def _expedientes(proceso, fecha, carrera):
     if fecha is not None:
         consulta = consulta.where(fn.timezone(tiempo.ZONA.key, m.Expediente.creado_en).cast("date") == fecha)
     if carrera:
-        con_carrera = (m.PostulanteCarrera.select(m.PostulanteCarrera.postulante)
+        con_carrera = (m.Postulacion.select(m.Postulacion.postulante)
                        .join(m.Carrera).where(m.Carrera.codigo == carrera))
         consulta = consulta.where(m.Expediente.postulante.in_(con_carrera))
     return consulta

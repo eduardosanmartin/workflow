@@ -76,8 +76,8 @@ def precargar(rut="12345678-5", **campos):
     valores = {"nombres": "Juan Andrés", "apellidos": "Pérez Soto", "telefono": "+56912345678",
                "correo_personal": "juan.perez@gmail.com", **campos}
     postulante = m.Postulante.create(rut=rut, origen="CARGA_MASIVA", **valores)
-    m.PostulanteCarrera.create(postulante=postulante, preferencia=1,
-                               carrera=m.Carrera.get(m.Carrera.codigo == "ENF"))
+    m.Postulacion.create(postulante=postulante, orden=1, preferencia=1,
+                         carrera=m.Carrera.get(m.Carrera.codigo == "ENF"))
     return postulante
 
 

@@ -43,7 +43,7 @@ def escenario(bd):
     carrera = m.Carrera.create(codigo="MED", nombre="Medicina")
     postulante = m.Postulante.create(rut="11111111-1", nombres="Juan", apellidos="Pérez",
                                      correo_personal="juan@gmail.com", origen="INICIO_STAFF")
-    m.PostulanteCarrera.create(postulante=postulante, preferencia=1, carrera=carrera)
+    m.Postulacion.create(postulante=postulante, orden=1, preferencia=1, carrera=carrera)
     return {"proceso": proceso, "fases": {k: f.id for k, f in fases.items()}, "flujo": flujo.id,
             "usuario": usuario.id, "postulante": postulante}
 
@@ -119,6 +119,71 @@ class TestRestricciones:
         with pytest.raises(IntegrityError):
             m.Atencion.create(expediente=expediente, fase=escenario["fases"]["BEC"], secuencia=9,
                               estado=wf.COMPLETADO_CON_OBSERVACIONES)
+
+
+class TestPostulaciones:
+    def _demre(self, postulante, carrera, orden, preferencia, **extra):
+        return m.Postulacion.create(postulante=postulante, carrera=carrera, orden=orden, preferencia=preferencia,
+                                    **extra)
+
+    def test_modalidad_especial_por_defecto_y_solo_dos_valores(self, escenario):
+        postulante = escenario["postulante"]
+        assert m.Postulante.get_by_id(postulante.id).modalidad == "ESPECIAL"
+        postulante.modalidad = "OTRA"
+        with pytest.raises(IntegrityError):
+            postulante.save()
+
+    def test_preferencia_demre_no_correlativa_con_datos_de_la_fuente(self, escenario):
+        postulante = escenario["postulante"]
+        m.Postulacion.delete().where(m.Postulacion.postulante == postulante).execute()
+        otra = m.Carrera.create(codigo="ODO", nombre="Odontología")
+        self._demre(postulante, otra, 2, 6, tipo_postulacion="REGULAR", estado=25, lugar_en_lista=12)
+        self._demre(postulante, m.Carrera.get(m.Carrera.codigo == "MED"), 1, 4, tipo_postulacion="REGULAR",
+                    estado=24, puntaje_ponderado="712.35", lugar_en_lista=3)
+        filas = list(postulante.postulaciones.order_by(m.Postulacion.orden))
+        assert [(f.orden, f.preferencia, f.estado) for f in filas] == [(1, 4, 24), (2, 6, 25)]
+        assert str(filas[0].puntaje_ponderado) == "712.35"
+
+    @pytest.mark.parametrize("orden, preferencia, codigo", [
+        (1, 9, "ODO"),  # orden repetido
+        (2, 1, "ODO"),  # preferencia repetida
+        (2, 2, "MED"),  # carrera repetida
+        (0, 2, "ODO"),  # orden desde 1
+        (2, 0, "ODO"),  # preferencia desde 1
+    ])
+    def test_sin_repetidos_y_desde_uno(self, escenario, orden, preferencia, codigo):
+        m.Carrera.create(codigo="ODO", nombre="Odontología")
+        with pytest.raises(IntegrityError):
+            self._demre(escenario["postulante"], m.Carrera.get(m.Carrera.codigo == codigo), orden, preferencia)
+
+    def test_se_borran_con_el_postulante(self, escenario):
+        postulante = escenario["postulante"]
+        m.Postulante.delete().where(m.Postulante.id == postulante.id).execute()
+        assert not m.Postulacion.select().where(m.Postulacion.postulante == postulante.id).exists()
+
+    def test_la_migracion_copia_las_carreras_de_interes(self, base_de_pruebas, tmp_path):
+        """006 sobre una base con postulante_carrera: cada carrera pasa a postulación con orden y
+        preferencia iguales, y el postulante queda ESPECIAL."""
+        conexion = migrate.conectar(TestConfig)
+        try:
+            with conexion, conexion.cursor() as cur:
+                cur.execute("CREATE SCHEMA migracion_006; SET search_path TO migracion_006")
+                for version, archivo in migrate.scripts_disponibles():
+                    if version == "006":
+                        cur.execute("""INSERT INTO carrera (codigo, nombre) VALUES ('A', 'A'), ('B', 'B');
+                                       INSERT INTO postulante (rut, nombres, apellidos, telefono, correo_personal, origen)
+                                       VALUES ('1-9', 'N', 'A', '+56911112222', 'n@x.cl', 'CARGA_MANUAL');
+                                       INSERT INTO postulante_carrera VALUES (1, 1, 2), (1, 2, 1);""")
+                    cur.execute(archivo.read_text(encoding="utf-8"))
+                cur.execute("SELECT orden, preferencia, carrera_id FROM postulacion ORDER BY orden")
+                assert cur.fetchall() == [(1, 1, 2), (2, 2, 1)]
+                cur.execute("SELECT modalidad, celular FROM postulante")
+                assert cur.fetchall() == [("ESPECIAL", None)]
+                cur.execute("SELECT to_regclass('postulante_carrera')")
+                assert cur.fetchone() == (None,)
+                conexion.rollback()
+        finally:
+            conexion.close()
 
 
 # ── Persistencia del recorrido ──────────────────────────────────────

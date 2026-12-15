@@ -36,8 +36,8 @@ def calcular_resumen(proceso_id, ahora=None):
     primera preferencia y por fase (de cierre o en que quedó detenido)."""
     ahora = ahora or m.ahora()
     e = m.Expediente
-    carrera1 = (m.PostulanteCarrera.select(m.PostulanteCarrera.carrera)
-                .where((m.PostulanteCarrera.postulante == e.postulante) & (m.PostulanteCarrera.preferencia == 1)))
+    carrera1 = (m.Postulacion.select(m.Postulacion.carrera)
+                .where((m.Postulacion.postulante == e.postulante) & (m.Postulacion.orden == 1)))
     expedientes = list(e.select(e.estado, e.tipo_cierre, e.fase_cierre, e.fase_detenida, carrera1.alias("carrera_id"))
                        .where(e.proceso == proceso_id).namedtuples())
     totales = {}
@@ -133,11 +133,11 @@ class Informe:
 
 
 def _borrar_postulantes(ids) -> tuple[int, int]:
-    """Borra los postulantes con sus carreras y anonimiza su auditoría: (borrados, anonimizados)."""
+    """Borra los postulantes con sus postulaciones y anonimiza su auditoría: (borrados, anonimizados)."""
     if not ids:
         return 0, 0
     anonimizados = _anonimizar_auditoria((m.Auditoria.entidad == "postulante") & m.Auditoria.entidad_id.in_(ids))
-    m.PostulanteCarrera.delete().where(m.PostulanteCarrera.postulante.in_(ids)).execute()
+    m.Postulacion.delete().where(m.Postulacion.postulante.in_(ids)).execute()
     borrados = m.Postulante.delete().where(m.Postulante.id.in_(ids)).execute()
     return borrados, anonimizados
 
