@@ -1,0 +1,25 @@
+{# Tabla de postulaciones: contenido de la ventana de la bandeja y de su página sin JavaScript #}
+{% if error %}
+<p class="mensaje mensaje-error" role="alert">{{ error }}</p>
+{% elif postulaciones %}
+<div class="tabla-desplazable">
+<table class="tabla-postulaciones tabla-apilable">
+  <thead><tr><th>Preferencia</th><th>Código</th><th>Carrera</th><th>Tipo de postulación</th><th>Estado</th></tr></thead>
+  <tbody>
+  {% for p in postulaciones %}
+  <tr>
+    <td data-etiqueta="Preferencia" class="numero-fila">{{ p.preferencia }}</td>
+    <td data-etiqueta="Código">{{ p.codigo }}</td>
+    <td data-etiqueta="Carrera" class="celda-principal">{{ p.nombre_carrera }}</td>
+    <td data-etiqueta="Tipo de postulación">{{ p.tipo_postulacion }}</td>
+    <td data-etiqueta="Estado"><span class="insignia {{ 'insignia-activo' if p.estado == 24 else 'insignia-sin-respuesta' }}"
+        title="Código {{ p.estado }}">{{ p.estado_texto }}</span></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="nota">Datos de prueba (sintéticos): aún no vienen de la fuente de admisión.</p>
+{% else %}
+<p class="tarjeta vacia-bandeja">No hay postulaciones registradas para este postulante.</p>
+{% endif %}

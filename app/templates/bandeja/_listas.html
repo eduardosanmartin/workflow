@@ -2,9 +2,11 @@
 {% import "_iconos.html" as ico with context %}
 {# `iconos` (ajuste del Administrador): acciones como íconos pequeños y filas compactas, o botones con texto #}
 {% set clase_tabla = 'tabla-bandeja compacta' if iconos else 'tabla-bandeja' %}
-{% macro nombre(f) %}
+{% macro nombre(f, info=False) %}
   <div class="postulante-celda">
   <strong>{{ f.nombre }}</strong>
+  {% if info %}<a class="ico ico-info" href="{{ url_for('bandeja.postulaciones', expediente_id=f.expediente_id, volver=volver) }}"
+     data-postulaciones data-nombre="{{ f.nombre }}" aria-label="Postulaciones" aria-haspopup="dialog">{{ ico.usar('info') }}</a>{% endif %}
   {% if f.flujo %}<span class="insignia insignia-flujo">{{ f.flujo }}</span>{% endif %}
   {% if f.ruta_propuesta %}{% set ruta = ('QR · ' if f.via_qr else '') ~ 'ruta propuesta: ' ~ f.ruta_propuesta|join(' → ') %}
   <small{% if iconos %} title="{{ ruta }}"{% endif %}>{{ ruta }}</small>{% endif %}
@@ -31,7 +33,7 @@
     {% for f in listas.en_espera %}
     <tr>
       <td class="numero-fila">{{ f.numero }}</td>
-      <td data-etiqueta="Postulante" class="celda-principal">{{ nombre(f) }}</td>
+      <td data-etiqueta="Postulante" class="celda-principal">{{ nombre(f, info=True) }}</td>
       {% if varias_fases %}<td data-etiqueta="Fase">{{ f.fase }}</td>{% endif %}
       <td data-etiqueta="Viene de">{{ f.viene_de or '—' }}</td>
       <td data-etiqueta="Esperando">{{ f.espera }}
@@ -108,7 +110,7 @@
     {% for f in listas.en_atencion %}
     <tr>
       <td class="numero-fila">{{ f.numero }}</td>
-      <td data-etiqueta="Postulante" class="celda-principal">{{ nombre(f) }}</td>
+      <td data-etiqueta="Postulante" class="celda-principal">{{ nombre(f, info=True) }}</td>
       {% if varias_fases %}<td data-etiqueta="Fase">{{ f.fase }}</td>{% endif %}
       <td data-etiqueta="Atiende">{{ f.atendido_por or '—' }}</td>
       <td data-etiqueta="Desde">{{ f.desde }}</td>

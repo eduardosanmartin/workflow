@@ -1,9 +1,10 @@
 {% extends "base.html" %}
 {% block titulo %}Bandeja{% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='js/sondeo.js') }}" defer></script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/sondeo.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/postulaciones.js') }}" defer></script>{% endblock %}
 {% block contenido %}
 {% import "_iconos.html" as ico with context %}
-{% if iconos %}{{ ico.simbolos() }}{% endif %}
+{{ ico.simbolos() }}
 <div class="encabezado">
   <h1>Bandeja de trabajo</h1>
   {% if puede_iniciar() %}<a class="boton primario-corto" href="{{ url_for('iniciar.rut') }}">Iniciar proceso</a>{% endif %}
@@ -86,6 +87,14 @@
 <div id="listas" data-sondeo="{{ volver ~ ('&' if '?' in volver else '?') ~ 'parcial=1' }}">
   {% include "bandeja/_listas.html" %}
 </div>
+<dialog id="dialogo-postulaciones" class="dialogo" aria-labelledby="dialogo-postulaciones-titulo">
+  <div class="dialogo-cabecera">
+    <h2 id="dialogo-postulaciones-titulo">Postulaciones</h2>
+    <form method="dialog"><button type="submit" class="ico ico-grande" aria-label="Cerrar">{{ ico.usar('quitar') }}</button></form>
+  </div>
+  <p class="nota">Carreras en el orden de preferencia que indicó el postulante.</p>
+  <div id="dialogo-postulaciones-cuerpo"></div>
+</dialog>
 <p class="nota separada" id="estado-sondeo">Se actualiza automáticamente cada 10 segundos.</p>
 
 {% if iconos %}
@@ -94,7 +103,7 @@
   <ul>
     {% for nombre, etiqueta, clase in [
       ('llamar', 'Llamar', ''), ('rellamar', 'Volver a llamar', ''), ('cancelar', 'Cancelar llamado', ''),
-      ('atender', 'Atender', 'ico-principal'), ('derivar', 'Finalizar y derivar', ''),
+      ('info', 'Postulaciones', ''), ('atender', 'Atender', 'ico-principal'), ('derivar', 'Finalizar y derivar', ''),
       ('cerrar', 'Cerrar matrícula manualmente', ''), ('abandono', 'Abandonó', 'ico-peligro'),
       ('guardar', 'Guardar módulo', ''), ('filtrar', 'Filtrar', ''), ('quitar', 'Quitar filtros', 'ico-peligro')] %}
     <li><span class="ico {{ clase }}">{{ ico.usar(nombre) }}</span> {{ etiqueta }}</li>

@@ -181,3 +181,20 @@ def abandono(expediente_id):
         _abortar_si_corresponde(error)
         flash(error.mensaje, "error")
     return redirect(_volver())
+
+
+@bp.get("/<int:expediente_id>/postulaciones")
+def postulaciones(expediente_id):
+    """Carreras a las que postuló: tabla para la ventana de la bandeja (`parcial=1`) o página propia
+    cuando no hay JavaScript."""
+    try:
+        datos = bandeja.postulaciones(expediente_id, g.usuario)
+    except wf.ReglaVioladaError as error:
+        _abortar_si_corresponde(error)
+        if request.args.get("parcial") == "1":
+            return render_template("bandeja/_postulaciones.html", error=error.mensaje), 409
+        flash(error.mensaje, "error")
+        return redirect(_volver())
+    if request.args.get("parcial") == "1":
+        return render_template("bandeja/_postulaciones.html", **datos)
+    return render_template("bandeja/postulaciones.html", volver=_volver(), **datos)
