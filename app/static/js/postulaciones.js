@@ -14,9 +14,10 @@
     if (!enlace) return;
     evento.preventDefault();
     titulo.textContent = "Postulaciones de " + enlace.getAttribute("data-nombre") + " ";
-    var etiqueta = document.createElement("span");  // DEMRE o ESPECIAL, destacada en azul
-    etiqueta.className = "etiqueta-modalidad";
-    etiqueta.textContent = enlace.getAttribute("data-modalidad");
+    var modalidad = enlace.getAttribute("data-modalidad");
+    var etiqueta = document.createElement("span");  // DEMRE (verde) o ESPECIAL (azul), como en la columna «Tipo»
+    etiqueta.className = "insignia etiqueta-modalidad " + (modalidad === "DEMRE" ? "insignia-demre" : "insignia-especial");
+    etiqueta.textContent = modalidad;
     titulo.appendChild(etiqueta);
     cuerpo.innerHTML = '<p class="nota">Cargando…</p>';
     dialogo.showModal();

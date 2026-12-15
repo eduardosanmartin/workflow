@@ -68,13 +68,13 @@ def test_columna_tipo_en_todas_las_tablas_de_la_bandeja(app, admin, proceso):
     html = texto(becas.get("/bandeja/"))
     # En espera (DEMRE) y en atención (especial): la columna «Tipo» va entre el número y el postulante
     assert html.count("<th>N°</th><th>Tipo</th><th>Postulante</th>") == 2
-    assert re.search(r'title="Postulación DEMRE"\s+aria-label="Postulación DEMRE">D</span>', html)
-    assert re.search(r'title="Matrícula especial"\s+aria-label="Matrícula especial">E</span>', html)
+    assert re.search(r'title="Postulación DEMRE"\s+aria-label="Postulación DEMRE">DEM</span>', html)
+    assert re.search(r'title="Matrícula especial"\s+aria-label="Matrícula especial">ESP</span>', html)
     assert 'data-modalidad="DEMRE"' in html and 'data-modalidad="ESPECIAL"' in html
     # Próximos (Finanzas): también tiene la columna
     html = texto(de_fase(app, proceso, "FIN", email="fin@unach.cl").get("/bandeja/"))
     assert "<th>N°</th><th>Tipo</th><th>Postulante</th><th>Ahora está en</th>" in html
-    assert ">D</span>" in html and ">E</span>" in html  # ambos pasarán luego por Finanzas
+    assert ">DEM</span>" in html and ">ESP</span>" in html  # ambos pasarán luego por Finanzas
 
 
 def test_ventana_parcial_y_pagina(app, admin, proceso):
@@ -86,7 +86,7 @@ def test_ventana_parcial_y_pagina(app, admin, proceso):
     assert "Preferencia" in html and "ENF" in html and "Matrícula especial" in html
     assert "Tipo de postulación" not in html and "Puntaje ponderado" not in html
     pagina = texto(becas.get(f"/bandeja/{expediente.id}/postulaciones"))
-    assert '<span class="etiqueta-modalidad">ESPECIAL</span>' in pagina
+    assert '<span class="insignia etiqueta-modalidad insignia-especial">ESPECIAL</span>' in pagina
     assert parcial.headers["Cache-Control"] == "no-store"
     pagina = texto(becas.get(f"/bandeja/{expediente.id}/postulaciones"))
     assert "Postulaciones de Juan Andrés Pérez Soto" in pagina and "Volver a la bandeja" in pagina

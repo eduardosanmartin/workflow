@@ -2,11 +2,12 @@
 {% import "_iconos.html" as ico with context %}
 {# `iconos` (ajuste del Administrador): acciones como íconos pequeños y filas compactas, o botones con texto #}
 {% set clase_tabla = 'tabla-bandeja compacta' if iconos else 'tabla-bandeja' %}
-{# Modalidad del postulante: D (postulación DEMRE) o E (matrícula especial) #}
+{# Modalidad del postulante: DEM (postulación DEMRE, verde) o ESP (matrícula especial, azul) #}
 {% macro tipo(f) %}
-  {% set texto = 'Postulación DEMRE' if f.modalidad == 'DEMRE' else 'Matrícula especial' %}
-  <td data-etiqueta="Tipo" class="celda-tipo"><span class="insignia insignia-modalidad" title="{{ texto }}"
-      aria-label="{{ texto }}">{{ 'D' if f.modalidad == 'DEMRE' else 'E' }}</span></td>
+  {% set demre = f.modalidad == 'DEMRE' %}
+  {% set texto = 'Postulación DEMRE' if demre else 'Matrícula especial' %}
+  <td data-etiqueta="Tipo" class="celda-tipo"><span class="insignia {{ 'insignia-demre' if demre else 'insignia-especial' }}"
+      title="{{ texto }}" aria-label="{{ texto }}">{{ 'DEM' if demre else 'ESP' }}</span></td>
 {% endmacro %}
 {% macro nombre(f, info=False) %}
   <div class="postulante-celda">
