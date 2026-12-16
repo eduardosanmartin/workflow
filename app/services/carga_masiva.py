@@ -6,13 +6,15 @@ como carreras a las que postuló. Se agrupa por RUT y, por cada persona, se crea
 el postulante (modalidad DEMRE) y se reemplazan todas sus postulaciones. Si alguna fila de una
 persona tiene un error, no se importa ninguna de sus filas.
 
-Flujo: se sube el archivo y se muestra una vista previa (nuevos, existentes con sus cambios y
-filas con error); al confirmar, se importa en una sola transacción.
+Flujo: se sube el archivo; el usuario asocia las columnas del archivo con los campos del sistema
+(con una sugerencia automática); se muestra una vista previa (nuevos, existentes con sus cambios
+y filas con error) y, al confirmar, se importa en una sola transacción.
 
-Del archivo se conservan solo las columnas de COLUMNAS; las demás (etnia, domicilio, puntajes de
-las pruebas, etc.) se descartan al leerlo (RNF-02). El archivo original no se guarda. Entre la
-vista previa y la confirmación se conservan solo esas columnas, en un archivo temporal del
-servidor que vence en una hora; tras importar, queda solo el detalle de errores.
+Del archivo se conservan solo las columnas asociadas a un campo; las demás (etnia, domicilio,
+puntajes de las pruebas, etc.) se descartan al confirmar la asociación (RNF-02). El archivo
+original no se guarda: mientras se elige la asociación, sus filas quedan en un archivo temporal
+del servidor que vence en una hora; al asociar, se reescribe solo con las columnas elegidas, y
+tras importar queda solo el detalle de errores.
 """
 
 import csv
@@ -22,6 +24,7 @@ import os
 import re
 import secrets
 import time
+import unicodedata
 from decimal import Decimal, InvalidOperation
 
 import openpyxl
@@ -45,6 +48,29 @@ COLUMNAS = (
 )
 OPCIONALES = ("apellido_2", "nro_de_telefono", "puntaje_ponderado", "lugar_en_la_lista")
 OBLIGATORIAS = tuple(c for c in COLUMNAS if c not in OPCIONALES)
+
+# Campos del sistema para la pantalla de asociación: etiqueta, ayuda y otros nombres de columna
+# con que se reconocen (además del nombre DEMRE), ya normalizados (minúsculas, sin tildes, «_»).
+CAMPOS = {
+    "numero_documento": ("Número de documento (RUT sin DV)", "Ej.: 12345678",
+                         ("n_documento", "nro_documento", "numero_rut", "rut_sin_dv", "run_sin_dv")),
+    "dv": ("Dígito verificador", "Ej.: 5 o K", ("digito_verificador", "dig_verificador", "dv_rut")),
+    "apellido_1": ("Primer apellido", "", ("apellido_paterno", "primer_apellido", "paterno", "apellido1")),
+    "apellido_2": ("Segundo apellido", "", ("apellido_materno", "segundo_apellido", "materno", "apellido2")),
+    "nombres": ("Nombres", "", ("nombre",)),
+    "preferencia": ("Preferencia", "Número de la preferencia en la postulación",
+                    ("pref", "n_preferencia", "orden_preferencia", "nro_preferencia")),
+    "codigo": ("Código de carrera", "Debe existir en el catálogo", ("codigo_carrera", "cod_carrera", "carrera_codigo")),
+    "tipo_postulacion": ("Tipo de postulación", "Ej.: REGULAR", ("tipo", "tipo_de_postulacion")),
+    "estado_de_la_postulacion": ("Estado de la postulación", "Código: 24 seleccionado/a, 25 lista de espera",
+                                 ("estado", "estado_postulacion")),
+    "puntaje_ponderado": ("Puntaje ponderado", "Ej.: 712,35", ("puntaje", "ponderado")),
+    "lugar_en_la_lista": ("Lugar en la lista", "", ("lugar", "lugar_lista", "posicion")),
+    "nro_de_telefono": ("Teléfono", "", ("telefono", "fono", "telefono_fijo", "numero_de_telefono")),
+    "numero_de_celular": ("Celular", "", ("celular", "movil", "telefono_movil", "nro_de_celular", "fono_movil")),
+    "email": ("Correo", "", ("correo", "mail", "correo_electronico", "e_mail", "correo_personal")),
+}
+_EJEMPLOS = 3
 ETIQUETAS = {
     "nombres": "Nombres", "apellidos": "Apellidos", "celular": "Celular", "telefono": "Teléfono",
     "correo_personal": "Correo", "modalidad": "Modalidad", "postulaciones": "Postulaciones",
@@ -58,6 +84,19 @@ _MAX_NOMBRE = 100
 _MAX_TIPO = 30
 _CORREO = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _ENTERO = re.compile(r"^\d{1,9}$")
+
+
+class AsociacionPendienteError(wf.ReglaVioladaError):
+    """La carga aún no tiene sus columnas asociadas: hay que pasar por la pantalla de asociación."""
+
+    def __init__(self):
+        super().__init__("Primero asocie las columnas del archivo", 409)
+
+
+class AsociacionInvalidaError(wf.ReglaVioladaError):
+    def __init__(self, errores: dict):
+        super().__init__("Revise la asociación de columnas", 422)
+        self.errores = errores
 
 
 def _exigir_permiso(usuario):
@@ -114,18 +153,132 @@ def _leer(token, usuario) -> dict:
 
 # ── Análisis ────────────────────────────────────────────────────────
 
-def analizar_archivo(contenido: bytes, nombre_archivo: str, usuario) -> str:
-    """Lee el archivo y deja la carga pendiente, solo con las columnas que se conservan.
-    Devuelve su token."""
+def analizar_archivo(contenido: bytes, nombre_archivo: str, usuario, con_encabezados: bool = True) -> str:
+    """Lee el archivo y deja la carga pendiente de asociar sus columnas. Devuelve su token."""
     _exigir_permiso(usuario)
-    filas = archivos.leer_tabla(contenido, nombre_archivo, OBLIGATORIAS)
+    encabezados, filas = archivos.leer_crudo(contenido, nombre_archivo, con_encabezados)
     _purgar_vencidas()
     token = secrets.token_urlsafe(24)
     _guardar(token, {
         "usuario_id": usuario.id, "archivo": os.path.basename(nombre_archivo)[:255], "creado": time.time(),
-        "filas": [[numero, {c: fila.get(c, "") for c in COLUMNAS}] for numero, fila in filas],
+        "encabezados": encabezados, "crudas": [[numero, valores] for numero, valores in filas],
     })
     return token
+
+
+# ── Asociación de columnas ──────────────────────────────────────────
+
+def _normalizar(texto: str) -> str:
+    sin_tildes = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "_", sin_tildes.lower()).strip("_")
+
+
+def sugerir(encabezados) -> dict:
+    """{campo: índice de columna o None}: primero los nombres DEMRE de todos los campos y después
+    los otros nombres, para que un sinónimo no le quite la columna a otro campo. Una columna se
+    sugiere para un solo campo."""
+    normalizados = [_normalizar(e) for e in encabezados]
+    sugerencia, usadas = dict.fromkeys(CAMPOS), set()
+    for pasada in ("demre", "otros"):
+        for campo, (_etiqueta, _ayuda, otros) in CAMPOS.items():
+            if sugerencia[campo] is not None:
+                continue
+            for nombre in ((campo,) if pasada == "demre" else otros):
+                libres = [i for i, n in enumerate(normalizados) if n == nombre and i not in usadas]
+                if libres:
+                    sugerencia[campo] = libres[0]
+                    usadas.add(libres[0])
+                    break
+    return sugerencia
+
+
+def _ejemplos(filas, indice) -> list:
+    vistos = []
+    for _numero, valores in filas:
+        valor = _texto(valores[indice])
+        if valor and valor not in vistos:
+            vistos.append(valor[:40])
+            if len(vistos) == _EJEMPLOS:
+                break
+    return vistos
+
+
+def _pendiente_de_asociar(token, usuario) -> dict:
+    pendiente = _leer(token, usuario)
+    if "crudas" not in pendiente:
+        raise wf.ReglaVioladaError("Las columnas de esta carga ya se asociaron", 409)
+    return pendiente
+
+
+def asociacion(token, usuario, seleccion=None) -> dict:
+    """Datos de la pantalla de asociación: campos con la columna elegida (la sugerida, si no hay
+    `seleccion`) y, por cada columna del archivo, su nombre y unos ejemplos de valores."""
+    _exigir_permiso(usuario)
+    pendiente = _pendiente_de_asociar(token, usuario)
+    encabezados, filas = pendiente["encabezados"], pendiente["crudas"]
+    elegidas = sugerir(encabezados) if seleccion is None else seleccion
+    columnas = [{"indice": i, "nombre": nombre, "letra": archivos.letra_columna(i),
+                 "ejemplos": _ejemplos(filas, i)} for i, nombre in enumerate(encabezados)]
+    campos = [{"clave": campo, "etiqueta": etiqueta, "ayuda": ayuda, "obligatorio": campo in OBLIGATORIAS,
+               "columna": elegidas.get(campo)} for campo, (etiqueta, ayuda, _otros) in CAMPOS.items()]
+    usadas = {c["columna"] for c in campos if c["columna"] is not None}
+    return {"token": token, "archivo": pendiente["archivo"], "total": len(filas), "campos": campos,
+            "columnas": columnas, "descartadas": [c for c in columnas if c["indice"] not in usadas]}
+
+
+def leer_seleccion(formulario, cantidad_columnas=None) -> dict:
+    """{campo: índice o None} desde el formulario (`columna_<campo>`); un valor que no es un índice
+    válido queda como None."""
+    seleccion = {}
+    for campo in CAMPOS:
+        valor = str(formulario.get(f"columna_{campo}") or "").strip()
+        indice = int(valor) if valor.isdigit() else None
+        if indice is not None and cantidad_columnas is not None and indice >= cantidad_columnas:
+            indice = None
+        seleccion[campo] = indice
+    return seleccion
+
+
+def _validar_seleccion(seleccion, encabezados) -> dict:
+    errores, asignadas = {}, {}
+    for campo, indice in seleccion.items():
+        if indice is None:
+            if campo in OBLIGATORIAS:
+                errores[campo] = "Elija la columna del archivo que corresponde a este campo"
+            continue
+        if indice in asignadas:
+            errores[campo] = (f"La columna «{encabezados[indice]}» ya está asociada a "
+                              f"«{CAMPOS[asignadas[indice]][0]}»")
+        else:
+            asignadas[indice] = campo
+    return errores
+
+
+def _traducir(filas, seleccion) -> list:
+    """Filas con los campos del sistema: solo las columnas asociadas; el resto se descarta."""
+    return [[numero, {campo: (valores[indice] if indice is not None else "") for campo, indice in seleccion.items()}]
+            for numero, valores in filas]
+
+
+def _describir(seleccion, encabezados) -> dict:
+    return {campo: encabezados[indice] for campo, indice in seleccion.items() if indice is not None}
+
+
+def asociar(token, seleccion: dict, usuario):
+    """Guarda la asociación elegida: la carga pendiente se reescribe solo con las columnas asociadas
+    (RNF-02). Lanza AsociacionInvalidaError con los errores por campo."""
+    _exigir_permiso(usuario)
+    pendiente = _pendiente_de_asociar(token, usuario)
+    encabezados = pendiente["encabezados"]
+    seleccion = {campo: seleccion.get(campo) for campo in CAMPOS}
+    if any(i is not None and not (0 <= i < len(encabezados)) for i in seleccion.values()):
+        raise wf.ReglaVioladaError("Columna inexistente en el archivo", 400)
+    errores = _validar_seleccion(seleccion, encabezados)
+    if errores:
+        raise AsociacionInvalidaError(errores)
+    _guardar(token, {"usuario_id": usuario.id, "archivo": pendiente["archivo"], "creado": pendiente["creado"],
+                     "filas": _traducir(pendiente["crudas"], seleccion),
+                     "asociacion": _describir(seleccion, encabezados)})
 
 
 def _texto(valor) -> str:
@@ -326,13 +479,20 @@ def _analizar(filas) -> dict:
     return analisis
 
 
-def vista_previa(token, usuario) -> dict:
-    _exigir_permiso(usuario)
+def _pendiente_de_importar(token, usuario) -> dict:
     pendiente = _leer(token, usuario)
+    if "crudas" in pendiente:
+        raise AsociacionPendienteError()
     if "filas" not in pendiente:
         raise wf.ReglaVioladaError("Esta carga ya fue importada", 409)
+    return pendiente
+
+
+def vista_previa(token, usuario) -> dict:
+    _exigir_permiso(usuario)
+    pendiente = _pendiente_de_importar(token, usuario)
     analisis = _analizar(pendiente["filas"])
-    analisis.update(token=token, archivo=pendiente["archivo"])
+    analisis.update(token=token, archivo=pendiente["archivo"], asociacion=pendiente.get("asociacion", {}))
     return analisis
 
 
@@ -400,18 +560,21 @@ def importar_contenido(contenido: bytes, nombre_archivo: str, usuario):
     """Importa un archivo de una vez, sin vista previa ni carga pendiente en disco (datos de demostración).
     Devuelve la CargaMasiva."""
     _exigir_permiso(usuario)
-    filas = archivos.leer_tabla(contenido, nombre_archivo, OBLIGATORIAS)
-    filas = [[numero, {c: fila.get(c, "") for c in COLUMNAS}] for numero, fila in filas]
+    encabezados, filas = archivos.leer_crudo(contenido, nombre_archivo)
+    seleccion = sugerir(encabezados)
+    errores = _validar_seleccion(seleccion, encabezados)
+    if errores:
+        raise AsociacionInvalidaError(errores)
     with db.atomic():
-        return _importar_filas(filas, os.path.basename(nombre_archivo)[:255], usuario)[0]
+        return _importar_filas(_traducir(filas, seleccion), os.path.basename(nombre_archivo)[:255], usuario,
+                               _describir(seleccion, encabezados))[0]
 
 
 def _importar(token, usuario):
     with db.atomic():
-        pendiente = _leer(token, usuario)
-        if "filas" not in pendiente:
-            raise wf.ReglaVioladaError("Esta carga ya fue importada", 409)
-        carga, analisis = _importar_filas(pendiente["filas"], pendiente["archivo"], usuario)
+        pendiente = _pendiente_de_importar(token, usuario)
+        carga, analisis = _importar_filas(pendiente["filas"], pendiente["archivo"], usuario,
+                                          pendiente.get("asociacion", {}))
         # Ya no se conservan las filas: solo el detalle de errores, para descargarlo
         _guardar(token, {"usuario_id": usuario.id, "archivo": pendiente["archivo"], "creado": pendiente["creado"],
                          "carga_id": carga.id, "errores": analisis["errores"],
@@ -419,7 +582,7 @@ def _importar(token, usuario):
     return carga
 
 
-def _importar_filas(filas, nombre_archivo, usuario) -> tuple:
+def _importar_filas(filas, nombre_archivo, usuario, asociacion) -> tuple:
     """(CargaMasiva, análisis). Debe correr dentro de una transacción."""
     # Bloquea las cargas concurrentes para que dos importaciones no creen el mismo RUT
     db.execute_sql("LOCK TABLE carga_masiva IN SHARE ROW EXCLUSIVE MODE")
@@ -441,6 +604,7 @@ def _importar_filas(filas, nombre_archivo, usuario) -> tuple:
         "archivo": carga.nombre_archivo, "formato": "DEMRE", "total_filas": carga.total_filas,
         "postulaciones": analisis["postulaciones"], "creados": carga.creados,
         "actualizados": carga.actualizados, "sin_cambios": carga.omitidos, "filas_con_error": carga.con_error,
+        "asociacion": asociacion,
     })
     return carga, analisis
 
@@ -459,7 +623,7 @@ def errores_csv(token, usuario) -> str:
     pendiente = _leer(token, usuario)
     errores = pendiente.get("errores")
     if errores is None:
-        errores = _analizar(pendiente["filas"])["errores"]
+        errores = _analizar(_pendiente_de_importar(token, usuario)["filas"])["errores"]
     salida = io.StringIO()
     salida.write("\ufeff")  # para que Excel lo abra en UTF-8
     escritor = csv.writer(salida, delimiter=";")

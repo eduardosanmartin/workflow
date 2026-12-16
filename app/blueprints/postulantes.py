@@ -130,12 +130,38 @@ def carga_post():
         flash("Elija un archivo .csv o .xlsx", "error")
         return render_template("postulantes/carga.html", proceso=inicio.proceso_activo()), 422
     try:
-        token = cm.analizar_archivo(archivo.read(), archivo.filename, g.usuario)
+        token = cm.analizar_archivo(archivo.read(), archivo.filename, g.usuario,
+                                    con_encabezados=not request.form.get("sin_encabezados"))
     except wf.ReglaVioladaError as error:
         if error.codigo_http == 403:
             abort(403)
         flash(error.mensaje, "error")
         return render_template("postulantes/carga.html", proceso=inicio.proceso_activo()), error.codigo_http
+    return redirect(url_for("postulantes.columnas", token=token))
+
+
+@bp.get("/carga/<token>/columnas")
+def columnas(token):
+    _exigir(registro.puede_editar(g.usuario))
+    try:
+        datos = cm.asociacion(token, g.usuario)
+    except wf.ReglaVioladaError as error:
+        return _error_carga(error)
+    return render_template("postulantes/columnas.html", errores={}, **datos)
+
+
+@bp.post("/carga/<token>/columnas")
+def columnas_post(token):
+    _exigir(registro.puede_editar(g.usuario))
+    try:
+        datos = cm.asociacion(token, g.usuario)
+        seleccion = cm.leer_seleccion(request.form, len(datos["columnas"]))
+        cm.asociar(token, seleccion, g.usuario)
+    except cm.AsociacionInvalidaError as error:
+        datos = cm.asociacion(token, g.usuario, seleccion)
+        return render_template("postulantes/columnas.html", errores=error.errores, **datos), 422
+    except wf.ReglaVioladaError as error:
+        return _error_carga(error)
     return redirect(url_for("postulantes.previa", token=token))
 
 
@@ -144,9 +170,11 @@ def previa(token):
     _exigir(registro.puede_editar(g.usuario))
     try:
         analisis = cm.vista_previa(token, g.usuario)
+    except cm.AsociacionPendienteError:
+        return redirect(url_for("postulantes.columnas", token=token))
     except wf.ReglaVioladaError as error:
         return _error_carga(error)
-    return render_template("postulantes/previa.html", ETIQUETAS=cm.ETIQUETAS, mostrar=200, **analisis)
+    return render_template("postulantes/previa.html", ETIQUETAS=cm.ETIQUETAS, CAMPOS=cm.CAMPOS, mostrar=200, **analisis)
 
 
 @bp.post("/carga/<token>/importar")

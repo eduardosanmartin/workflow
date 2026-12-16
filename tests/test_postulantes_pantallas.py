@@ -94,9 +94,21 @@ def test_carga_masiva_de_punta_a_punta(staff):
     contenido = "\n".join((ENCABEZADO, fila(), fila("12345678", "9", email="x@y.cl"))).encode()
     respuesta = staff.post("/postulantes/carga", data={"archivo": (io.BytesIO(contenido), "carga.csv")},
                            content_type="multipart/form-data")
-    assert respuesta.status_code == 302
-    previa = respuesta.headers["Location"]
+    assert respuesta.status_code == 302 and respuesta.headers["Location"].endswith("/columnas")
+    columnas = respuesta.headers["Location"]
+    html = texto(staff.get(columnas))
+    assert "Asociar columnas" in html and "Columnas que no se cargan" in html and "ANA@gmail.com" in html
+    assert re.search(r'<option value="13" data-ejemplos="[^"]*"\s+selected>EMAIL', html)  # sugerida
+    previa = columnas.removesuffix("/columnas")
+    assert staff.get(previa).headers["Location"].endswith("/columnas")  # sin asociar no hay vista previa
+    formulario = {f"columna_{campo}": str(i) for i, campo in enumerate(
+        ("numero_documento", "dv", "apellido_1", "apellido_2", "nombres", "preferencia", "codigo", "tipo_postulacion",
+         "estado_de_la_postulacion", "puntaje_ponderado", "lugar_en_la_lista", "nro_de_telefono",
+         "numero_de_celular", "email"))}
+    respuesta = staff.post(columnas, data=formulario)
+    assert respuesta.status_code == 302 and respuesta.headers["Location"] == previa
     html = texto(staff.get(previa))
+    assert "Columnas asociadas (14)" in html
     assert "1 postulantes nuevos" in html and "1 filas con errores" in html and "ANA MARÍA PAZ ROJAS" in html
     assert m.Postulante.select().count() == 0  # aún no se guarda nada
 
@@ -114,10 +126,23 @@ def test_carga_masiva_de_punta_a_punta(staff):
 
 
 def test_carga_masiva_archivo_invalido(staff):
-    respuesta = staff.post("/postulantes/carga", data={"archivo": (io.BytesIO(b"a;b\n1;2\n"), "carga.csv")},
+    respuesta = staff.post("/postulantes/carga", data={"archivo": (io.BytesIO(b"a;b\n1;2\n"), "carga.xls")},
                            content_type="multipart/form-data")
-    assert respuesta.status_code == 422 and "Falta la columna obligatoria" in texto(respuesta)
+    assert respuesta.status_code == 422 and "debe ser .csv o .xlsx" in texto(respuesta)
     assert staff.post("/postulantes/carga", data={}).status_code == 422
+
+
+def test_asociacion_incompleta_vuelve_con_errores(staff):
+    columnas = staff.post("/postulantes/carga", data={"archivo": (io.BytesIO(b"a;b\n1;2\n"), "carga.csv"),
+                                                       "sin_encabezados": "on"},
+                          content_type="multipart/form-data").headers["Location"]
+    html = texto(staff.get(columnas))
+    assert "Columna A" in html and "Columna B" in html and "3 filas" not in html and "2 filas con datos" in html
+    respuesta = staff.post(columnas, data={"columna_email": "0", "columna_nombres": "0"})
+    html = texto(respuesta)
+    assert respuesta.status_code == 422 and "Revise los campos marcados" in html
+    assert "ya está asociada a «Nombres»" in html and "Elija la columna del archivo" in html
+    assert re.search(r'<option value="0" data-ejemplos="[^"]*"\s+selected>Columna A', html)  # conserva lo elegido
 
 
 def test_carga_ajena_no_se_ve(app, staff):

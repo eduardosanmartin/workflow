@@ -45,8 +45,14 @@ JUAN = fila("12345678", "5", 2, "PSI", nombres="JUAN", apellido_1="PÉREZ", apel
 EXTRAS = "SEXO;CODIGO_ETNIA;CALLE"
 
 
-def analizar(admin, contenido, nombre="carga.csv"):
-    token = cm.analizar_archivo(contenido, nombre, admin)
+def sugerida(token, admin) -> dict:
+    return {c["clave"]: c["columna"] for c in cm.asociacion(token, admin)["campos"]}
+
+
+def analizar(admin, contenido, nombre="carga.csv", con_encabezados=True):
+    """Sube el archivo, acepta la asociación sugerida y devuelve la vista previa."""
+    token = cm.analizar_archivo(contenido, nombre, admin, con_encabezados=con_encabezados)
+    cm.asociar(token, sugerida(token, admin), admin)
     return token, cm.vista_previa(token, admin)
 
 
@@ -118,10 +124,16 @@ def test_filas_inconsistentes_de_una_persona(admin, segunda, motivo):
     assert {e["fila"]: e["motivo"] for e in previa["errores"]}[3] == motivo
 
 
-def test_columna_obligatoria_faltante_rechaza_el_archivo(admin):
+def test_campo_obligatorio_sin_columna_no_deja_continuar(admin):
     sin_correo = ENCABEZADO.replace(";EMAIL", "")
-    with pytest.raises(ReglaVioladaError, match="email"):
-        cm.analizar_archivo(archivo(fila().rsplit(";", 1)[0], encabezado=sin_correo), "c.csv", admin)
+    token = cm.analizar_archivo(archivo(fila().rsplit(";", 1)[0], encabezado=sin_correo), "c.csv", admin)
+    seleccion = sugerida(token, admin)
+    assert seleccion["email"] is None
+    with pytest.raises(cm.AsociacionInvalidaError) as error:
+        cm.asociar(token, seleccion, admin)
+    assert set(error.value.errores) == {"email"}
+    with pytest.raises(cm.AsociacionPendienteError):
+        cm.vista_previa(token, admin)
 
 
 def test_columnas_opcionales_y_minusculas(admin):
@@ -177,6 +189,99 @@ def test_carga_pendiente_vencida(admin, carpeta):
     ruta.write_text(json.dumps(datos), encoding="utf-8")
     with pytest.raises(ReglaVioladaError, match="venció"):
         cm.vista_previa(token, admin)
+
+
+# ── Asociación de columnas ──
+
+def test_sugerencia_por_nombre_sin_mayusculas_tildes_ni_espacios(admin):
+    encabezados = ["Correo Electrónico", "RUT sin DV", "Dígito Verificador", "Apellido Paterno", "Apellido materno",
+                   "Nombres", "Preferencia", "Código Carrera", "Tipo", "Estado", "Fono Móvil", "Otra cosa"]
+    sugerencia = cm.sugerir(encabezados)
+    assert {campo: encabezados[i] for campo, i in sugerencia.items() if i is not None} == {
+        "email": "Correo Electrónico", "numero_documento": "RUT sin DV", "dv": "Dígito Verificador",
+        "apellido_1": "Apellido Paterno", "apellido_2": "Apellido materno", "nombres": "Nombres",
+        "preferencia": "Preferencia", "codigo": "Código Carrera", "tipo_postulacion": "Tipo",
+        "estado_de_la_postulacion": "Estado", "numero_de_celular": "Fono Móvil"}
+    # una columna se sugiere para un solo campo, aunque dos encabezados se llamen igual
+    assert cm.sugerir(["email", "EMAIL"])["email"] == 0
+    # el nombre DEMRE gana sobre un sinónimo de otro campo («telefono» es sinónimo del teléfono)
+    assert cm.sugerir(["TELEFONO", "NRO_DE_TELEFONO"])["nro_de_telefono"] == 1
+
+
+def test_pantalla_de_asociacion_con_ejemplos_y_descartadas(admin):
+    contenido = archivo(fila() + ";F;3;LOS ROBLES 123", JUAN + ";M;0;CALLE 1", encabezado=f"{ENCABEZADO};{EXTRAS}")
+    token = cm.analizar_archivo(contenido, "c.csv", admin)
+    datos = cm.asociacion(token, admin)
+    assert datos["total"] == 2 and len(datos["campos"]) == len(cm.COLUMNAS)
+    email = next(c for c in datos["campos"] if c["clave"] == "email")
+    assert email["obligatorio"] and datos["columnas"][email["columna"]]["ejemplos"] == ["ANA@gmail.com", "juan.perez@gmail.com"]
+    assert [c["nombre"] for c in datos["descartadas"]] == ["SEXO", "CODIGO_ETNIA", "CALLE"]
+
+
+def test_columnas_con_otros_nombres_y_en_otro_orden(admin):
+    encabezado = "Correo;Celular;Nombres;Apellido paterno;RUT sin DV;DV;Código carrera;Pref;Tipo;Estado"
+    contenido = f"{encabezado}\nana@b.cl;911111111;ANA;PAZ;11111111;1;ENF;3;REGULAR;24\n".encode()
+    _, previa = analizar(admin, contenido)
+    [nuevo] = previa["nuevos"]
+    assert nuevo["rut"] == "11111111-1" and nuevo["datos"]["correo_personal"] == "ana@b.cl"
+    assert nuevo["postulaciones"][0]["codigo"] == "ENF" and previa["asociacion"]["codigo"] == "Código carrera"
+
+
+def test_archivo_sin_encabezados_se_asocia_por_letra(admin):
+    contenido = (fila() + "\n" + JUAN).encode()
+    token = cm.analizar_archivo(contenido, "c.csv", admin, con_encabezados=False)
+    datos = cm.asociacion(token, admin)
+    assert datos["total"] == 2 and [c["nombre"] for c in datos["columnas"]][:3] == ["Columna A", "Columna B", "Columna C"]
+    assert all(c["columna"] is None for c in datos["campos"])  # sin nombres no hay sugerencia
+    cm.asociar(token, {campo: i for i, campo in enumerate(cm.COLUMNAS)}, admin)
+    previa = cm.vista_previa(token, admin)
+    assert [n["rut"] for n in previa["nuevos"]] == ["11111111-1", "12345678-5"]
+    assert previa["asociacion"]["email"] == "Columna N"
+
+
+def test_una_columna_no_puede_usarse_para_dos_campos(admin):
+    token = cm.analizar_archivo(archivo(fila()), "c.csv", admin)
+    seleccion = sugerida(token, admin)
+    seleccion["nro_de_telefono"] = seleccion["numero_de_celular"]
+    with pytest.raises(cm.AsociacionInvalidaError) as error:
+        cm.asociar(token, seleccion, admin)
+    assert error.value.errores == {"numero_de_celular": "La columna «NUMERO_DE_CELULAR» ya está asociada a «Teléfono»"}
+
+
+def test_columna_inexistente_se_rechaza(admin):
+    token = cm.analizar_archivo(archivo(fila()), "c.csv", admin)
+    with pytest.raises(ReglaVioladaError) as error:
+        cm.asociar(token, {**sugerida(token, admin), "email": 99}, admin)
+    assert error.value.codigo_http == 400
+    assert cm.leer_seleccion({"columna_email": "99", "columna_dv": "x"}, 14)["email"] is None
+
+
+def test_mientras_se_asocia_se_guarda_todo_y_al_asociar_solo_lo_elegido(admin, carpeta):
+    contenido = archivo(fila() + ";F;3;LOS ROBLES 123", encabezado=f"{ENCABEZADO};{EXTRAS}")
+    token = cm.analizar_archivo(contenido, "c.csv", admin)
+    ruta = carpeta / f"{token}.json"
+    assert "LOS ROBLES" in ruta.read_text(encoding="utf-8")  # temporal, hasta asociar
+    seleccion = {**sugerida(token, admin), "puntaje_ponderado": None}
+    cm.asociar(token, seleccion, admin)
+    guardado = ruta.read_text(encoding="utf-8")
+    assert "LOS ROBLES" not in guardado and "712,35" not in guardado and "crudas" not in guardado
+    assert json.loads(guardado)["asociacion"]["email"] == "EMAIL"
+    with pytest.raises(ReglaVioladaError, match="ya se asociaron"):
+        cm.asociar(token, seleccion, admin)
+
+
+def test_la_auditoria_registra_la_asociacion(admin):
+    token, _ = analizar(admin, archivo(*ANA))
+    cm.importar(token, admin)
+    asociacion = auditorias("CARGA_MASIVA")[0].valor_nuevo["asociacion"]
+    assert asociacion["numero_documento"] == "NUMERO_DOCUMENTO" and asociacion["email"] == "EMAIL"
+
+
+def test_importar_sin_asociar_no_se_puede(admin):
+    token = cm.analizar_archivo(archivo(fila()), "c.csv", admin)
+    with pytest.raises(cm.AsociacionPendienteError):
+        cm.importar(token, admin)
+    assert m.Postulante.select().count() == 0
 
 
 # ── Importación ──
