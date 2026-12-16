@@ -446,7 +446,12 @@ tr.fila-actual td, tr.fila-actual:hover td { background: var(--info-fondo); }
 .filtros .acciones .secundario { margin: 0; }
 .filtros-bandeja { grid-template-columns: repeat(auto-fill, minmax(min(100%, 7.5rem), 1fr)); }
 .filtros-bandeja input[type=date] { padding-left: .6rem; padding-right: .5rem; }
-@media (max-width: 480px) { .filtros-bandeja .campo-fecha { grid-column: 1 / -1; } }
+/* En pantallas angostas: un filtro por fila, a todo el ancho, y el botón junto al último */
+@media (max-width: 640px) {
+  .filtros-bandeja { grid-template-columns: minmax(0, 1fr) auto; }
+  .filtros-bandeja > :not(.acciones) { grid-column: 1 / -1; }
+  .filtros-bandeja > :nth-last-child(2) { grid-column: 1; }
+}
 @media (min-width: 900px) { .filtros-bandeja { grid-template-columns: repeat(4, minmax(0, 15rem)); } }
 
 .modulo-propio { display: flex; flex-wrap: wrap; gap: .75rem 1rem; align-items: flex-end; margin-bottom: 1rem; }
@@ -519,8 +524,9 @@ td.acciones-fila:has(.acciones-bandeja) { width: 1%; }
   .tabla-bandeja thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .tabla-bandeja, .tabla-bandeja tbody { display: block; width: 100%; }
   .tabla-bandeja tr {
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 7rem), 1fr)); gap: .55rem 1rem;
-    padding: 1rem; border-bottom: 1px solid var(--borde);
+    /* auto-fit: los datos se reparten en todo el ancho de la tarjeta, sin columnas vacías a la derecha */
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: .55rem 1rem;
+    padding: 1rem; border-bottom: 1px solid var(--borde); position: relative;
   }
   .tabla-bandeja tr:last-child { border-bottom: 0; }
   .tabla-bandeja tbody tr:hover td { background: transparent; }
@@ -528,8 +534,11 @@ td.acciones-fila:has(.acciones-bandeja) { width: 1%; }
   .tabla-bandeja td.numero-fila { grid-column: 1 / -1; font-size: 1.15rem; }
   .tabla-bandeja td.celda-principal { grid-column: 1 / -1; margin-top: -.45rem; }
   .tabla-bandeja td.acciones-fila { grid-column: 1 / -1; width: auto; padding-top: .25rem; }
-  .tabla-bandeja td[data-etiqueta="Esperando"] { grid-column: 1 / -1; }
-  .tabla-bandeja td[data-etiqueta]:not(.celda-principal)::before {
+  /* El tipo (DEM / ESP) va arriba a la derecha de la tarjeta, frente al número, sin rótulo */
+  .tabla-bandeja td.celda-tipo { position: absolute; top: 1rem; right: 1rem; width: auto; }
+  .tabla-bandeja td.celda-tipo::before { display: none; }
+  .tabla-bandeja td.acciones-fila:has(.acciones-iconos), .tabla-bandeja td.acciones-fila:has(.acciones-bandeja) { width: auto; }
+  .tabla-bandeja td[data-etiqueta]:not(.celda-principal):not(.celda-tipo)::before {
     content: attr(data-etiqueta); display: block; margin-bottom: .1rem;
     font-size: .7rem; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; color: var(--texto-suave);
   }
@@ -584,6 +593,7 @@ td.acciones-fila:has(.acciones-iconos) { width: 1%; white-space: nowrap; }
   .tabla-bandeja.compacta tr { gap: .3rem .85rem; padding: .6rem .85rem; }
   .tabla-bandeja.compacta td { padding: 0; }
   .tabla-bandeja.compacta td.numero-fila { font-size: 1rem; }
+  .tabla-bandeja.compacta td.celda-tipo { top: .6rem; right: .85rem; }
   .tabla-bandeja.compacta td.celda-principal { margin-top: -.3rem; }
   .tabla-bandeja.compacta .postulante-celda small { max-width: 100%; }
   .tabla-bandeja.compacta .acciones-iconos { justify-content: flex-start; }
