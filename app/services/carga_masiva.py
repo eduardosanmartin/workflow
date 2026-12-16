@@ -1,12 +1,18 @@
-"""Carga masiva de postulantes desde CSV o Excel (RF-08), para el Administrador y el Gestor.
+"""Carga de postulantes y postulaciones desde el archivo DEMRE (RF-08), para el Administrador
+y el Gestor.
+
+El archivo trae una fila por postulación: el RUT (NUMERO_DOCUMENTO + DV) se repite tantas veces
+como carreras a las que postuló. Se agrupa por RUT y, por cada persona, se crea o se sobrescribe
+el postulante (modalidad DEMRE) y se reemplazan todas sus postulaciones. Si alguna fila de una
+persona tiene un error, no se importa ninguna de sus filas.
 
 Flujo: se sube el archivo y se muestra una vista previa (nuevos, existentes con sus cambios y
-filas con error); al confirmar, se importa en una sola transacción según la política elegida
-para los existentes.
+filas con error); al confirmar, se importa en una sola transacción.
 
-El archivo original no se guarda (RNF-02). Entre la vista previa y la confirmación se conservan
-solo las filas leídas, en un archivo temporal del servidor que vence en una hora; tras importar,
-queda solo el detalle de errores para descargarlo.
+Del archivo se conservan solo las columnas de COLUMNAS; las demás (etnia, domicilio, puntajes de
+las pruebas, etc.) se descartan al leerlo (RNF-02). El archivo original no se guarda. Entre la
+vista previa y la confirmación se conservan solo esas columnas, en un archivo temporal del
+servidor que vence en una hora; tras importar, queda solo el detalle de errores.
 """
 
 import csv
@@ -16,8 +22,10 @@ import os
 import re
 import secrets
 import time
+from decimal import Decimal, InvalidOperation
 
 import openpyxl
+from openpyxl.utils import get_column_letter
 from flask import current_app
 from peewee import IntegrityError
 
@@ -25,36 +33,31 @@ from app import models as m
 from app.db import db
 from app.services import archivos, auditoria
 from app.services import workflow as wf
-from app.services.inicio import CARRERAS, _actualizar_postulante
-from app.services.postulantes import CAMPOS_EDITABLES, validar_postulante
+from app.services.postulantes import normalizar_telefono
 from app.services.registro import eliminar_en_para_carga, puede_editar
 from app.services.rut import RutInvalido, normalizar
 
-COLUMNAS = {
-    "rut_postulante": "rut",
-    "nombres_postulante": "nombres",
-    "apellidos_postulante": "apellidos",
-    "telefono_postulante": "telefono",
-    "correo_personal_postulante": "correo_personal",
-    "carrera1_postulante": "carrera1",
-    "carrera2_postulante": "carrera2",
-    "carrera3_postulante": "carrera3",
-}
-OBLIGATORIAS = tuple(c for c in COLUMNAS if not c.startswith(("carrera2", "carrera3")))
-ALIAS = {"telefonos_postulante": "telefono_postulante", "teléfonos_postulante": "telefono_postulante"}
-POLITICAS = {
-    "NO_MODIFICAR": "No modificar",
-    "COMPLETAR": "Completar solo los campos vacíos",
-    "SOBRESCRIBIR": "Sobrescribir",
-}
+# Columnas del archivo DEMRE que se conservan (encabezados sin distinguir mayúsculas)
+COLUMNAS = (
+    "numero_documento", "dv", "apellido_1", "apellido_2", "nombres", "preferencia", "codigo",
+    "tipo_postulacion", "estado_de_la_postulacion", "puntaje_ponderado", "lugar_en_la_lista",
+    "nro_de_telefono", "numero_de_celular", "email",
+)
+OPCIONALES = ("apellido_2", "nro_de_telefono", "puntaje_ponderado", "lugar_en_la_lista")
+OBLIGATORIAS = tuple(c for c in COLUMNAS if c not in OPCIONALES)
 ETIQUETAS = {
-    "nombres": "Nombres", "apellidos": "Apellidos", "telefono": "Teléfono", "correo_personal": "Correo personal",
-    "carrera1": "Carrera 1", "carrera2": "Carrera 2", "carrera3": "Carrera 3",
+    "nombres": "Nombres", "apellidos": "Apellidos", "celular": "Celular", "telefono": "Teléfono",
+    "correo_personal": "Correo", "modalidad": "Modalidad", "postulaciones": "Postulaciones",
 }
+PERSONALES = ("nombres", "apellidos", "celular", "telefono", "correo_personal")
 
 _VIGENCIA = 60 * 60
 _TOKEN = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
 _LOTE = 1000
+_MAX_NOMBRE = 100
+_MAX_TIPO = 30
+_CORREO = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+_ENTERO = re.compile(r"^\d{1,9}$")
 
 
 def _exigir_permiso(usuario):
@@ -112,90 +115,214 @@ def _leer(token, usuario) -> dict:
 # ── Análisis ────────────────────────────────────────────────────────
 
 def analizar_archivo(contenido: bytes, nombre_archivo: str, usuario) -> str:
-    """Lee el archivo y deja la carga pendiente. Devuelve su token."""
+    """Lee el archivo y deja la carga pendiente, solo con las columnas que se conservan.
+    Devuelve su token."""
     _exigir_permiso(usuario)
-    filas = archivos.leer_tabla(contenido, nombre_archivo, OBLIGATORIAS, ALIAS)
+    filas = archivos.leer_tabla(contenido, nombre_archivo, OBLIGATORIAS)
     _purgar_vencidas()
     token = secrets.token_urlsafe(24)
     _guardar(token, {
         "usuario_id": usuario.id, "archivo": os.path.basename(nombre_archivo)[:255], "creado": time.time(),
-        "filas": [[numero, {COLUMNAS[c]: v for c, v in fila.items() if c in COLUMNAS}] for numero, fila in filas],
+        "filas": [[numero, {c: fila.get(c, "") for c in COLUMNAS}] for numero, fila in filas],
     })
     return token
 
 
-def _rut_o_none(valor):
-    try:
-        return normalizar(valor)
-    except RutInvalido:
+def _texto(valor) -> str:
+    return " ".join(str(valor or "").split())
+
+
+def _decimal(valor):
+    texto = _texto(valor).replace(",", ".")
+    if not texto:
         return None
+    try:
+        numero = Decimal(texto)
+    except InvalidOperation:
+        raise ValueError from None
+    if not numero.is_finite() or numero < 0 or numero >= 10000:
+        raise ValueError
+    return str(numero.quantize(Decimal("0.01")))
+
+
+def _leer_fila(fila, activas) -> tuple:
+    """(rut, datos personales, postulación) de una fila, o lanza ValueError con los motivos."""
+    motivos = []
+    rut = None
+    try:
+        rut = normalizar(f"{_texto(fila.get('numero_documento'))}-{_texto(fila.get('dv'))}")
+    except RutInvalido as error:
+        motivos.append(str(error))
+
+    nombres = _texto(fila.get("nombres"))
+    apellidos = " ".join(p for p in (_texto(fila.get("apellido_1")), _texto(fila.get("apellido_2"))) if p)
+    for valor, etiqueta in ((nombres, "Los nombres"), (apellidos, "Los apellidos")):
+        if not valor:
+            motivos.append(f"{etiqueta} son obligatorios")
+        elif len(valor) > _MAX_NOMBRE:
+            motivos.append(f"{etiqueta} no pueden superar {_MAX_NOMBRE} caracteres")
+    personales = {"nombres": nombres, "apellidos": apellidos, "celular": None, "telefono": None,
+                  "correo_personal": _texto(fila.get("email")).lower()}
+    for campo, columna, etiqueta in (("celular", "numero_de_celular", "El celular"),
+                                     ("telefono", "nro_de_telefono", "El teléfono")):
+        try:
+            personales[campo] = normalizar_telefono(fila.get(columna))
+        except ValueError:
+            motivos.append(f"{etiqueta} debe tener entre 8 y 15 dígitos")
+    if not personales["celular"] and not any("celular" in mot for mot in motivos):
+        motivos.append("El celular es obligatorio")
+    if not personales["correo_personal"]:
+        motivos.append("El correo es obligatorio")
+    elif not _CORREO.match(personales["correo_personal"]):
+        motivos.append("El correo no tiene un formato válido")
+
+    postulacion = {"codigo": _texto(fila.get("codigo")).upper(),
+                   "tipo_postulacion": _texto(fila.get("tipo_postulacion")).upper()}
+    for campo, columna, etiqueta, obligatorio in (
+            ("preferencia", "preferencia", "La preferencia", True),
+            ("estado", "estado_de_la_postulacion", "El estado de la postulación", True),
+            ("lugar_en_lista", "lugar_en_la_lista", "El lugar en la lista", False)):
+        valor = _texto(fila.get(columna))
+        if not valor:
+            if obligatorio:
+                motivos.append(f"{etiqueta} es obligatorio" if campo == "estado" else f"{etiqueta} es obligatoria")
+            postulacion[campo] = None
+        elif not _ENTERO.match(valor) or (campo == "preferencia" and int(valor) < 1):
+            motivos.append(f"{etiqueta} debe ser un número entero")
+        else:
+            postulacion[campo] = int(valor)
+    if postulacion.get("preferencia") is not None and postulacion["preferencia"] > 32767:
+        motivos.append("La preferencia debe ser un número entero")
+    if postulacion.get("estado") is not None and postulacion["estado"] > 32767:
+        motivos.append("El estado de la postulación debe ser un número entero")
+    try:
+        postulacion["puntaje_ponderado"] = _decimal(fila.get("puntaje_ponderado"))
+    except ValueError:
+        motivos.append("El puntaje ponderado debe ser un número (ej.: 712,35)")
+    if not postulacion["codigo"]:
+        motivos.append("El código de carrera es obligatorio")
+    elif postulacion["codigo"] not in activas:
+        motivos.append(f"La carrera {postulacion['codigo']} no existe o no está activa en el catálogo")
+    if not postulacion["tipo_postulacion"]:
+        motivos.append("El tipo de postulación es obligatorio")
+    elif len(postulacion["tipo_postulacion"]) > _MAX_TIPO:
+        motivos.append(f"El tipo de postulación admite hasta {_MAX_TIPO} caracteres")
+    if motivos:
+        raise ValueError(rut, "; ".join(motivos))
+    return rut, personales, postulacion
+
+
+def _resumen(postulaciones) -> list:
+    """Texto de cada postulación, para comparar y mostrar los cambios."""
+    return [f"{p['preferencia']}: {p['codigo']} · {p['tipo_postulacion'] or '—'} · {p['estado'] or '—'}"
+            f"{' · ' + p['puntaje_ponderado'] if p.get('puntaje_ponderado') else ''}"
+            f"{' · lugar ' + str(p['lugar_en_lista']) if p.get('lugar_en_lista') is not None else ''}"
+            for p in postulaciones]
 
 
 def _existentes_en_lote(ruts) -> dict:
-    """{rut: (postulante, datos de RF-06)} con pocas consultas, para miles de filas."""
+    """{rut: (postulante, datos actuales con sus postulaciones)} con pocas consultas."""
     resultado = {}
     ruts = list(ruts)
     for inicio in range(0, len(ruts), _LOTE):
         postulantes = {p.id: p for p in m.Postulante.select().where(m.Postulante.rut.in_(ruts[inicio:inicio + _LOTE]))}
         if not postulantes:
             continue
-        datos = {pid: {"rut": p.rut, "nombres": p.nombres, "apellidos": p.apellidos, "telefono": p.telefono or "",
-                       "correo_personal": p.correo_personal, **{c: None for c in CARRERAS}}
+        datos = {pid: {"nombres": p.nombres, "apellidos": p.apellidos, "celular": p.celular,
+                       "telefono": p.telefono, "correo_personal": p.correo_personal, "modalidad": p.modalidad,
+                       "postulaciones": []}
                  for pid, p in postulantes.items()}
-        filas = (m.PostulanteCarrera.select(m.PostulanteCarrera.postulante, m.PostulanteCarrera.preferencia, m.Carrera.codigo)
-                 .join(m.Carrera).where(m.PostulanteCarrera.postulante.in_(list(postulantes))).tuples())
-        for postulante_id, preferencia, codigo in filas:
-            datos[postulante_id][f"carrera{preferencia}"] = codigo
+        filas = (m.Postulacion.select(m.Postulacion, m.Carrera.codigo)
+                 .join(m.Carrera).where(m.Postulacion.postulante.in_(list(postulantes)))
+                 .order_by(m.Postulacion.postulante, m.Postulacion.orden).objects())
+        for f in filas:
+            datos[f.postulante_id]["postulaciones"].append({
+                "preferencia": f.preferencia, "codigo": f.codigo, "tipo_postulacion": f.tipo_postulacion,
+                "estado": f.estado, "lugar_en_lista": f.lugar_en_lista,
+                "puntaje_ponderado": str(f.puntaje_ponderado) if f.puntaje_ponderado is not None else None})
         for pid, p in postulantes.items():
             resultado[p.rut] = (p, datos[pid])
     return resultado
 
 
-def _diferencias(anteriores, limpios) -> dict:
+def _diferencias(anteriores, personales, postulaciones) -> dict:
     cambios = {}
-    for campo in CAMPOS_EDITABLES:
-        antes, despues = anteriores.get(campo) or None, limpios.get(campo) or None
+    for campo in PERSONALES:
+        antes, despues = anteriores.get(campo) or None, personales.get(campo) or None
         if antes != despues:
             cambios[campo] = (antes, despues)
+    if anteriores["modalidad"] != "DEMRE":
+        cambios["modalidad"] = (anteriores["modalidad"], "DEMRE")
+    antes, despues = _resumen(anteriores["postulaciones"]), _resumen(postulaciones)
+    if antes != despues:
+        cambios["postulaciones"] = (antes, despues)
     return cambios
 
 
-def _para_completar(anteriores, limpios) -> dict:
-    """Solo los campos vacíos, sin dejar carreras repetidas ni la 3 sin la 2."""
-    cambios = {c: (None, limpios[c]) for c in CAMPOS_EDITABLES if not anteriores.get(c) and limpios.get(c)}
-    carreras = [cambios.get(c, (None, anteriores.get(c)))[1] for c in CARRERAS]
-    llenas = [c for c in carreras if c]
-    if len(set(llenas)) != len(llenas) or (carreras[2] and not carreras[1]):
-        cambios = {c: v for c, v in cambios.items() if c not in CARRERAS}
-    return cambios
+def _agrupar(filas, activas) -> tuple:
+    """({rut: persona}, errores). Una persona con alguna fila errónea queda entera en errores."""
+    personas, errores = {}, []
+    for numero, fila in filas:
+        try:
+            rut, personales, postulacion = _leer_fila(fila, activas)
+        except ValueError as error:
+            rut, motivo = error.args
+            if rut is None:
+                errores.append({"fila": numero, "rut": f"{_texto(fila.get('numero_documento'))}-{_texto(fila.get('dv'))}",
+                                "motivo": motivo})
+                continue
+            personas.setdefault(rut, {"filas": [], "errores": {}})["errores"][numero] = motivo
+            personas[rut]["filas"].append((numero, None, None))
+            continue
+        personas.setdefault(rut, {"filas": [], "errores": {}})["filas"].append((numero, personales, postulacion))
+
+    validas = {}
+    for rut, persona in personas.items():
+        filas_ok = [(n, d, p) for n, d, p in persona["filas"] if d is not None]
+        motivos = dict(persona["errores"])
+        if filas_ok:
+            primera, base = filas_ok[0][0], filas_ok[0][1]
+            vistas_pref, vistas_carrera = {}, {}
+            for numero, datos, postulacion in filas_ok:
+                if datos != base:
+                    motivos[numero] = f"Los datos personales no coinciden con los de la fila {primera}"
+                elif postulacion["preferencia"] in vistas_pref:
+                    motivos[numero] = f"Preferencia repetida (fila {vistas_pref[postulacion['preferencia']]})"
+                elif postulacion["codigo"] in vistas_carrera:
+                    motivos[numero] = f"Carrera repetida (fila {vistas_carrera[postulacion['codigo']]})"
+                vistas_pref.setdefault(postulacion["preferencia"], numero)
+                vistas_carrera.setdefault(postulacion["codigo"], numero)
+        if motivos:
+            con_error = sorted(motivos)
+            for numero, _d, _p in persona["filas"]:
+                motivo = motivos.get(numero) or (
+                    f"No se importa: el mismo RUT tiene errores en la fila {', '.join(map(str, con_error))}")
+                errores.append({"fila": numero, "rut": rut, "motivo": motivo})
+            continue
+        postulaciones = sorted((p for _n, _d, p in filas_ok), key=lambda p: p["preferencia"])
+        validas[rut] = {"filas": [n for n, _d, _p in filas_ok], "datos": filas_ok[0][1], "postulaciones": postulaciones}
+    errores.sort(key=lambda e: e["fila"])
+    return validas, errores
 
 
 def _analizar(filas) -> dict:
     activas = {c.codigo for c in m.Carrera.select(m.Carrera.codigo).where(m.Carrera.activo == True)}  # noqa: E712
-    existentes = _existentes_en_lote({r for r in (_rut_o_none(f.get("rut")) for _, f in filas) if r})
-    analisis = {"total": len(filas), "nuevos": [], "existentes": [], "errores": []}
-    primera_fila = {}
-    for numero, fila in filas:
-        limpios, errores = validar_postulante(fila, activas)
-        if errores:
-            analisis["errores"].append({"fila": numero, "rut": fila.get("rut", ""), "motivo": "; ".join(errores.values())})
-            continue
-        rut = limpios["rut"]
-        if rut in primera_fila:
-            analisis["errores"].append({"fila": numero, "rut": fila.get("rut", ""),
-                                        "motivo": f"RUT repetido en el archivo (fila {primera_fila[rut]})"})
-            continue
-        primera_fila[rut] = numero
-        nombre = f"{limpios['nombres']} {limpios['apellidos']}"
+    personas, errores = _agrupar(filas, activas)
+    existentes = _existentes_en_lote(personas)
+    analisis = {"total": len(filas), "nuevos": [], "existentes": [], "errores": errores}
+    for rut, persona in sorted(personas.items(), key=lambda par: par[1]["filas"][0]):
+        datos = persona["datos"]
+        item = {"fila": persona["filas"][0], "filas": persona["filas"], "rut": rut,
+                "nombre": f"{datos['nombres']} {datos['apellidos']}", "datos": datos,
+                "postulaciones": persona["postulaciones"]}
         if rut not in existentes:
-            analisis["nuevos"].append({"fila": numero, "rut": rut, "nombre": nombre, "datos": limpios})
+            analisis["nuevos"].append(item)
             continue
         postulante, anteriores = existentes[rut]
-        analisis["existentes"].append({
-            "fila": numero, "rut": rut, "nombre": nombre, "postulante": postulante, "anteriores": anteriores,
-            "datos": limpios, "cambios": _diferencias(anteriores, limpios),
-            "completar": _para_completar(anteriores, limpios),
-        })
+        item.update(postulante=postulante, anteriores=anteriores,
+                    cambios=_diferencias(anteriores, datos, persona["postulaciones"]))
+        analisis["existentes"].append(item)
+    analisis["postulaciones"] = sum(len(p["postulaciones"]) for p in analisis["nuevos"] + analisis["existentes"])
     return analisis
 
 
@@ -211,74 +338,111 @@ def vista_previa(token, usuario) -> dict:
 
 # ── Importación ─────────────────────────────────────────────────────
 
-def _crear_nuevos(nuevos, carga, eliminar_en):
-    codigos = {c.codigo: c.id for c in m.Carrera.select()}
+def _filas_postulacion(postulante_id, postulaciones, codigos) -> list:
+    return [{"postulante": postulante_id, "orden": orden, "preferencia": p["preferencia"],
+             "carrera": codigos[p["codigo"]], "tipo_postulacion": p["tipo_postulacion"], "estado": p["estado"],
+             "puntaje_ponderado": p["puntaje_ponderado"], "lugar_en_lista": p["lugar_en_lista"]}
+            for orden, p in enumerate(postulaciones, 1)]
+
+
+def _crear_nuevos(nuevos, carga, eliminar_en, codigos):
     for inicio in range(0, len(nuevos), _LOTE):
         lote = nuevos[inicio:inicio + _LOTE]
         ids = (m.Postulante.insert_many([{
-            "rut": n["datos"]["rut"], "nombres": n["datos"]["nombres"], "apellidos": n["datos"]["apellidos"],
-            "telefono": n["datos"]["telefono"], "correo_personal": n["datos"]["correo_personal"],
+            "rut": n["rut"], **n["datos"], "modalidad": "DEMRE",
             "origen": "CARGA_MASIVA", "carga": carga.id, "eliminar_en": eliminar_en,
         } for n in lote]).returning(m.Postulante.id).tuples().execute())
-        carreras = []
+        filas = []
         for (postulante_id,), nuevo in zip(ids, lote):
-            for preferencia, campo in enumerate(CARRERAS, 1):
-                if nuevo["datos"][campo]:
-                    carreras.append({"postulante": postulante_id, "preferencia": preferencia,
-                                     "carrera": codigos[nuevo["datos"][campo]]})
-        if carreras:
-            m.PostulanteCarrera.insert_many(carreras).execute()
+            filas += _filas_postulacion(postulante_id, nuevo["postulaciones"], codigos)
+        for desde in range(0, len(filas), _LOTE):
+            m.Postulacion.insert_many(filas[desde:desde + _LOTE]).execute()
 
 
-def importar(token, politica, usuario):
+def _sobrescribir(existentes, codigos) -> list:
+    """Sobrescribe los datos y reemplaza las postulaciones de los que cambiaron. Devuelve las
+    ediciones para la auditoría."""
+    ediciones, filas, ids = [], [], []
+    ahora = m.ahora()
+    for existente in existentes:
+        cambios = existente["cambios"]
+        if not cambios:
+            continue
+        postulante = existente["postulante"]
+        for campo in PERSONALES:
+            setattr(postulante, campo, existente["datos"][campo])
+        postulante.modalidad = "DEMRE"
+        postulante.actualizado_en = ahora
+        postulante.save()
+        if "postulaciones" in cambios:
+            ids.append(postulante.id)
+            filas += _filas_postulacion(postulante.id, existente["postulaciones"], codigos)
+        ediciones.append((postulante.id, {c: v[0] for c, v in cambios.items()}, {c: v[1] for c, v in cambios.items()}))
+    for desde in range(0, len(ids), _LOTE):
+        m.Postulacion.delete().where(m.Postulacion.postulante.in_(ids[desde:desde + _LOTE])).execute()
+    for desde in range(0, len(filas), _LOTE):
+        m.Postulacion.insert_many(filas[desde:desde + _LOTE]).execute()
+    return ediciones
+
+
+def importar(token, usuario):
     """Importa en una sola transacción, revalidando contra la base actual. Devuelve la CargaMasiva."""
     _exigir_permiso(usuario)
-    if politica not in POLITICAS:
-        raise wf.ReglaVioladaError("Elija qué hacer con los postulantes existentes", 422)
     try:
-        return _importar(token, politica, usuario)
+        return _importar(token, usuario)
     except IntegrityError:
         # Otro registro de alguno de los RUT se confirmó durante la importación
         raise wf.ReglaVioladaError("Otro usuario registró postulantes del archivo mientras se importaba. "
                                    "Revise la vista previa e importe de nuevo.", 409) from None
 
 
-def _importar(token, politica, usuario):
+def importar_contenido(contenido: bytes, nombre_archivo: str, usuario):
+    """Importa un archivo de una vez, sin vista previa ni carga pendiente en disco (datos de demostración).
+    Devuelve la CargaMasiva."""
+    _exigir_permiso(usuario)
+    filas = archivos.leer_tabla(contenido, nombre_archivo, OBLIGATORIAS)
+    filas = [[numero, {c: fila.get(c, "") for c in COLUMNAS}] for numero, fila in filas]
+    with db.atomic():
+        return _importar_filas(filas, os.path.basename(nombre_archivo)[:255], usuario)[0]
+
+
+def _importar(token, usuario):
     with db.atomic():
         pendiente = _leer(token, usuario)
         if "filas" not in pendiente:
             raise wf.ReglaVioladaError("Esta carga ya fue importada", 409)
-        # Bloquea las cargas concurrentes para que dos importaciones no creen el mismo RUT
-        db.execute_sql("LOCK TABLE carga_masiva IN SHARE ROW EXCLUSIVE MODE")
-        analisis = _analizar(pendiente["filas"])
-        carga = m.CargaMasiva.create(usuario=usuario.id, nombre_archivo=pendiente["archivo"],
-                                     politica_existentes=politica, total_filas=analisis["total"],
-                                     con_error=len(analisis["errores"]))
-        _crear_nuevos(analisis["nuevos"], carga, eliminar_en_para_carga())
-        carga.creados = len(analisis["nuevos"])
-
-        ediciones = []
-        for existente in analisis["existentes"]:
-            cambios = {"NO_MODIFICAR": {}, "COMPLETAR": existente["completar"],
-                       "SOBRESCRIBIR": existente["cambios"]}[politica]
-            if not cambios:
-                carga.omitidos += 1
-                continue
-            antes, despues = _actualizar_postulante(existente["postulante"], existente["anteriores"],
-                                                    existente["datos"], list(cambios))
-            ediciones.append((existente["postulante"].id, antes, {**despues, "carga_id": carga.id}))
-            carga.actualizados += 1
-        auditoria.registrar_lote("EDITAR_POSTULANTE", "postulante", ediciones, usuario=usuario)
-        carga.save()
-        auditoria.registrar("CARGA_MASIVA", "carga_masiva", carga.id, usuario=usuario, nuevo={
-            "archivo": carga.nombre_archivo, "politica": politica, "total_filas": carga.total_filas,
-            "creados": carga.creados, "actualizados": carga.actualizados, "omitidos": carga.omitidos,
-            "con_error": carga.con_error,
-        })
+        carga, analisis = _importar_filas(pendiente["filas"], pendiente["archivo"], usuario)
         # Ya no se conservan las filas: solo el detalle de errores, para descargarlo
         _guardar(token, {"usuario_id": usuario.id, "archivo": pendiente["archivo"], "creado": pendiente["creado"],
-                         "carga_id": carga.id, "errores": analisis["errores"]})
+                         "carga_id": carga.id, "errores": analisis["errores"],
+                         "postulaciones": analisis["postulaciones"]})
     return carga
+
+
+def _importar_filas(filas, nombre_archivo, usuario) -> tuple:
+    """(CargaMasiva, análisis). Debe correr dentro de una transacción."""
+    # Bloquea las cargas concurrentes para que dos importaciones no creen el mismo RUT
+    db.execute_sql("LOCK TABLE carga_masiva IN SHARE ROW EXCLUSIVE MODE")
+    analisis = _analizar(filas)
+    codigos = {c.codigo: c.id for c in m.Carrera.select()}
+    carga = m.CargaMasiva.create(usuario=usuario.id, nombre_archivo=nombre_archivo,
+                                 politica_existentes="SOBRESCRIBIR", total_filas=analisis["total"],
+                                 con_error=len(analisis["errores"]))
+    _crear_nuevos(analisis["nuevos"], carga, eliminar_en_para_carga(), codigos)
+    carga.creados = len(analisis["nuevos"])
+    ediciones = _sobrescribir(analisis["existentes"], codigos)
+    carga.actualizados = len(ediciones)
+    carga.omitidos = len(analisis["existentes"]) - len(ediciones)
+    auditoria.registrar_lote("EDITAR_POSTULANTE", "postulante",
+                             [(pid, antes, {**despues, "carga_id": carga.id}) for pid, antes, despues in ediciones],
+                             usuario=usuario)
+    carga.save()
+    auditoria.registrar("CARGA_MASIVA", "carga_masiva", carga.id, usuario=usuario, nuevo={
+        "archivo": carga.nombre_archivo, "formato": "DEMRE", "total_filas": carga.total_filas,
+        "postulaciones": analisis["postulaciones"], "creados": carga.creados,
+        "actualizados": carga.actualizados, "sin_cambios": carga.omitidos, "filas_con_error": carga.con_error,
+    })
+    return carga, analisis
 
 
 def resultado(token, usuario) -> dict:
@@ -286,7 +450,8 @@ def resultado(token, usuario) -> dict:
     pendiente = _leer(token, usuario)
     if "carga_id" not in pendiente:
         raise wf.ReglaVioladaError("La carga aún no se importa", 404)
-    return {"carga": m.CargaMasiva.get_by_id(pendiente["carga_id"]), "errores": pendiente["errores"], "token": token}
+    return {"carga": m.CargaMasiva.get_by_id(pendiente["carga_id"]), "errores": pendiente["errores"],
+            "postulaciones": pendiente.get("postulaciones"), "token": token}
 
 
 def errores_csv(token, usuario) -> str:
@@ -296,9 +461,9 @@ def errores_csv(token, usuario) -> str:
     if errores is None:
         errores = _analizar(pendiente["filas"])["errores"]
     salida = io.StringIO()
-    salida.write("﻿")  # para que Excel lo abra en UTF-8
+    salida.write("\ufeff")  # para que Excel lo abra en UTF-8
     escritor = csv.writer(salida, delimiter=";")
-    escritor.writerow(["fila", "rut_postulante", "motivo"])
+    escritor.writerow(["fila", "rut", "motivo"])
     for error in errores:
         escritor.writerow([error["fila"], error["rut"], error["motivo"]])
     return salida.getvalue()
@@ -306,38 +471,46 @@ def errores_csv(token, usuario) -> str:
 
 # ── Plantillas ──────────────────────────────────────────────────────
 
+ENCABEZADOS = tuple(c.upper() for c in COLUMNAS)
+
+
 def _ejemplo() -> list:
-    carrera = m.Carrera.select().where(m.Carrera.activo == True).order_by(m.Carrera.nombre).first()  # noqa: E712
-    return ["12.345.678-5", "Juan Andrés", "Pérez Soto", "+56 9 1234 5678", "juan.perez@gmail.com",
-            carrera.codigo if carrera else "", "", ""]
+    carreras = [c.codigo for c in m.Carrera.select().where(m.Carrera.activo == True)  # noqa: E712
+                .order_by(m.Carrera.nombre).limit(2)]
+    carreras += [""] * (2 - len(carreras))
+    persona = ["12345678", "5", "PÉREZ", "SOTO", "JUAN ANDRÉS"]
+    contacto = ["", "912345678", "juan.perez@gmail.com"]
+    return [persona + ["3", carreras[0], "REGULAR", "24", "712,35", "4"] + contacto,
+            persona + ["5", carreras[1], "REGULAR", "25", "650,10", "18"] + contacto]
 
 
 def plantilla_csv() -> bytes:
     salida = io.StringIO()
-    salida.write("﻿")
+    salida.write("\ufeff")
     escritor = csv.writer(salida, delimiter=";", lineterminator="\n")
-    escritor.writerow(list(COLUMNAS))
-    escritor.writerow(_ejemplo())
+    escritor.writerow(ENCABEZADOS)
+    escritor.writerows(_ejemplo())
     return salida.getvalue().encode("utf-8")
 
 
 def plantilla_xlsx() -> bytes:
     libro = openpyxl.Workbook()
     hoja = libro.active
-    hoja.title = "Postulantes"
-    hoja.append(list(COLUMNAS))
-    hoja.append(_ejemplo())
+    hoja.title = "Postulaciones"
+    hoja.append(list(ENCABEZADOS))
+    for fila in _ejemplo():
+        hoja.append(fila)
     for fila in hoja.iter_rows():
         for celda in fila:
             celda.number_format = "@"  # texto: no perder ceros ni la K del RUT
-    for columna, ancho in zip("ABCDEFGH", (16, 22, 22, 20, 30, 20, 20, 20)):
-        hoja.column_dimensions[columna].width = ancho
+    for indice, encabezado in enumerate(ENCABEZADOS):
+        hoja.column_dimensions[get_column_letter(indice + 1)].width = max(12, len(encabezado) + 2)
     referencia = libro.create_sheet("Carreras")
     referencia.append(["codigo_carrera", "nombre_carrera"])
     for carrera in m.Carrera.select().where(m.Carrera.activo == True).order_by(m.Carrera.nombre):  # noqa: E712
         referencia.append([carrera.codigo, carrera.nombre])
     referencia.column_dimensions["A"].width = 16
-    referencia.column_dimensions["B"].width = 40
+    referencia.column_dimensions["B"].width = 50
     salida = io.BytesIO()
     libro.save(salida)
     return salida.getvalue()

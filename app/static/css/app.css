@@ -745,3 +745,36 @@ details summary { cursor: pointer; color: var(--primario); }
 .lista-reportes a { text-decoration: none; }
 .lista-reportes a:hover { text-decoration: underline; }
 .lista-reportes + .nota, .lista-reportes + p { margin-top: 1rem; }
+
+/* Bandeja: ícono «Postulaciones» junto al nombre y su ventana (RF-17) */
+.postulante-celda .ico-info { width: 1.5rem; height: 1.5rem; min-width: 1.5rem; margin-left: .35rem; vertical-align: middle; border-color: transparent; background: transparent; }
+.postulante-celda .ico-info:hover { border-color: var(--primario); background: var(--primario-suave); }
+.postulante-celda .ico-info[aria-label]::after { right: auto; left: 0; }
+.dialogo {
+  width: min(58rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); padding: 1.1rem 1.25rem 1.25rem;
+  border: 1px solid var(--borde); border-radius: var(--radio); background: var(--superficie); color: var(--texto);
+  box-shadow: var(--sombra-alta);
+}
+.dialogo::backdrop { background: rgba(16, 24, 40, .45); }
+.dialogo-cabecera { display: flex; gap: 1rem; align-items: flex-start; justify-content: space-between; }
+.dialogo-cabecera h2 { margin: 0; font-size: 1.15rem; }
+.dialogo-cabecera form { margin: 0; }
+.dialogo .ico[aria-label]::after { display: none; }
+.tabla-postulaciones td.numero-fila { width: 1%; text-align: center; }
+.tabla-postulaciones .insignia { white-space: nowrap; }
+.tabla-postulaciones .celda-numero { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Postulante DEMRE: carreras de solo lectura y corrección opcional de datos en el QR */
+.lista-carreras { margin: .25rem 0 .5rem; padding-left: 1.4rem; }
+.lista-carreras li { margin: .15rem 0; }
+.corregir-datos { margin-top: 1rem; padding: .75rem 1rem; border: 1px solid var(--borde); border-radius: var(--radio-chico); }
+.corregir-datos summary { font-weight: 650; }
+.corregir-datos[open] summary { margin-bottom: .5rem; }
+
+/* Modalidad del postulante: globo verde DEMRE y azul ESPECIAL, en la columna «Tipo» de la bandeja
+   (DEM / ESP) y en el título de la ventana «Postulaciones» (DEMRE / ESPECIAL) */
+.insignia-demre { background: #d7f2e0; color: #115c2c; }
+.insignia-especial { background: #d9e8fb; color: #0b4f8a; }
+.etiqueta-modalidad { margin-left: .4rem; font-size: .78rem; letter-spacing: .03em; vertical-align: .15em; white-space: nowrap; }
+.celda-tipo { width: 1%; text-align: center; }
+.celda-tipo .insignia { white-space: nowrap; }

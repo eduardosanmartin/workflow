@@ -1,6 +1,14 @@
 # SPEC — Sistema WorkFlow
 
-> Versión: 0.12 · Fecha: 2026-12-10 · Estado: refleja el sistema construido (el código es la fuente de verdad)
+> Versión: 0.13 · Fecha: 2026-12-15 · Estado: refleja el sistema construido (el código es la fuente de verdad)
+>
+> **Cambios v0.13 (postulaciones DEMRE y matrícula especial):**
+> - Las carreras de interés son las **carreras a las que postuló**, en la tabla `postulacion`, que reemplaza a `postulante_carrera` (§8, migraciones 006 y 007). La "primera preferencia" de reportes y filtros es la de `orden` 1.
+> - Dos **modalidades** de postulante: **DEMRE**, que viene en el archivo de admisión con sus postulaciones (preferencia, tipo, estado, puntaje y lugar en la lista), y **ESPECIAL**, registrado a mano con hasta tres carreras (RF-06).
+> - **Una sola carga** desde el archivo DEMRE (una fila por postulación) crea o sobrescribe a los postulantes y sus postulaciones. Solo se conservan las columnas necesarias (RF-08).
+> - **Celular obligatorio y teléfono opcional** en todas las vías (RF-06).
+> - La ventana **Postulaciones** de la bandeja muestra los datos reales: para un DEMRE, tipo, estado, puntaje y lugar; para una matrícula especial, solo sus carreras (RF-17). Los datos de demostración incluyen ambas modalidades.
+> - Nadie cambia las carreras de un postulante DEMRE. En el QR, todo postulante registrado (DEMRE o ESPECIAL) puede corregir de inmediato sus nombres, apellidos, teléfonos y correo (RF-10).
 >
 > **Cambios v0.12 (QR directo a Admisión):**
 > - Con `preguntar_dudas = no`, el inicio por QR deja al postulante **en espera directo en Admisión**: la atención de Recepción queda completada en el mismo instante, sin responsable, como en el inicio por staff. Su móvil le indica *"Serás llamado desde: Admisión"*. Recepción no tiene nada que decidir en esa forma de operar (RF-10, RF-11, §9.0).
@@ -164,7 +172,8 @@ El caso de uso inicial es el **proceso de matrícula**. Aun así, el modelo debe
 | **Postulante** | Persona que recorre el proceso. Se identifica por su RUT. |
 | **Carga de datos** | Registro de los datos de un postulante, manual o masivo. **No inicia su proceso** ni crea expediente. |
 | **Inicio de proceso** | Acción que crea el expediente del postulante. Se hace **solo** por QR o por un responsable de la fase inicial. |
-| **Carreras de interés** | Hasta tres carreras del postulante, en orden de preferencia, elegidas del catálogo (RF-25). La primera es obligatoria. |
+| **Carreras de interés** | Las carreras a las que postuló, en orden de preferencia (tabla `postulacion`). DEMRE: las de su postulación, que pueden ser más de tres y no se cambian aquí. ESPECIAL: hasta tres, elegidas del catálogo (RF-25); la primera es obligatoria. |
+| **Modalidad** | DEMRE (viene en el archivo de admisión, RF-08) o ESPECIAL (matrícula especial, registrada a mano). Ver RF-06. |
 | **Expediente** | Instancia de un proceso para un postulante concreto. Contiene su ruta y sus atenciones. |
 | **Matriculado** | Estado final del expediente cuando se completa la fase Admisión (cierre digital) o la fase final manual de un flujo alternativo (cierre manual, RF-29). Si alguna atención terminó con observaciones, queda como "Matriculado con observaciones" para efectos de reportería (RF-16). |
 | **Proceso pendiente** | Estado final de un expediente que no quedó Matriculado cuando se cerró el proceso (RF-16). |
@@ -258,46 +267,73 @@ El caso de uso inicial es el **proceso de matrícula**. Aun así, el modelo debe
 
 > Este módulo **solo registra o actualiza datos** de postulantes. **No inicia su proceso, no crea expedientes ni envía correos.** El inicio del proceso se describe en la §5.3.
 
-**RF-06 — Datos del postulante.** Son los mismos en todas las vías: carga manual, carga masiva, inicio por staff e inicio por QR.
+**RF-06 — Datos del postulante.** Son los mismos en todas las vías: carga DEMRE (RF-08), carga manual, inicio por staff e inicio por QR.
 
-| Campo | Columna en archivo | Tipo | Obligatorio | Validación |
-|---|---|---|:-:|---|
-| RUT | `rut_postulante` | String | ✅ | Dígito verificador válido (módulo 11), único. Se acepta con o sin puntos y guion, y se normaliza a `12345678-9` |
-| Nombres | `nombres_postulante` | String | ✅ | No vacío, máx. 100 caracteres |
-| Apellidos | `apellidos_postulante` | String | ✅ | No vacío, máx. 100 caracteres |
-| Teléfono | `telefono_postulante` | String | ✅ | Un solo número, de 8 a 15 dígitos, con `+` opcional. Se ignoran espacios y guiones |
-| Correo personal | `correo_personal_postulante` | String | ✅ | Formato de correo válido |
-| Carrera 1 | `carrera1_postulante` | String | ✅ | **Código** de una carrera activa del catálogo (RF-25) |
-| Carrera 2 | `carrera2_postulante` | String | ❌ | Código de una carrera activa del catálogo |
-| Carrera 3 | `carrera3_postulante` | String | ❌ | Código de una carrera activa del catálogo. Requiere Carrera 2 |
+**Modalidades.** Cada postulante tiene una modalidad (`postulante.modalidad`):
+- **DEMRE:** viene en el archivo de admisión (RF-08). Postuló en el sistema público y sus carreras son las de su postulación: preferencia, tipo, estado, puntaje ponderado y lugar en la lista. Puede tener más de tres. **Nadie cambia sus carreras en este sistema**: ni el staff, ni el postulante, ni la edición. Solo una nueva carga las reemplaza.
+- **ESPECIAL (matrícula especial):** se registra a mano, por QR o por el staff con un RUT nuevo, o por la carga manual. Elige **hasta tres carreras** en orden de preferencia y no tiene tipo, estado, puntaje ni lugar.
+
+Las **carreras de interés** son las carreras a las que postuló: se guardan en `postulacion` en ambas modalidades (§8).
+
+| Campo | Tipo | Obligatorio | Validación |
+|---|---|:-:|---|
+| RUT | String | ✅ | Dígito verificador válido (módulo 11), único. Se acepta con o sin puntos y guion, y se normaliza a `12345678-9` |
+| Nombres | String | ✅ | No vacío, máx. 100 caracteres |
+| Apellidos | String | ✅ | No vacío, máx. 100 caracteres |
+| Celular | String | ✅ | Un solo número, de 8 a 15 dígitos, con `+` opcional. Se ignoran espacios, guiones, puntos y paréntesis. Los 9 dígitos chilenos se guardan como `+56…` |
+| Teléfono | String | ❌ | Igual que el celular |
+| Correo personal | String | ✅ | Formato de correo válido |
+| Carrera 1 | String | ✅ (ESPECIAL) | **Código** de una carrera activa del catálogo (RF-25) |
+| Carrera 2 | String | ❌ | Código de una carrera activa del catálogo |
+| Carrera 3 | String | ❌ | Código de una carrera activa del catálogo. Requiere Carrera 2 |
 
 - Las carreras deben ser distintas entre sí.
-- En los formularios (carga manual, inicio por staff y QR), las carreras se eligen de una **lista desplegable** del catálogo, que muestra el nombre y guarda el código. Solo en el archivo de carga masiva se escribe el código.
+- En los formularios (carga manual, inicio por staff y QR), las carreras se eligen de una **lista desplegable** del catálogo, que muestra el nombre y guarda el código. A un postulante DEMRE no se le muestran listas de carreras: se le muestran las carreras a las que postuló, de solo lectura.
 - El RUT no se puede editar una vez creado el postulante. Si hubo un error, el postulante se desactiva y se crea uno nuevo.
 - El Administrador y el Gestor activan o desactivan a un postulante desde su ficha. Un postulante desactivado no puede iniciar procesos. El cambio queda auditado (`CAMBIAR_ESTADO_POSTULANTE`).
+- La ficha muestra la modalidad, el celular, el teléfono y todas las carreras en orden de preferencia.
 
-**RF-07 — Carga manual.** Registro de un postulante desde un formulario, sin iniciar su proceso. Sirve, por ejemplo, para dejar registrado a un postulante que llegó fuera de la precarga.
+**RF-07 — Carga manual.** Registro de un postulante desde un formulario, sin iniciar su proceso. Sirve, por ejemplo, para dejar registrado a un postulante que llegó fuera de la precarga. Queda siempre como matrícula **ESPECIAL** (RF-06).
 - **Quién:** Administrador y Gestor siempre. Usuario de fase solo con el permiso `puede_registrar_postulantes` (RF-23).
-- **Edición** de postulantes ya registrados: Administrador y Gestor, en cualquier momento. Los responsables de "Recepción" también pueden corregir datos, pero solo durante el inicio de proceso (RF-09).
+- **Edición** de postulantes ya registrados: Administrador y Gestor, en cualquier momento. Los responsables de "Recepción" también pueden corregir datos, pero solo durante el inicio de proceso (RF-09). En un postulante DEMRE se editan sus datos personales, no sus carreras.
 
-**RF-08 — Carga masiva desde CSV o Excel.** El Administrador y el Gestor pueden precargar postulantes desde un archivo `.csv` o `.xlsx`, con las columnas de RF-06.
+**RF-08 — Carga de postulantes y postulaciones (archivo DEMRE).** El Administrador y el Gestor cargan el archivo de postulaciones de admisión (`.csv` o `.xlsx`). El archivo trae **una fila por postulación**: el RUT se repite tantas veces como carreras a las que postuló la persona. Una sola carga crea o actualiza a los postulantes y sus postulaciones.
+
+**Columnas que se conservan** (las demás se descartan al leer el archivo y no se guardan en ninguna parte, RNF-02):
+
+| Columna | Uso | Obligatoria |
+|---|---|---|
+| `NUMERO_DOCUMENTO` + `DV` | RUT del postulante | Sí |
+| `APELLIDO_1` + `APELLIDO_2` | Apellidos | `APELLIDO_1` |
+| `NOMBRES` | Nombres | Sí |
+| `NUMERO_DE_CELULAR` | Celular | Sí |
+| `NRO_DE_TELEFONO` | Teléfono | No |
+| `EMAIL` | Correo personal | Sí |
+| `PREFERENCIA` | Preferencia de la postulación (nacional, no correlativa) | Sí |
+| `CODIGO` | Código de la carrera; debe existir y estar activa en el catálogo (RF-25) | Sí |
+| `TIPO_POSTULACION` | Ej.: `REGULAR` | Sí |
+| `ESTADO_DE_LA_POSTULACION` | 24 = seleccionado/a, 25 = en lista de espera | Sí |
+| `PUNTAJE_PONDERADO` | Decimal con coma o punto | No |
+| `LUGAR_EN_LA_LISTA` | Entero | No |
 
 **Reglas del archivo:**
-- La primera fila contiene los encabezados. Los nombres de columna **no distinguen mayúsculas de minúsculas** y se ignoran los espacios al inicio y al final.
-- Los encabezados van **sin tildes**. Por compatibilidad, también se aceptan `telefonos_postulante` y `teléfonos_postulante` como alias de `telefono_postulante`.
-- El orden de las columnas es libre. Si falta una columna obligatoria, el archivo se rechaza completo con un mensaje que indica cuál falta. Las columnas adicionales se ignoran.
-- **CSV:** codificación UTF-8 (con o sin BOM). El separador `,` o `;` se detecta automáticamente, porque Excel en configuración regional chilena exporta con `;`.
-- **Excel:** se lee solo la primera hoja. Todas las celdas se leen como texto, para no perder ceros ni dígitos verificadores `K`.
-- Se puede descargar una **plantilla** (`.xlsx` y `.csv`) con estas columnas y una fila de ejemplo. La plantilla `.xlsx` incluye una segunda hoja, "Carreras", con el catálogo vigente (código y nombre) como referencia. Esa hoja no se importa.
+- La primera fila contiene los encabezados, que **no distinguen mayúsculas de minúsculas**. El orden de las columnas es libre. Si falta una columna obligatoria, el archivo se rechaza completo con un mensaje que indica cuál falta.
+- **CSV:** codificación UTF-8 (con o sin BOM). El separador `,` o `;` se detecta automáticamente.
+- **Excel:** se lee solo la primera hoja. Los números se leen sin decimales sobrantes y sin perder la `K` del dígito verificador.
+- Los teléfonos de 9 dígitos se guardan con el prefijo `+56`.
+- Se puede descargar una **plantilla** (`.xlsx` y `.csv`) con estas columnas y una persona de ejemplo con dos postulaciones. La plantilla `.xlsx` incluye la hoja "Carreras" con el catálogo vigente, que no se importa.
 
 **Proceso de carga:**
+- Las filas se **agrupan por RUT**. Las postulaciones de cada persona se ordenan por preferencia y se numeran (`orden` 1, 2, 3…).
 - **Validación previa:** antes de guardar, el sistema muestra una vista previa con tres grupos:
-  - **Nuevos**: RUT válidos que no existen en la base.
-  - **Existentes**: RUT ya registrados. Se muestran los datos que cambiarían.
-  - **Con errores**: RUT inválido, campo obligatorio vacío, correo o teléfono mal formado, código de carrera inexistente o inactivo, o RUT duplicado dentro del archivo. Cada fila indica el número de fila y el motivo.
-- Para los existentes, quien carga elige entre **no modificar** (opción por defecto), **completar solo los campos vacíos** o **sobrescribir**.
-- Las filas con errores no se importan, pero no impiden importar las filas válidas.
-- Al confirmar, la importación se ejecuta en una sola transacción. Al terminar se muestra un resumen (creados, actualizados, omitidos y con error) y se puede descargar el detalle de errores en CSV.
+  - **Nuevos**: RUT que no existen en la base, con sus postulaciones.
+  - **Existentes**: RUT ya registrados, con los datos y las postulaciones que cambian.
+  - **Con errores**: RUT inválido, campo obligatorio vacío, correo o teléfono mal formado, número inválido, código de carrera inexistente o inactivo; y, entre las filas de una misma persona, datos personales distintos, preferencia repetida o carrera repetida. Cada fila indica su número y el motivo.
+- **Si alguna fila de una persona tiene un error, no se importa ninguna fila de esa persona**, para no dejarla con postulaciones a medias. Las demás personas sí se importan.
+- **Cada carga sobrescribe lo existente:** los postulantes ya registrados quedan con los datos personales del archivo y sus postulaciones se reemplazan por completo. No hay opción de no modificar ni de completar.
+- Todos los postulantes de la carga quedan con modalidad **DEMRE**, incluidos los que antes eran ESPECIAL (RF-06).
+- Este sistema solo monitorea la matrícula: tipo, estado, puntaje y lugar en la lista se muestran tal como vienen y **nunca se modifican** en él.
+- Al confirmar, la importación se ejecuta en una sola transacción. Al terminar se muestra un resumen (postulantes creados, actualizados y sin cambios, postulaciones importadas y filas con error) y se puede descargar el detalle de errores en CSV.
 - Límites: hasta **10 MB y 20.000 filas** por archivo.
 
 ### 5.3 Inicio de proceso
@@ -315,8 +351,9 @@ Flujo:
 2. **Si el RUT existe** (por precarga, carga manual o un proceso anterior):
    - Se despliegan sus datos **completos**, porque es personal autenticado.
    - Los campos obligatorios vacíos deben completarse para continuar.
-   - Como tiene al postulante enfrente, el usuario **puede corregir cualquier dato ya registrado, excepto el RUT** (por ejemplo, un teléfono que cambió o una carrera distinta). Cada corrección queda auditada con el valor anterior y el nuevo.
-3. **Si el RUT no existe:** se despliega el formulario vacío con los campos de RF-06 y el RUT precargado. El usuario ingresa los datos que le entrega el postulante. Esto **es parte del inicio de proceso** y no requiere el permiso de carga manual.
+   - Como tiene al postulante enfrente, el usuario **puede corregir cualquier dato ya registrado, excepto el RUT** (por ejemplo, un celular que cambió o una carrera distinta). Cada corrección queda auditada con el valor anterior y el nuevo.
+   - **Postulante DEMRE:** sus carreras se muestran de solo lectura (las de su postulación) y no se pueden corregir.
+3. **Si el RUT no existe:** se despliega el formulario vacío con los campos de RF-06 y el RUT precargado. El usuario ingresa los datos que le entrega el postulante. Esto **es parte del inicio de proceso** y no requiere el permiso de carga manual. El postulante queda como matrícula **ESPECIAL**.
 4. **Si el postulante ya tiene expediente** en el proceso activo, no se crea otro. Se muestra el expediente existente, con la opción de reenviar el enlace.
 5. Con los datos completos, el responsable pregunta al postulante **si tiene dudas** (becas, beneficios, pago, etc.) y define su ruta (RF-14):
    - **Sin dudas:** ruta directa a Admisión.
@@ -331,13 +368,15 @@ Flujo:
    - Se despliegan sus datos registrados, según la configuración `enmascarar_datos_qr` del proceso (RF-01):
      - **Sí (por defecto):** los datos se muestran **enmascarados**, de modo que el postulante los reconozca sin exponerlos completos. Formato:
        - Nombres y apellidos: primeras 2 letras de cada palabra (ej.: `Ju*** Pé***`).
-       - Teléfono: últimos 4 dígitos (ej.: `+569 ****5678`).
+       - Celular y teléfono: últimos 4 dígitos (ej.: `+569 ****5678`).
        - Correo: primera letra y dominio (ej.: `j***@gmail.com`).
        - Carreras: se muestran completas.
      - **No:** los datos se muestran completos.
-   - En ambos casos, los campos con datos son **de solo lectura**. El postulante solo ingresa los datos **pendientes**, es decir, los campos obligatorios vacíos o las carreras opcionales que falten.
-   - Si sus datos están incorrectos, se le indica que los corrija con el staff.
-3. **Si el RUT no existe:** el postulante completa el formulario con todos los campos de RF-06.
+   - El postulante ingresa los datos **pendientes**: los campos vacíos (obligatorios u opcionales) y, si es ESPECIAL, las carreras opcionales que falten.
+   - **Corrección de datos (DEMRE y ESPECIAL):** en *"¿Cambió alguno de tus datos?"* puede escribir **nombres, apellidos, celular, teléfono o correo** nuevos: lo que escribe reemplaza lo registrado **de inmediato** y lo que deja en blanco se mantiene. Los campos de corrección van vacíos, para no exponer los datos registrados.
+   - **Carreras:** las ya registradas son de solo lectura. Un DEMRE ve las carreras a las que postuló y nunca las cambia; un ESPECIAL que quiera cambiar las suyas lo pide al staff (RF-09).
+   - Como el QR solo pide el RUT, quien conozca el RUT de un postulante registrado podría cambiar su correo y recibir su enlace de seguimiento. Es un riesgo **aceptado** por decisión del usuario (15-12-2026, para todos los postulantes registrados). Cada corrección queda auditada como `EDITAR_POSTULANTE` con actor `PUBLICO` y los valores anterior y nuevo; si solo completó pendientes, como `COMPLETAR_POSTULANTE`.
+3. **Si el RUT no existe:** es una **matrícula ESPECIAL**. El postulante completa el formulario con los campos de RF-06: nombres, apellidos, celular, teléfono (opcional), correo y hasta tres carreras. No ingresa código, tipo, estado, puntaje ni lugar en la lista.
 4. **Si el postulante ya tiene expediente** en el proceso activo, no se crea otro. Se le reenvía el enlace **a su correo registrado** y se le muestra el mensaje *"Te enviamos tu enlace a j\*\*\*@gmail.com"*. El enlace no se muestra en pantalla, para no exponer el expediente a quien solo conoce el RUT.
 5. Antes de enviar, el formulario pregunta *"¿Tienes dudas sobre alguno de estos temas?"* y muestra las fases de consulta del proceso con `mostrar_en_qr = sí`, con un nombre comprensible para el postulante (ej.: Becas, Beneficios, Pago). El postulante puede marcar una o más, o indicar que no tiene dudas. **Si el proceso tiene `preguntar_dudas = no`, esta pregunta no se muestra** y el postulante va directo a Admisión, donde se le preguntan sus dudas (RF-14).
 6. Al enviar, se crea el expediente (RF-11) y se redirige al postulante a su enlace de seguimiento (RF-20), que muestra su número de atención. **Es el mismo enlace que recibe por correo.**
@@ -481,6 +520,11 @@ Cierre manual:
 **RF-17 — Bandeja por fase.** Cada responsable ve, para las fases que tiene asignadas:
 - **En espera de atención:** los postulantes `EN_ESPERA` en sus fases, ordenados por llegada a la fila (`en_espera_desde`). Para cada uno se muestran el número de atención, el nombre, la fase de la que viene y el **tiempo que lleva esperando**.
 - **En atención:** los postulantes `EN_ATENCION` en sus fases, con quién los atiende y desde qué hora.
+- **Tipo:** en las tres tablas, entre el número y el postulante, la columna *"Tipo"* muestra un globo **DEM** verde (postulación DEMRE) o **ESP** azul (matrícula especial), con el nombre completo al pasar el mouse.
+- **Postulaciones:** en *"En espera de atención"* y *"En atención"*, un ícono de información junto al nombre abre una ventana con las carreras a las que postuló, en orden de preferencia (sin JavaScript, abre una página). El título lleva, a la derecha del nombre, la etiqueta **DEMRE** (verde) o **ESPECIAL** (azul), con los mismos colores de la columna *"Tipo"*. Solo la ven los responsables de la fase en que está el postulante.
+  - **DEMRE:** Preferencia (la de su postulación nacional), Código, Carrera, Tipo de postulación, Estado (24 = *Seleccionado/a*, 25 = *En lista de espera*; otro código se muestra como *"Código n"*), Puntaje ponderado y Lugar en la lista.
+  - **Matrícula especial:** Preferencia, Código y Carrera, con la nota de que no tiene postulación DEMRE.
+  - Son datos de solo lectura: este sistema monitorea la matrícula y no cambia el estado de las postulaciones.
 - **Próximos:** los postulantes cuya fase siguiente es una de sus fases, para anticipar la demanda.
 - Acciones directas: *"Llamar"*, *"Atender"*, *"Finalizar y derivar"* y *"Abandonó"*. Para los postulantes en un flujo alternativo, la bandeja muestra el nombre del flujo y, en su fase final, *"Finalizar"* se reemplaza por *"Cerrar matrícula manualmente"* (RF-29).
 - **Módulo y llamados (RF-30):** arriba de la bandeja, el campo *"Mi módulo"* permite indicar el módulo donde atiende el usuario. En la lista de espera, cada postulante llamado muestra *"Llamado n de 3"*, con el módulo, quién lo llamó y la hora, o *"No se presentó · 3 llamados"* cuando se agotaron los avisos. Según el caso, se ofrecen *"Llamar"*, *"Volver a llamar"* (si lo llamó el mismo usuario o el llamado quedó sin respuesta) y *"Cancelar llamado"*.
@@ -791,13 +835,19 @@ flujo_alternativo_fase (flujo_alternativo_id, posicion, fase_id)          -- la 
       PK(flujo_alternativo_id, posicion), UNIQUE(flujo_alternativo_id, fase_id)  -- solo fases CONSULTA
 fase_responsable (fase_id, usuario_id)                       -- N:M; incluye la fase "Recepción"
 carrera (id, codigo UNIQUE, nombre, activo)
-postulante (id, rut UNIQUE, nombres, apellidos, telefono, correo_personal,
+postulante (id, rut UNIQUE, nombres, apellidos, telefono NULL, celular NULL, correo_personal,
+            modalidad[DEMRE|ESPECIAL] DEFAULT ESPECIAL,
             origen[CARGA_MASIVA|CARGA_MANUAL|INICIO_STAFF|INICIO_QR], carga_id NULL,
             activo, eliminar_en NULL, creado_en, actualizado_en)  -- eliminar_en: solo sin expediente (RF-26)
-postulante_carrera (postulante_id, preferencia[1|2|3], carrera_id)
-            PK(postulante_id, preferencia), UNIQUE(postulante_id, carrera_id)
+postulacion (id, postulante_id, orden, preferencia, carrera_id,                  -- RF-06, RF-08 (migración 006)
+             tipo_postulacion NULL, estado NULL, puntaje_ponderado NULL, lugar_en_lista NULL)
+            UNIQUE(postulante_id, orden), UNIQUE(postulante_id, preferencia), UNIQUE(postulante_id, carrera_id)
+            -- orden: 1, 2, 3… dentro del postulante (orden 1 = primera preferencia de reportes y filtros)
+            -- preferencia: la de la fuente; en DEMRE es nacional y no correlativa (ej.: 4 y 6)
+            -- tipo, estado (24 seleccionado/a, 25 lista de espera), puntaje y lugar: solo DEMRE, de solo lectura
 carga_masiva (id, usuario_id, nombre_archivo, politica_existentes[NO_MODIFICAR|COMPLETAR|SOBRESCRIBIR],
               total_filas, creados, actualizados, omitidos, con_error, creado_en)
+              -- desde la carga DEMRE siempre SOBRESCRIBIR; omitidos = existentes sin cambios; con_error = filas
 expediente (id, proceso_id, postulante_id, via_inicio[STAFF|QR], iniciado_por NULL,
             numero_atencion, token_seguimiento UNIQUE, creado_en, cerrado_en,
             estado[EN_CURSO|ABANDONO|MATRICULADO|PROCESO_PENDIENTE] DEFAULT EN_CURSO,
@@ -1265,12 +1315,15 @@ stateDiagram-v2
 - [ ] Un postulante sin correo personal o sin Carrera 1 no se puede registrar, por ninguna vía.
 - [ ] Un código de carrera inexistente o inactivo se rechaza en la carga masiva, con el número de fila.
 - [ ] Una carrera inactiva no aparece en las listas desplegables, pero se sigue mostrando en los postulantes que ya la tienen.
-- [ ] Un archivo con la columna `telefonos_postulante` (alias antiguo) se importa igual que con `telefono_postulante`.
+- [ ] Un archivo DEMRE con varias filas del mismo RUT crea un solo postulante DEMRE con todas sus postulaciones, en orden de preferencia; las columnas no conservadas no se guardan.
+- [ ] Si una fila de una persona tiene un error, no se importa ninguna de sus filas.
+- [ ] Una carga sobrescribe los datos y reemplaza las postulaciones de los postulantes existentes; cargar dos veces el mismo archivo no produce cambios.
+- [ ] Nadie puede cambiar las carreras de un postulante DEMRE (QR, staff ni edición); un RUT nuevo por QR, staff o carga manual queda ESPECIAL con hasta tres carreras.
+- [ ] En el QR, un postulante registrado (DEMRE o ESPECIAL) corrige nombres, apellidos, celular, teléfono o correo; lo que deja en blanco se mantiene, sus carreras registradas no cambian y la corrección queda auditada con actor PUBLICO.
 - [ ] Un archivo sin alguna columna obligatoria se rechaza completo, indicando la columna faltante.
 - [ ] Un CSV separado por `;` y uno separado por `,` se importan igual.
 - [ ] Un RUT con `K` y un RUT con ceros a la izquierda en Excel se leen correctamente.
 - [ ] Una carga masiva con filas inválidas importa las filas válidas e informa cada error con su número de fila y motivo.
-- [ ] Con la política "no modificar", una carga masiva no altera los datos de postulantes existentes.
 
 **Correo y seguimiento**
 - [ ] Al crear un expediente, por cualquier vía, se envía un correo al `correo_personal` con el resumen y el enlace de seguimiento, y el envío queda registrado.
@@ -1321,7 +1374,10 @@ stateDiagram-v2
 - ~~Quién inicia procesos~~ → **Los responsables de la fase "Recepción"**, además del Administrador y el Gestor (RF-09).
 - ~~Alcance del permiso `puede_registrar_postulantes`~~ → **Solo la carga manual** (RF-07, RF-23).
 - ~~Datos existentes en el QR~~ → **Se despliegan para completar los pendientes, enmascarados por defecto y configurable (sí/no)** (RF-10).
-- ~~Teléfonos~~ → **Uno solo**, columna `telefono_postulante` (RF-06).
+- ~~Teléfonos~~ → **Celular obligatorio y teléfono opcional** (RF-06; antes uno solo, `telefono_postulante`).
+- ~~Fuente de los postulantes~~ → **El archivo DEMRE, una fila por postulación, en una sola carga que sobrescribe** (RF-08).
+- ~~Carreras de un postulante DEMRE~~ → **Las de su postulación; no se cambian en este sistema** (RF-06).
+- ~~Corrección de datos en el QR~~ → **Todo postulante registrado (DEMRE o ESPECIAL) corrige sus datos personales, de inmediato; el riesgo de suplantación con solo el RUT se acepta. Las carreras registradas no se cambian por QR** (RF-10).
 - ~~Carreras~~ → **Catálogo por código**, mantenido por el Administrador (RF-25).
 - ~~Corrección de datos en el inicio~~ → **El responsable de "Recepción" puede corregir, excepto el RUT, con auditoría** (RF-09).
 - ~~Procesos activos~~ → **Solo uno a la vez** (RF-01).
@@ -1498,8 +1554,8 @@ La guía paso a paso está en `docs/INSTALACION.md`. `docs/DESPLIEGUE_PROMPT.md`
 
 ### 15.5 Datos de demostración
 
-- `flask datos-demo` crea el proceso activo **"Matrícula DEMO"** (código `DEMO`), con sus fases, un flujo alternativo, usuarios de prueba por rol (`demo.<rol>@unach.cl`, con contraseña temporal que se muestra en la consola) y unos 30 postulantes en distintos estados. Usa los mismos servicios que la aplicación, así que todo queda auditado. Los postulantes usan el dominio reservado `example.com` y no se envían correos reales: aparecen en *Reportes › Correos fallidos*.
-- `scripts/demo_recorrido.py` arma, con el mismo código `DEMO`, el proceso "Matrícula 2027 (DEMO)" con **10 casos** que recorren los tres flujos: unos terminados, para mostrar el historial y los reportes, y otros detenidos justo antes de la acción que se muestra en vivo. `docs/Guia_Demostracion_WorkFlow.docx` es la guía para recorrerlos.
+- `flask datos-demo` crea el proceso activo **"Matrícula DEMO"** (código `DEMO`), con sus fases, un flujo alternativo, usuarios de prueba por rol (`demo.<rol>@unach.cl`, con contraseña temporal que se muestra en la consola) y 30 postulantes en distintos estados: 20 llegan en un archivo DEMRE sintético (una carga masiva, con postulaciones de prueba) y 10 son matrícula especial. Usa los mismos servicios que la aplicación, así que todo queda auditado. Los postulantes usan el dominio reservado `example.com` y no se envían correos reales: aparecen en *Reportes › Correos fallidos*.
+- `scripts/demo_recorrido.py` arma, con el mismo código `DEMO`, el proceso "Matrícula 2027 (DEMO)" con **10 casos** que recorren los tres flujos: unos terminados, para mostrar el historial y los reportes, y otros detenidos justo antes de la acción que se muestra en vivo. Sus postulantes usan códigos DEMRE, así que el catálogo oficial de carreras debe estar importado antes (RF-25). `docs/Guia_Demostracion_WorkFlow.docx` es la guía para recorrerlos.
 - Ambos se niegan a correr si ya hay un proceso activo o expedientes, para no mezclarse con datos reales.
 - `flask datos-demo --eliminar` borra el proceso `DEMO` con sus expedientes y los postulantes de demostración, y desactiva a los usuarios de prueba. Sirve para ambos.
 - La instalación provisoria para mostrar la demostración en la red interna (portero con usuario y contraseña, limitado a redes privadas) se configura con archivos locales del servidor, que no se versionan.

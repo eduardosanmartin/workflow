@@ -10,8 +10,7 @@ from app import models as m
 from app.db import db
 from app.services import llamados, recorridos, tiempo
 from app.services import workflow as wf
-from app.services.inicio import datos_de, nombres_de_carrera, numero_visible
-from app.services.postulantes import CARRERAS
+from app.services.inicio import carreras_de, numero_visible
 
 # Atenciones que no se muestran: el abandono se informa con un mensaje propio. Las
 # interrumpidas («Derivar ahora») sí se muestran, con su tiempo, para que cuadre con el total.
@@ -77,7 +76,6 @@ def vista(expediente, ahora=None) -> dict:
         return {"finalizado": True}
     _, recorrido = recorridos.cargar(expediente.id, bloquear=False)
     postulante = m.Postulante.get_by_id(expediente.postulante_id)
-    datos = datos_de(postulante)
 
     pasos = []
     for atencion in recorrido.ruta:
@@ -120,7 +118,7 @@ def vista(expediente, ahora=None) -> dict:
         "proceso": proceso.nombre,
         "numero": numero_visible(proceso, expediente.numero_atencion),
         "primer_nombre": (postulante.nombres.split() or [""])[0],
-        "carreras": nombres_de_carrera([datos[campo] for campo in CARRERAS]),
+        "carreras": carreras_de(postulante),
         "pasos": pasos,
         "total": total,
         "instruccion": instruccion,

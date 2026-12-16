@@ -7,9 +7,11 @@
   <h1>{{ postulante.nombres }} {{ postulante.apellidos }}</h1>
   <dl class="datos">
     <div><dt>RUT</dt><dd>{{ postulante.rut }}</dd></div>
+    <div><dt>Modalidad</dt><dd>{{ 'DEMRE' if postulante.modalidad == 'DEMRE' else 'Matrícula especial' }}</dd></div>
+    <div><dt>Celular</dt><dd>{{ postulante.celular or '—' }}</dd></div>
     <div><dt>Teléfono</dt><dd>{{ postulante.telefono or '—' }}</dd></div>
     <div><dt>Correo personal</dt><dd>{{ postulante.correo_personal }}</dd></div>
-    <div><dt>Carreras de interés</dt><dd>{{ carreras|join(', ') or '—' }}</dd></div>
+    <div><dt>{{ 'Carreras a las que postuló' if postulante.modalidad == 'DEMRE' else 'Carreras de interés' }}</dt><dd>{{ carreras|join(', ') or '—' }}</dd></div>
   </dl>
   {% if not postulante.activo %}<p class="alerta-texto">⚠ Postulante desactivado</p>{% endif %}
   {% if puede_editar_postulantes() %}

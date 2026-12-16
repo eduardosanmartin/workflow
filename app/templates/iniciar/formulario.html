@@ -11,7 +11,7 @@
   <section class="tarjeta">
     <h1>RUT {{ datos.rut }}</h1>
     {% if existe %}
-      <p class="nota">Postulante registrado. Confirme sus datos con él y corrija lo que haya cambiado (el RUT no se puede corregir).
+      <p class="nota">Postulante registrado{% if demre %} por DEMRE{% endif %}. Confirme sus datos con él y corrija lo que haya cambiado (el RUT no se puede corregir{% if demre %}, ni las carreras a las que postuló{% endif %}).
         {% if pendientes %}Complete los campos marcados como pendientes.{% endif %}</p>
     {% else %}
       <p class="nota">RUT sin registro. Ingrese los datos que le entrega el postulante.</p>
@@ -19,15 +19,20 @@
     <div class="fila">
       <div>{{ p.campo('nombres', 'Nombres', datos, errores, maximo=100, pendiente='nombres' in pendientes) }}</div>
       <div>{{ p.campo('apellidos', 'Apellidos', datos, errores, maximo=100, pendiente='apellidos' in pendientes) }}</div>
-      <div>{{ p.campo('telefono', 'Teléfono', datos, errores, tipo='tel', maximo=20, pendiente='telefono' in pendientes) }}</div>
+      <div>{{ p.campo('celular', 'Celular', datos, errores, tipo='tel', maximo=20, pendiente='celular' in pendientes) }}</div>
+      <div>{{ p.campo('telefono', 'Teléfono (opcional)', datos, errores, tipo='tel', maximo=20, requerido=False) }}</div>
       <div>{{ p.campo('correo_personal', 'Correo personal', datos, errores, tipo='email', maximo=254, pendiente='correo_personal' in pendientes) }}</div>
     </div>
+    {% if demre %}
+    {{ p.carreras_demre(carreras_postulante) }}
+    {% else %}
     <fieldset>
       <legend>Carreras de interés (en orden de preferencia)</legend>
       {{ p.carrera('carrera1', 'Carrera 1', datos, errores, carreras, requerido=True, pendiente='carrera1' in pendientes) }}
       {{ p.carrera('carrera2', 'Carrera 2 (opcional)', datos, errores, carreras) }}
       {{ p.carrera('carrera3', 'Carrera 3 (opcional, requiere la 2)', datos, errores, carreras) }}
     </fieldset>
+    {% endif %}
   </section>
 
   <section class="tarjeta separada">

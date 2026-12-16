@@ -133,7 +133,7 @@ def test_registrar_sin_iniciar_proceso(admin):
     assert postulante.origen == "CARGA_MANUAL" and postulante.rut == "12345678-5"
     assert postulante.eliminar_en == proceso.fecha_eliminacion
     assert m.Expediente.select().count() == 0 and m.EnvioCorreo.select().count() == 0
-    assert [c.carrera.codigo for c in postulante.carreras.order_by(m.PostulanteCarrera.preferencia)] == ["ENF", "KIN"]
+    assert [c.carrera.codigo for c in postulante.postulaciones.order_by(m.Postulacion.orden)] == ["ENF", "KIN"]
     assert auditorias("CREAR_POSTULANTE")[0].valor_nuevo["origen"] == "CARGA_MANUAL"
 
 
@@ -164,12 +164,12 @@ def test_carrera_inactiva_se_rechaza_al_registrar(admin):
 def test_editar_postulante_sin_cambiar_el_rut(admin):
     postulante = precargar()
     gestor = usuario("GESTOR", "g@unach.cl")
-    cambios = registro.editar(postulante.id, datos(rut="11.111.111-1", telefono="+56 9 8765 4321"), gestor)
-    assert cambios == {"telefono": ("+56912345678", "+56987654321")}
+    cambios = registro.editar(postulante.id, datos(rut="11.111.111-1", celular="+56 9 8765 4321"), gestor)
+    assert cambios == {"celular": ("+56912345678", "+56987654321")}
     postulante = m.Postulante.get_by_id(postulante.id)
-    assert postulante.rut == "12345678-5" and postulante.telefono == "+56987654321"
+    assert postulante.rut == "12345678-5" and postulante.celular == "+56987654321"
     registro_ = auditorias("EDITAR_POSTULANTE")[0]
-    assert registro_.valor_anterior == {"telefono": "+56912345678"} and registro_.usuario_id == gestor.id
+    assert registro_.valor_anterior == {"celular": "+56912345678"} and registro_.usuario_id == gestor.id
 
 
 def test_editar_conserva_una_carrera_inactiva(admin):

@@ -24,16 +24,16 @@ from app.services.rut import calcular_dv
 
 # (caso, nombres, apellidos, cuerpo del RUT, carreras)
 POSTULANTES = [
-    (1, "Catalina", "Rojas Fuentes", "22104387", ["ENF"]),
-    (2, "Benjamín", "Soto Muñoz", "22215640", ["ICI", "ICO"]),
-    (3, "Valentina", "Pérez Lagos", "22326915", ["PSI", "TSO"]),
-    (4, "Matías", "Contreras Vidal", "22437182", ["KIN", "ENF"]),
-    (5, "Josefa", "Herrera Navarro", "22548471", ["DER"]),
-    (6, "Tomás", "Espinoza Araya", "22659734", ["ICO", "ICI", "DER"]),
-    (7, "Florencia", "Castro Pino", "22760028", ["PEB", "PSI"]),
-    (8, "Ignacio", "Morales Tapia", "22871355", ["ICI"]),
-    (9, "Antonia", "Vásquez Bravo", "22982640", ["TSO", "PSI"]),
-    (10, "Martín", "Gutiérrez Cortés", "23093917", ["DER", "ICO"]),
+    (1, "Catalina", "Rojas Fuentes", "22104387", ["58036"]),
+    (2, "Benjamín", "Soto Muñoz", "22215640", ["58148", "58004"]),
+    (3, "Valentina", "Pérez Lagos", "22326915", ["58113", "58023"]),
+    (4, "Matías", "Contreras Vidal", "22437182", ["58166", "58036"]),
+    (5, "Josefa", "Herrera Navarro", "22548471", ["58182"]),
+    (6, "Tomás", "Espinoza Araya", "22659734", ["58004", "58148", "58182"]),
+    (7, "Florencia", "Castro Pino", "22760028", ["58013", "58113"]),
+    (8, "Ignacio", "Morales Tapia", "22871355", ["58148"]),
+    (9, "Antonia", "Vásquez Bravo", "22982640", ["58023", "58113"]),
+    (10, "Martín", "Gutiérrez Cortés", "23093917", ["58182", "58004"]),
 ]
 
 
@@ -42,7 +42,7 @@ def datos(caso):
     usuario = nombres.lower().translate(str.maketrans("áéíóúñ", "aeioun"))
     return {
         "rut": f"{cuerpo}-{calcular_dv(cuerpo)}", "nombres": nombres, "apellidos": apellidos,
-        "telefono": f"+5699{caso:03d}{cuerpo[-4:]}",
+        "celular": f"+5699{caso:03d}{cuerpo[-4:]}",
         "correo_personal": f"{usuario}.caso{caso}@{demo.DOMINIO_POSTULANTES}",
         "carrera1": carreras[0], "carrera2": carreras[1] if len(carreras) > 1 else "",
         "carrera3": carreras[2] if len(carreras) > 2 else "",
@@ -168,13 +168,23 @@ def recorridos(f, flujo, u, admin, ahora):
     registro.registrar(datos(3), admin)
 
 
+def _exigir_carreras():
+    """Los casos usan códigos DEMRE del catálogo oficial: debe estar importado y activo
+    (Administración › Carreras › Importar catálogo)."""
+    usados = {codigo for *_, carreras in POSTULANTES for codigo in carreras}
+    activos = {c.codigo for c in m.Carrera.select().where(m.Carrera.codigo.in_(usados) & m.Carrera.activo)}
+    faltan = sorted(usados - activos)
+    if faltan:
+        raise SystemExit(f"Faltan en el catálogo, o están inactivas, las carreras {', '.join(faltan)}: "
+                         "importe el catálogo oficial antes de cargar la demostración.")
+
+
 def main():
     app = create_app()
     with app.app_context(), db.connection_context():
         demo._exigir_ambiente_vacio()
         admin = demo._administrador()
-        import seed_carreras
-        seed_carreras.sembrar()
+        _exigir_carreras()
         app.config["SMTP_HOST"], app.config["CORREO_EN_SEGUNDO_PLANO"] = "", False  # ningún correo sale
         ahora = m.ahora()
         hoy = ahora.astimezone(demo.tiempo.ZONA).date()

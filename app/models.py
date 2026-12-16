@@ -9,6 +9,7 @@ from peewee import (
     CompositeKey,
     DateField,
     DateTimeField,
+    DecimalField,
     ForeignKeyField,
     IntegerField,
     Model,
@@ -122,6 +123,8 @@ class Postulante(Base):
     telefono = CharField(max_length=20, null=True)
     correo_personal = CharField(max_length=254)
     origen = CharField(max_length=15)
+    modalidad = CharField(max_length=8, default="ESPECIAL")  # DEMRE | ESPECIAL (migración 006)
+    celular = CharField(max_length=20, null=True)
     carga = ForeignKeyField(CargaMasiva, null=True, on_delete="SET NULL")
     activo = BooleanField(default=True)
     eliminar_en = DateField(null=True)
@@ -129,13 +132,18 @@ class Postulante(Base):
     actualizado_en = DateTimeField(default=ahora)
 
 
-class PostulanteCarrera(Base):
-    postulante = ForeignKeyField(Postulante, backref="carreras", on_delete="CASCADE")
+class Postulacion(Base):
+    """Carrera a la que postuló (migración 006). `orden` es su posición dentro del postulante
+    (1 = primera preferencia); `preferencia` es la de la fuente, que en DEMRE no es correlativa.
+    Tipo, estado, puntaje y lugar solo existen en DEMRE."""
+    postulante = ForeignKeyField(Postulante, backref="postulaciones", on_delete="CASCADE")
+    orden = SmallIntegerField()
     preferencia = SmallIntegerField()
     carrera = ForeignKeyField(Carrera)
-
-    class Meta:
-        primary_key = CompositeKey("postulante", "preferencia")
+    tipo_postulacion = CharField(max_length=30, null=True)
+    estado = SmallIntegerField(null=True)
+    puntaje_ponderado = DecimalField(max_digits=6, decimal_places=2, null=True)
+    lugar_en_lista = IntegerField(null=True)
 
 
 class Expediente(Base):
@@ -227,6 +235,6 @@ class Auditoria(Base):
 
 TODOS = [
     Usuario, Proceso, Fase, FlujoAlternativo, FlujoAlternativoFase, FaseResponsable, Carrera,
-    CargaMasiva, Postulante, PostulanteCarrera, Expediente, Atencion, Llamado, EnvioCorreo,
+    CargaMasiva, Postulante, Postulacion, Expediente, Atencion, Llamado, EnvioCorreo,
     ProcesoResumen, Ajuste, Auditoria,
 ]

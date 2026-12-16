@@ -7,7 +7,7 @@ import pytest
 
 from app import models as m
 from tests.test_admin import entrar, texto, usuario
-from tests.test_carga_masiva import ENCABEZADO, NUEVO
+from tests.test_carga_masiva import ENCABEZADO, fila
 from tests.test_inicio import datos, precargar
 from tests.test_inicio_pantallas import admin, app  # noqa: F401
 
@@ -91,22 +91,22 @@ def test_editar_desde_la_ficha(staff):
 def test_carga_masiva_de_punta_a_punta(staff):
     for formato in ("csv", "xlsx"):
         assert staff.get(f"/postulantes/carga/plantilla.{formato}").status_code == 200
-    contenido = "\n".join((ENCABEZADO, NUEVO, "12.345.678-9;X;Y;+56911111111;x@y.cl;ENF;;")).encode()
+    contenido = "\n".join((ENCABEZADO, fila(), fila("12345678", "9", email="x@y.cl"))).encode()
     respuesta = staff.post("/postulantes/carga", data={"archivo": (io.BytesIO(contenido), "carga.csv")},
                            content_type="multipart/form-data")
     assert respuesta.status_code == 302
     previa = respuesta.headers["Location"]
     html = texto(staff.get(previa))
-    assert "1 nuevos" in html and "1 con errores" in html and "Ana María Paz Rojas" in html
+    assert "1 postulantes nuevos" in html and "1 filas con errores" in html and "ANA MARÍA PAZ ROJAS" in html
     assert m.Postulante.select().count() == 0  # aún no se guarda nada
 
     token = re.search(r"/postulantes/carga/([^/]+)$", previa).group(1)
-    respuesta = staff.post(f"/postulantes/carga/{token}/importar", data={"politica": "NO_MODIFICAR"})
+    respuesta = staff.post(f"/postulantes/carga/{token}/importar")
     assert respuesta.status_code == 302 and respuesta.headers["Location"].endswith("/resultado")
     html = texto(staff.get(respuesta.headers["Location"]))
     assert "Carga importada" in html and "Descargar errores" in html
     errores = staff.get(f"/postulantes/carga/{token}/errores.csv")
-    assert errores.mimetype == "text/csv" and "12.345.678-9" in texto(errores)
+    assert errores.mimetype == "text/csv" and "12345678-9" in texto(errores)
     assert m.Postulante.select().count() == 1
     # La vista previa ya no sirve: se importó
     assert staff.get(previa, follow_redirects=True).status_code == 200
@@ -121,7 +121,7 @@ def test_carga_masiva_archivo_invalido(staff):
 
 
 def test_carga_ajena_no_se_ve(app, staff):
-    contenido = "\n".join((ENCABEZADO, NUEVO)).encode()
+    contenido = "\n".join((ENCABEZADO, fila())).encode()
     previa = staff.post("/postulantes/carga", data={"archivo": (io.BytesIO(contenido), "carga.csv")},
                         content_type="multipart/form-data").headers["Location"]
     gestor = cliente_de(app, "GESTOR", "g@unach.cl")

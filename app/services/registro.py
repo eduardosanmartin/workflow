@@ -69,13 +69,14 @@ def _obtener(postulante_id):
 
 
 def editar(postulante_id, datos: dict, por) -> dict:
-    """Edita los datos de RF-06 salvo el RUT. Devuelve {campo: (antes, después)}."""
+    """Edita los datos de RF-06 salvo el RUT (y las carreras de un DEMRE). Devuelve {campo: (antes, después)}."""
     if not puede_editar(por):
         raise wf.ReglaVioladaError("Solo el Administrador y el Gestor editan postulantes", 403)
     with db.atomic():
         postulante = _obtener(postulante_id)
         anteriores = datos_de(postulante)
-        limpios, errores = validar_postulante({**datos, "rut": postulante.rut}, _codigos_permitidos(anteriores))
+        limpios, errores = validar_postulante({**datos, "rut": postulante.rut}, _codigos_permitidos(anteriores),
+                                              con_carreras=postulante.modalidad != "DEMRE")
         if errores:
             raise DatosInvalidosError(errores)
         antes, despues = _actualizar_postulante(postulante, anteriores, limpios, CAMPOS_EDITABLES)

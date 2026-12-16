@@ -226,6 +226,18 @@ def test_por_carrera_inicios_y_productividad(escenario, proceso):
     assert productividad == {"Admin": [2, 1, 5], "Beatriz Becas": [1, 1, 0], "Marta MNP": [2, 0, 0]}
 
 
+def test_primera_preferencia_demre_es_la_de_menor_numero(escenario, proceso):
+    """En DEMRE la preferencia es nacional (ej.: 4 y 6): cuenta la de orden 1, no la de número 1."""
+    e1 = m.Expediente.select().order_by(m.Expediente.numero_atencion).first()
+    m.Postulacion.delete().where(m.Postulacion.postulante == e1.postulante_id).execute()
+    for orden, preferencia, codigo in ((1, 4, "KIN"), (2, 6, "ENF")):
+        m.Postulacion.create(postulante=e1.postulante_id, orden=orden, preferencia=preferencia, estado=24,
+                             tipo_postulacion="REGULAR", carrera=m.Carrera.get(m.Carrera.codigo == codigo))
+    filas = textos(tabla(generar("carreras", proceso), "Por carrera de primera preferencia")["filas"])
+    assert [f[0] for f in filas] == ["Enfermería", "Kinesiología"]
+    assert filas[1][1] == "1"
+
+
 def test_cargados_sin_iniciar(escenario, proceso):
     filas = textos(tabla(generar("sin-iniciar", proceso), "Postulantes cargados que aún no inician el proceso")["filas"])
     assert filas == [["66666666-6", "Sofía Sin Iniciar", "Enfermería", "Carga masiva", filas[0][4]]]

@@ -11,6 +11,7 @@ from peewee import fn
 from app import models as m
 from app.db import db
 from app.services import auditoria, correo, llamados, recorridos, tiempo
+from app.services import postulaciones as postulaciones_srv
 from app.services import workflow as wf
 from app.services.inicio import consultas_numeradas, numero_visible, opciones_de_flujo
 
@@ -54,7 +55,7 @@ def _expedientes(proceso, fecha, carrera):
     if fecha is not None:
         consulta = consulta.where(fn.timezone(tiempo.ZONA.key, m.Expediente.creado_en).cast("date") == fecha)
     if carrera:
-        con_carrera = (m.PostulanteCarrera.select(m.PostulanteCarrera.postulante)
+        con_carrera = (m.Postulacion.select(m.Postulacion.postulante)
                        .join(m.Carrera).where(m.Carrera.codigo == carrera))
         consulta = consulta.where(m.Expediente.postulante.in_(con_carrera))
     return consulta
@@ -147,6 +148,7 @@ class _Contexto:
             "expediente_id": expediente.id,
             "numero": numero_visible(self.proceso, expediente.numero_atencion),
             "nombre": f"{postulante.nombres} {postulante.apellidos}",
+            "modalidad": postulante.modalidad,
             "fase": self._nombre_fase(atencion.fase_id),
             "estado": atencion.estado,
             "version": atencion.version,
@@ -214,6 +216,21 @@ def detalle(expediente_id, usuario) -> dict:
         "temas": estructura.temas_de_duda(),
         "flujos": opciones_de_flujo(estructura, nombres),
         "mnp": estructura.mnp,
+    }
+
+
+def postulaciones(expediente_id, usuario) -> dict:
+    """Carreras a las que postuló quien está en espera o en atención en una fase del usuario."""
+    expediente, rec = recorridos.cargar(expediente_id, bloquear=False)
+    exigir_permiso(usuario, rec._exigir_actual().fase_id)
+    postulante = m.Postulante.get_by_id(expediente.postulante_id)
+    return {
+        "expediente": expediente,
+        "numero": numero_visible(m.Proceso.get_by_id(expediente.proceso_id), expediente.numero_atencion),
+        "nombre": f"{postulante.nombres} {postulante.apellidos}",
+        "modalidad": postulante.modalidad,
+        "demre": postulante.modalidad == "DEMRE",
+        "postulaciones": postulaciones_srv.de_postulante(postulante),
     }
 
 

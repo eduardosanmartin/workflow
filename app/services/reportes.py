@@ -197,7 +197,7 @@ class _Datos:
         self.usuarios = {u.id: u.nombre for u in m.Usuario.select(m.Usuario.id, m.Usuario.nombre)}
 
         carrera1 = m.Carrera.alias()
-        preferencia1 = m.PostulanteCarrera.alias()
+        preferencia1 = m.Postulacion.alias()
         e = m.Expediente
         filas = (
             e.select(e.id, e.numero_atencion, e.creado_en, e.estado, e.con_observaciones, e.matriculado_en,
@@ -207,13 +207,13 @@ class _Datos:
                      m.Postulante.nombres, m.Postulante.apellidos, m.Postulante.rut, carrera1.nombre.alias("carrera1"))
             .join(m.Postulante)
             .join(preferencia1, JOIN.LEFT_OUTER,
-                  on=((preferencia1.postulante == m.Postulante.id) & (preferencia1.preferencia == 1)))
+                  on=((preferencia1.postulante == m.Postulante.id) & (preferencia1.orden == 1)))
             .join(carrera1, JOIN.LEFT_OUTER, on=(preferencia1.carrera == carrera1.id))
             .where(m.Expediente.proceso == self.proceso.id)
             .order_by(m.Expediente.numero_atencion)
         )
         if filtros.carrera:
-            con_carrera = (m.PostulanteCarrera.select(m.PostulanteCarrera.postulante)
+            con_carrera = (m.Postulacion.select(m.Postulacion.postulante)
                            .join(m.Carrera).where(m.Carrera.codigo == filtros.carrera))
             filas = filas.where(m.Expediente.postulante.in_(con_carrera))
         self.expedientes = list(filas.namedtuples())
@@ -680,18 +680,18 @@ def _productividad(d: _Datos) -> dict:
 def _sin_iniciar(d: _Datos) -> dict:
     con_expediente = m.Expediente.select(m.Expediente.postulante).where(m.Expediente.proceso == d.proceso.id)
     carrera1 = m.Carrera.alias()
-    preferencia1 = m.PostulanteCarrera.alias()
+    preferencia1 = m.Postulacion.alias()
     consulta = (
         m.Postulante.select(m.Postulante, carrera1.nombre.alias("carrera1"))
         .join(preferencia1, JOIN.LEFT_OUTER,
-              on=((preferencia1.postulante == m.Postulante.id) & (preferencia1.preferencia == 1)))
+              on=((preferencia1.postulante == m.Postulante.id) & (preferencia1.orden == 1)))
         .join(carrera1, JOIN.LEFT_OUTER, on=(preferencia1.carrera == carrera1.id))
         .where(m.Postulante.activo & m.Postulante.origen.in_(list(ORIGENES))
                & m.Postulante.id.not_in(con_expediente))
         .order_by(m.Postulante.apellidos, m.Postulante.nombres)
     )
     if d.filtros.carrera:
-        con_carrera = (m.PostulanteCarrera.select(m.PostulanteCarrera.postulante)
+        con_carrera = (m.Postulacion.select(m.Postulacion.postulante)
                        .join(m.Carrera).where(m.Carrera.codigo == d.filtros.carrera))
         consulta = consulta.where(m.Postulante.id.in_(con_carrera))
     filas = [[p.rut, Enlace(f"{p.nombres} {p.apellidos}", p.id), p.carrera1 or "—", ORIGENES[p.origen],

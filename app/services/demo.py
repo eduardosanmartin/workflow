@@ -15,7 +15,7 @@ from flask import current_app
 
 from app import models as m
 from app.db import db
-from app.services import bandeja, ficha, inicio, registro, tiempo
+from app.services import bandeja, carga_masiva, ficha, inicio, registro, tiempo
 from app.services import configuracion as cfg
 from app.services import workflow as wf
 from app.services.rut import calcular_dv
@@ -59,11 +59,36 @@ def _datos(i, carreras):
     elegidas = random.sample(carreras, k=min(len(carreras), 1 + i % 3))
     return {
         "rut": f"{cuerpo}-{calcular_dv(cuerpo)}", "nombres": nombres, "apellidos": apellidos,
-        "telefono": f"+569{40000000 + i * 1234567 % 50000000:08d}",
+        "celular": f"+569{40000000 + i * 1234567 % 50000000:08d}",
         "correo_personal": f"{usuario}.{i}@{DOMINIO_POSTULANTES}",
         "carrera1": elegidas[0], "carrera2": elegidas[1] if len(elegidas) > 1 else "",
         "carrera3": elegidas[2] if len(elegidas) > 2 else "",
     }
+
+
+def es_demre(i) -> bool:
+    """Dos de cada tres postulantes de la demo vienen en el archivo DEMRE; el resto es matrícula especial."""
+    return i % 3 != 2
+
+
+def _archivo_demre(indices, carreras) -> bytes:
+    """Archivo DEMRE sintético (una fila por postulación), con las columnas que el sistema conserva."""
+    filas = [";".join(c.upper() for c in carga_masiva.COLUMNAS)]
+    for i in indices:
+        datos = _datos(i, carreras)
+        cuerpo, dv = datos["rut"].split("-")
+        apellido_1, _, apellido_2 = datos["apellidos"].partition(" ")
+        cantidad = 1 + random.randrange(5)
+        preferencias = sorted(random.sample(range(1, 11), k=cantidad))
+        for n, (preferencia, codigo) in enumerate(zip(preferencias, random.sample(carreras, k=cantidad))):
+            estado = 24 if n == 0 and random.random() < 0.6 else 25
+            tipo = "PACE" if random.random() < 0.15 else "REGULAR"
+            puntaje = f"{random.uniform(520, 840):.2f}".replace(".", ",")
+            lugar = random.randint(1, 60) if estado == 24 else random.randint(61, 160)
+            filas.append(";".join(str(v) for v in (
+                cuerpo, dv, apellido_1, apellido_2, datos["nombres"], preferencia, codigo, tipo, estado,
+                puntaje, lugar, "", datos["celular"].removeprefix("+56"), datos["correo_personal"])))
+    return ("\n".join(filas) + "\n").encode("utf-8")
 
 
 def _version(expediente):
@@ -142,10 +167,15 @@ def _crear(admin, ahora) -> Resumen:
             ("finanzas", "Felipe Finanzas (demo)", "USUARIO_FASE", [f["FIN"], f["CAJA"], f["FIRMA"]], False),
             ("mnp", "Marta Admisión (demo)", "USUARIO_FASE", [f["MNP"]], False),
         ):
-            usuario, temporal = cfg.crear_usuario({
-                "email": f"{PREFIJO_CORREO}{clave}@unach.cl", "nombre": nombre, "rol": rol, "fases": fases,
-                "puede_registrar_postulantes": "on" if carga else "",
-            }, admin)
+            datos = {"email": f"{PREFIJO_CORREO}{clave}@unach.cl", "nombre": nombre, "rol": rol, "fases": fases,
+                     "puede_registrar_postulantes": "on" if carga else ""}
+            existente = m.Usuario.get_or_none(m.Usuario.email == datos["email"])
+            if existente is None:
+                usuario, temporal = cfg.crear_usuario(datos, admin)
+            else:  # de una demostración anterior: los usuarios no se borran, se reactivan con clave nueva
+                cfg.editar_usuario(existente.id, datos, admin)
+                usuario = cfg.cambiar_estado_usuario(existente.id, True, admin)
+                temporal = cfg.restablecer_password(existente.id, admin)
             usuarios[clave] = usuario
             resumen.usuarios.append((nombre, usuario.email, rol, temporal))
         cfg.activar_proceso(proceso.id, admin)
@@ -159,8 +189,13 @@ def _crear(admin, ahora) -> Resumen:
 
 
 def _recorridos(resumen, u, f, flujo, carreras, admin, ahora):
-    """20 expedientes en distintos estados y 10 postulantes cargados sin iniciar."""
+    """20 expedientes en distintos estados y 10 postulantes cargados sin iniciar. Dos de cada tres
+    vienen del archivo DEMRE con sus postulaciones; el resto se registra a mano (matrícula especial)."""
     inicio_staff, becas, finanzas, mnp = u["inicio"], u["becas"], u["finanzas"], u["mnp"]
+    archivo = _archivo_demre([i for i in range(30) if es_demre(i)], carreras)
+    carga = carga_masiva.importar_contenido(archivo, "demo_postulaciones_DEMRE.csv", admin)
+    if carga.con_error:
+        raise DemoNoPermitidaError("El archivo DEMRE de la demostración tiene filas con error.")
     t0 = ahora - timedelta(hours=3)
 
     def t(minutos):
@@ -224,7 +259,8 @@ def _recorridos(resumen, u, f, flujo, carreras, admin, ahora):
     resumen.expedientes = 20
 
     for i in range(20, 30):
-        registro.registrar(_datos(i, carreras), admin)
+        if not es_demre(i):  # los DEMRE ya quedaron registrados por la carga
+            registro.registrar(_datos(i, carreras), admin)
     resumen.cargados = 10
 
 

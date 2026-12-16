@@ -55,7 +55,7 @@ def proceso(admin):
 def datos(**cambios):
     base = {
         "rut": "12.345.678-5", "nombres": "Juan Andrés", "apellidos": "Pérez Soto",
-        "telefono": "+56 9 1234 5678", "correo_personal": "juan.perez@gmail.com",
+        "celular": "+56 9 1234 5678", "correo_personal": "juan.perez@gmail.com",
         "carrera1": "ENF", "carrera2": "", "carrera3": "",
     }
     base.update(cambios)
@@ -73,11 +73,11 @@ def auditorias(accion):
 
 
 def precargar(rut="12345678-5", **campos):
-    valores = {"nombres": "Juan Andrés", "apellidos": "Pérez Soto", "telefono": "+56912345678",
+    valores = {"nombres": "Juan Andrés", "apellidos": "Pérez Soto", "celular": "+56912345678",
                "correo_personal": "juan.perez@gmail.com", **campos}
     postulante = m.Postulante.create(rut=rut, origen="CARGA_MASIVA", **valores)
-    m.PostulanteCarrera.create(postulante=postulante, preferencia=1,
-                               carrera=m.Carrera.get(m.Carrera.codigo == "ENF"))
+    m.Postulacion.create(postulante=postulante, orden=1, preferencia=1,
+                         carrera=m.Carrera.get(m.Carrera.codigo == "ENF"))
     return postulante
 
 
@@ -108,8 +108,8 @@ def test_staff_rut_nuevo_sin_dudas_va_directo_a_mnp(admin, proceso):
 
     postulante = m.Postulante.get_by_id(expediente.postulante_id)
     assert postulante.rut == "12345678-5" and postulante.origen == "INICIO_STAFF"
-    assert postulante.telefono == "+56912345678" and postulante.eliminar_en is None
-    assert inicio.datos_de(postulante)["carrera1"] == "ENF"
+    assert (postulante.celular, postulante.telefono) == ("+56912345678", None) and postulante.eliminar_en is None
+    assert postulante.modalidad == "ESPECIAL" and inicio.datos_de(postulante)["carrera1"] == "ENF"
     assert expediente.via_inicio == "STAFF" and expediente.iniciado_por_id == admin.id
     assert expediente.numero_atencion == 1 and len(expediente.token_seguimiento) >= 43
     assert ruta_de(expediente) == [("INI", wf.COMPLETADO), ("MNP", wf.EN_ESPERA)]
@@ -160,21 +160,21 @@ def test_respuesta_a_tiene_dudas_invalida(admin, proceso, formulario, mensaje):
 
 
 def test_staff_corrige_datos_existentes_y_cada_cambio_queda_auditado(admin, proceso):
-    postulante = precargar(telefono=None, eliminar_en="2027-11-30")
+    postulante = precargar(celular=None, eliminar_en="2027-11-30")
     expediente = inicio.iniciar_por_staff(
-        datos(rut="12345678-5", telefono="+56987654321", carrera1="KIN", carrera2="ENF",
+        datos(rut="12345678-5", celular="+56987654321", carrera1="KIN", carrera2="ENF",
               correo_personal="juan.perez@gmail.com"),
         {"consultas": []}, admin)
 
     postulante = m.Postulante.get_by_id(postulante.id)
     assert expediente.postulante_id == postulante.id
     assert postulante.origen == "CARGA_MASIVA"  # el origen es el del registro, no cambia
-    assert postulante.telefono == "+56987654321" and postulante.eliminar_en is None
+    assert postulante.celular == "+56987654321" and postulante.eliminar_en is None
     actuales = inicio.datos_de(postulante)
     assert (actuales["carrera1"], actuales["carrera2"]) == ("KIN", "ENF")
     registro = auditorias("EDITAR_POSTULANTE")[0]
-    assert registro.valor_anterior == {"telefono": None, "carrera1": "ENF", "carrera2": None}
-    assert registro.valor_nuevo == {"telefono": "+56987654321", "carrera1": "KIN", "carrera2": "ENF"}
+    assert registro.valor_anterior == {"celular": None, "carrera1": "ENF", "carrera2": None}
+    assert registro.valor_nuevo == {"celular": "+56987654321", "carrera1": "KIN", "carrera2": "ENF"}
     assert auditorias("CREAR_POSTULANTE") == []
 
 
@@ -273,19 +273,20 @@ def test_primer_expediente_bloquea_la_estructura(admin, proceso):
 def test_qr_consulta_de_rut_nuevo(proceso):
     consulta = inicio.consultar_qr("12.345.678-5")
     assert consulta["rut"] == "12345678-5" and not consulta["existe"]
-    assert consulta["pendientes"] == ["nombres", "apellidos", "telefono", "correo_personal",
+    assert consulta["pendientes"] == ["nombres", "apellidos", "celular", "telefono", "correo_personal",
                                       "carrera1", "carrera2", "carrera3"]
     assert [f.nombre for f in consulta["consultas"]] == ["Becas"]  # solo mostrar_en_qr
     assert auditorias("CONSULTA_RUT_QR") == []
 
 
 def test_qr_consulta_de_rut_existente_enmascara_y_audita(proceso):
-    postulante = precargar(telefono=None)
+    postulante = precargar(celular=None)
     consulta = inicio.consultar_qr("12345678-5")
     assert consulta["vista"]["nombres"] == "Ju*** An***"
     assert consulta["vista"]["correo_personal"] == "j***@gmail.com"
     assert consulta["vista"]["carrera1"] == "ENF"
-    assert consulta["pendientes"] == ["telefono", "carrera2", "carrera3"]
+    assert consulta["pendientes"] == ["celular", "telefono", "carrera2", "carrera3"]
+    assert not consulta["demre"] and consulta["corregibles"] == ["nombres", "apellidos", "correo_personal"]
     registro = auditorias("CONSULTA_RUT_QR")[0]
     assert registro.actor == "PUBLICO" and registro.usuario_id is None and registro.entidad_id == postulante.id
 
@@ -307,25 +308,33 @@ def test_qr_rut_nuevo_queda_en_espera_en_iniciado_con_ruta_propuesta(proceso):
     assert registro.actor == "PUBLICO" and registro.valor_nuevo["via"] == "QR"
 
 
-def test_qr_solo_completa_pendientes_y_no_cambia_datos_registrados(proceso):
-    postulante = precargar(telefono=None)
+def test_qr_completa_pendientes_corrige_datos_personales_y_no_cambia_carreras(proceso):
+    postulante = precargar(celular=None)
     inicio.iniciar_por_qr(datos(rut="12345678-5", nombres="Otro Nombre", correo_personal="otro@mail.com",
-                                telefono="+56911112222", carrera1="DER", carrera2="PSI"), [])
+                                celular="+56911112222", carrera1="DER", carrera2="PSI"), [])
     postulante = m.Postulante.get_by_id(postulante.id)
-    assert postulante.nombres == "Juan Andrés" and postulante.correo_personal == "juan.perez@gmail.com"
-    assert postulante.telefono == "+56911112222"
+    assert postulante.nombres == "Otro Nombre" and postulante.correo_personal == "otro@mail.com"
+    assert postulante.celular == "+56911112222"
     actuales = inicio.datos_de(postulante)
-    assert (actuales["carrera1"], actuales["carrera2"]) == ("ENF", "PSI")
-    registro = auditorias("COMPLETAR_POSTULANTE")[0]
+    assert (actuales["carrera1"], actuales["carrera2"]) == ("ENF", "PSI")  # la carrera 1 registrada no cambia
+    registro = auditorias("EDITAR_POSTULANTE")[0]
     assert registro.actor == "PUBLICO"
-    assert registro.valor_nuevo == {"telefono": "+56911112222", "carrera2": "PSI"}
+    assert registro.valor_nuevo == {"nombres": "Otro Nombre", "celular": "+56911112222",
+                                    "correo_personal": "otro@mail.com", "carrera2": "PSI"}
+
+
+def test_qr_solo_completar_pendientes_se_audita_como_completar(proceso):
+    precargar(celular=None)
+    inicio.iniciar_por_qr({"rut": "12345678-5", "celular": "+56911112222"}, [])
+    assert auditorias("EDITAR_POSTULANTE") == []
+    assert auditorias("COMPLETAR_POSTULANTE")[0].valor_nuevo == {"celular": "+56911112222"}
 
 
 def test_qr_exige_los_pendientes_obligatorios(proceso):
-    precargar(telefono=None)
+    precargar(celular=None)
     with pytest.raises(inicio.DatosInvalidosError) as error:
-        inicio.iniciar_por_qr(datos(rut="12345678-5", telefono=""), [])
-    assert set(error.value.campos) == {"telefono"}
+        inicio.iniciar_por_qr(datos(rut="12345678-5", celular=""), [])
+    assert set(error.value.campos) == {"celular"}
     assert m.Expediente.select().count() == 0
 
 

@@ -18,7 +18,9 @@ from app import models as m
 from app.db import db
 from app.services import auditoria, recorridos
 from app.services import workflow as wf
-from app.services.postulantes import CAMPOS_EDITABLES, CARRERAS, campos_pendientes, enmascarar, validar_postulante
+from app.services.postulantes import (
+    CAMPOS_EDITABLES, CARRERAS, PERSONALES, campos_pendientes, enmascarar, validar_postulante,
+)
 from app.services.rut import RutInvalido, normalizar
 
 SIN_PROCESO_ACTIVO = "No hay un proceso de matrícula activo"
@@ -103,18 +105,33 @@ def buscar_postulante(rut):
     return m.Postulante.get_or_none(m.Postulante.rut == rut)
 
 
+def es_demre(postulante) -> bool:
+    return postulante is not None and postulante.modalidad == "DEMRE"
+
+
 def datos_de(postulante) -> dict:
-    """Datos de RF-06 del postulante, con los códigos de sus carreras."""
+    """Datos de RF-06 del postulante, con su modalidad y los códigos de sus tres primeras
+    carreras (las de un formulario ESPECIAL)."""
     datos = {
         "rut": postulante.rut, "nombres": postulante.nombres, "apellidos": postulante.apellidos,
-        "telefono": postulante.telefono or "", "correo_personal": postulante.correo_personal,
+        "celular": postulante.celular or "", "telefono": postulante.telefono or "",
+        "correo_personal": postulante.correo_personal, "modalidad": postulante.modalidad,
     }
     datos.update({campo: None for campo in CARRERAS})
-    filas = (m.PostulanteCarrera.select(m.PostulanteCarrera, m.Carrera).join(m.Carrera)
-             .where(m.PostulanteCarrera.postulante == postulante.id))
+    filas = (m.Postulacion.select(m.Postulacion, m.Carrera).join(m.Carrera)
+             .where((m.Postulacion.postulante == postulante.id) & (m.Postulacion.orden <= len(CARRERAS))))
     for fila in filas:
-        datos[f"carrera{fila.preferencia}"] = fila.carrera.codigo
+        datos[f"carrera{fila.orden}"] = fila.carrera.codigo
     return datos
+
+
+def carreras_de(postulante) -> list:
+    """Nombres de todas las carreras a las que postuló, en orden de preferencia (DEMRE puede
+    tener más de tres)."""
+    if postulante is None:
+        return []
+    return [c.nombre for c in m.Carrera.select(m.Carrera.nombre).join(m.Postulacion)
+            .where(m.Postulacion.postulante == postulante.id).order_by(m.Postulacion.orden)]
 
 
 def opciones_de_carrera(incluir=()) -> list:
@@ -138,12 +155,15 @@ def _codigos_permitidos(actuales: dict) -> set:
 
 
 def _guardar_carreras(postulante, limpios):
-    m.PostulanteCarrera.delete().where(m.PostulanteCarrera.postulante == postulante.id).execute()
+    """Carreras de un postulante ESPECIAL (hasta tres). Las de un DEMRE vienen del archivo de
+    admisión y no se cambian en este sistema (RF-08)."""
+    if es_demre(postulante):
+        raise wf.ReglaVioladaError("Las carreras de un postulante DEMRE no se pueden modificar", 409)
+    m.Postulacion.delete().where(m.Postulacion.postulante == postulante.id).execute()
     codigos = [limpios.get(campo) for campo in CARRERAS]
     ids = {c.codigo: c.id for c in m.Carrera.select().where(m.Carrera.codigo.in_([c for c in codigos if c]))}
-    for preferencia, codigo in enumerate(codigos, 1):
-        if codigo:
-            m.PostulanteCarrera.create(postulante=postulante.id, preferencia=preferencia, carrera=ids[codigo])
+    for orden, codigo in enumerate([c for c in codigos if c], 1):
+        m.Postulacion.create(postulante=postulante.id, orden=orden, preferencia=orden, carrera=ids[codigo])
 
 
 def _crear_postulante(limpios, origen):
@@ -151,7 +171,8 @@ def _crear_postulante(limpios, origen):
         with db.atomic():
             postulante = m.Postulante.create(
                 rut=limpios["rut"], nombres=limpios["nombres"], apellidos=limpios["apellidos"],
-                telefono=limpios["telefono"], correo_personal=limpios["correo_personal"], origen=origen,
+                celular=limpios["celular"], telefono=limpios.get("telefono"),
+                correo_personal=limpios["correo_personal"], origen=origen,
             )
     except IntegrityError:
         # Otro registro del mismo RUT se confirmó entre la búsqueda y la creación
@@ -161,7 +182,10 @@ def _crear_postulante(limpios, origen):
 
 
 def _actualizar_postulante(postulante, anteriores, limpios, campos):
-    """Aplica `campos` de `limpios`. Devuelve (anterior, nuevo) solo con lo que cambió."""
+    """Aplica `campos` de `limpios`. Devuelve (anterior, nuevo) solo con lo que cambió. Las
+    carreras de un postulante DEMRE se ignoran: no se cambian en este sistema."""
+    if es_demre(postulante):
+        campos = [c for c in campos if c not in CARRERAS]
     antes, despues = {}, {}
     for campo in campos:
         nuevo = limpios.get(campo) or None
@@ -170,7 +194,7 @@ def _actualizar_postulante(postulante, anteriores, limpios, campos):
             antes[campo], despues[campo] = viejo, nuevo
     if not despues:
         return {}, {}
-    for campo in ("nombres", "apellidos", "telefono", "correo_personal"):
+    for campo in PERSONALES:
         if campo in despues:
             setattr(postulante, campo, despues[campo])
     postulante.actualizado_en = m.ahora()
@@ -295,7 +319,8 @@ def iniciar_por_staff(datos: dict, ruta: dict, por, ahora=None):
             raise ExpedienteExistenteError(expediente)
 
         anteriores = datos_de(postulante) if postulante else {}
-        limpios, errores = validar_postulante({**datos, "rut": rut}, _codigos_permitidos(anteriores))
+        limpios, errores = validar_postulante({**datos, "rut": rut}, _codigos_permitidos(anteriores),
+                                              con_carreras=not es_demre(postulante))
         if errores:
             raise DatosInvalidosError(errores)
 
@@ -345,13 +370,18 @@ def consultar_qr(rut_ingresado) -> dict:
     resultado = {
         "rut": rut, "proceso": proceso, "existe": postulante is not None, "expediente": None,
         "vista": {}, "pendientes": list(CAMPOS_EDITABLES), "consultas": estructura.consultas_qr(),
+        "demre": False, "corregibles": [], "carreras": [],
     }
     if postulante is None:
         return resultado
     datos = datos_de(postulante)
+    resultado["demre"] = es_demre(postulante)
+    resultado["carreras"] = carreras_de(postulante)
     resultado["expediente"] = expediente_en(proceso, postulante)
     resultado["vista"] = enmascarar(datos) if proceso.enmascarar_datos_qr else datos
     resultado["pendientes"] = campos_pendientes(datos)
+    # Todo postulante registrado puede corregir sus datos personales (no sus carreras)
+    resultado["corregibles"] = [c for c in PERSONALES if c not in resultado["pendientes"]]
     resultado["correo_enmascarado"] = enmascarar(datos)["correo_personal"]
     auditoria.registrar("CONSULTA_RUT_QR", "postulante", postulante.id, actor="PUBLICO",
                         nuevo={"tiene_expediente": resultado["expediente"] is not None})
@@ -364,8 +394,9 @@ def _exigir_activo_qr(postulante):
 
 
 def iniciar_por_qr(datos: dict, consultas, ahora=None):
-    """RF-10 y RF-11. Si el RUT existe, solo se aceptan los campos pendientes: los datos ya
-    registrados no se modifican desde el QR. `consultas` son los temas de duda marcados."""
+    """RF-10 y RF-11. Si el RUT existe, se aceptan los campos pendientes y las correcciones de sus
+    datos personales (lo que escriba reemplaza lo registrado; en blanco se mantiene). Las carreras
+    ya registradas no se cambian por QR, y las de un DEMRE nunca. `consultas` son los temas de duda."""
     ahora = ahora or m.ahora()
     with db.atomic():
         proceso = _exigir_proceso_activo()
@@ -377,11 +408,15 @@ def iniciar_por_qr(datos: dict, consultas, ahora=None):
             raise ExpedienteExistenteError(expediente)
 
         anteriores = datos_de(postulante) if postulante else {}
+        demre = es_demre(postulante)
         pendientes = campos_pendientes(anteriores) if postulante else list(CAMPOS_EDITABLES)
-        combinados = {**anteriores, **{campo: datos.get(campo) for campo in pendientes}, "rut": rut}
-        limpios, errores = validar_postulante(combinados, _codigos_permitidos(anteriores))
+        corregidos = ([c for c in PERSONALES if c not in pendientes and str(datos.get(c) or "").strip()]
+                      if postulante else [])
+        aceptados = pendientes + corregidos
+        combinados = {**anteriores, **{campo: datos.get(campo) for campo in aceptados}, "rut": rut}
+        limpios, errores = validar_postulante(combinados, _codigos_permitidos(anteriores), con_carreras=not demre)
         if errores:
-            ajenos = [campo for campo in errores if campo not in pendientes and campo != "rut"]
+            ajenos = [campo for campo in errores if campo not in aceptados and campo != "rut"]
             if ajenos:
                 raise wf.ReglaVioladaError(
                     "Algunos de tus datos registrados no son válidos. Acércate al staff para corregirlos.", 422)
@@ -399,9 +434,11 @@ def iniciar_por_qr(datos: dict, consultas, ahora=None):
             auditoria.registrar("CREAR_POSTULANTE", "postulante", postulante.id, actor="PUBLICO",
                                 nuevo={**limpios, "origen": "INICIO_QR"})
         else:
-            antes, despues = _actualizar_postulante(postulante, anteriores, limpios, pendientes)
+            antes, despues = _actualizar_postulante(postulante, anteriores, limpios, aceptados)
             if despues:
-                auditoria.registrar("COMPLETAR_POSTULANTE", "postulante", postulante.id, actor="PUBLICO",
+                # Corregir datos ya registrados es editar; llenar los vacíos, completar
+                accion = "EDITAR_POSTULANTE" if any(c in despues for c in corregidos) else "COMPLETAR_POSTULANTE"
+                auditoria.registrar(accion, "postulante", postulante.id, actor="PUBLICO",
                                     anterior=antes, nuevo=despues)
 
         expediente = _crear_expediente(proceso, postulante, recorrido, "QR", None, ahora)
