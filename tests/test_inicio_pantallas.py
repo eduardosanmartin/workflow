@@ -156,7 +156,8 @@ def test_qr_enmascarado_no_envia_los_datos_completos(publico, proceso):
     assert "Ju*** An***" in html and "j***@gmail.com" in html and "Enfermería" in html
     for completo in ("Juan", "Andrés", "Pérez", "juan.perez"):
         assert completo not in html
-    assert 'name="celular"' in html and 'name="nombres"' not in html  # solo pendientes
+    assert 'name="celular"' in html and 'name="carrera1"' not in html  # pendientes, no la carrera registrada
+    assert "¿Cambió alguno de tus datos?" in html and re.search(r'name="nombres" type="text" value=""', html)  # en blanco
     assert "Becas" in html and "Finanzas" not in html  # solo temas con mostrar_en_qr
 
 

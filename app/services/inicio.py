@@ -380,9 +380,8 @@ def consultar_qr(rut_ingresado) -> dict:
     resultado["expediente"] = expediente_en(proceso, postulante)
     resultado["vista"] = enmascarar(datos) if proceso.enmascarar_datos_qr else datos
     resultado["pendientes"] = campos_pendientes(datos)
-    # El postulante DEMRE puede corregir sus datos personales registrados (no sus carreras)
-    if resultado["demre"]:
-        resultado["corregibles"] = [c for c in PERSONALES if c not in resultado["pendientes"]]
+    # Todo postulante registrado puede corregir sus datos personales (no sus carreras)
+    resultado["corregibles"] = [c for c in PERSONALES if c not in resultado["pendientes"]]
     resultado["correo_enmascarado"] = enmascarar(datos)["correo_personal"]
     auditoria.registrar("CONSULTA_RUT_QR", "postulante", postulante.id, actor="PUBLICO",
                         nuevo={"tiene_expediente": resultado["expediente"] is not None})
@@ -395,9 +394,9 @@ def _exigir_activo_qr(postulante):
 
 
 def iniciar_por_qr(datos: dict, consultas, ahora=None):
-    """RF-10 y RF-11. Si el RUT existe, solo se aceptan los campos pendientes; un postulante
-    DEMRE puede además corregir sus datos personales (lo que escriba reemplaza lo registrado;
-    en blanco se mantiene), nunca sus carreras. `consultas` son los temas de duda marcados."""
+    """RF-10 y RF-11. Si el RUT existe, se aceptan los campos pendientes y las correcciones de sus
+    datos personales (lo que escriba reemplaza lo registrado; en blanco se mantiene). Las carreras
+    ya registradas no se cambian por QR, y las de un DEMRE nunca. `consultas` son los temas de duda."""
     ahora = ahora or m.ahora()
     with db.atomic():
         proceso = _exigir_proceso_activo()
@@ -411,7 +410,8 @@ def iniciar_por_qr(datos: dict, consultas, ahora=None):
         anteriores = datos_de(postulante) if postulante else {}
         demre = es_demre(postulante)
         pendientes = campos_pendientes(anteriores) if postulante else list(CAMPOS_EDITABLES)
-        corregidos = [c for c in PERSONALES if c not in pendientes and str(datos.get(c) or "").strip()] if demre else []
+        corregidos = ([c for c in PERSONALES if c not in pendientes and str(datos.get(c) or "").strip()]
+                      if postulante else [])
         aceptados = pendientes + corregidos
         combinados = {**anteriores, **{campo: datos.get(campo) for campo in aceptados}, "rut": rut}
         limpios, errores = validar_postulante(combinados, _codigos_permitidos(anteriores), con_carreras=not demre)

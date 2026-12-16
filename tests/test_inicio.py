@@ -286,7 +286,7 @@ def test_qr_consulta_de_rut_existente_enmascara_y_audita(proceso):
     assert consulta["vista"]["correo_personal"] == "j***@gmail.com"
     assert consulta["vista"]["carrera1"] == "ENF"
     assert consulta["pendientes"] == ["celular", "telefono", "carrera2", "carrera3"]
-    assert not consulta["demre"] and consulta["corregibles"] == []
+    assert not consulta["demre"] and consulta["corregibles"] == ["nombres", "apellidos", "correo_personal"]
     registro = auditorias("CONSULTA_RUT_QR")[0]
     assert registro.actor == "PUBLICO" and registro.usuario_id is None and registro.entidad_id == postulante.id
 
@@ -308,18 +308,26 @@ def test_qr_rut_nuevo_queda_en_espera_en_iniciado_con_ruta_propuesta(proceso):
     assert registro.actor == "PUBLICO" and registro.valor_nuevo["via"] == "QR"
 
 
-def test_qr_solo_completa_pendientes_y_no_cambia_datos_registrados(proceso):
+def test_qr_completa_pendientes_corrige_datos_personales_y_no_cambia_carreras(proceso):
     postulante = precargar(celular=None)
     inicio.iniciar_por_qr(datos(rut="12345678-5", nombres="Otro Nombre", correo_personal="otro@mail.com",
                                 celular="+56911112222", carrera1="DER", carrera2="PSI"), [])
     postulante = m.Postulante.get_by_id(postulante.id)
-    assert postulante.nombres == "Juan Andrés" and postulante.correo_personal == "juan.perez@gmail.com"
+    assert postulante.nombres == "Otro Nombre" and postulante.correo_personal == "otro@mail.com"
     assert postulante.celular == "+56911112222"
     actuales = inicio.datos_de(postulante)
-    assert (actuales["carrera1"], actuales["carrera2"]) == ("ENF", "PSI")
-    registro = auditorias("COMPLETAR_POSTULANTE")[0]
+    assert (actuales["carrera1"], actuales["carrera2"]) == ("ENF", "PSI")  # la carrera 1 registrada no cambia
+    registro = auditorias("EDITAR_POSTULANTE")[0]
     assert registro.actor == "PUBLICO"
-    assert registro.valor_nuevo == {"celular": "+56911112222", "carrera2": "PSI"}
+    assert registro.valor_nuevo == {"nombres": "Otro Nombre", "celular": "+56911112222",
+                                    "correo_personal": "otro@mail.com", "carrera2": "PSI"}
+
+
+def test_qr_solo_completar_pendientes_se_audita_como_completar(proceso):
+    precargar(celular=None)
+    inicio.iniciar_por_qr({"rut": "12345678-5", "celular": "+56911112222"}, [])
+    assert auditorias("EDITAR_POSTULANTE") == []
+    assert auditorias("COMPLETAR_POSTULANTE")[0].valor_nuevo == {"celular": "+56911112222"}
 
 
 def test_qr_exige_los_pendientes_obligatorios(proceso):

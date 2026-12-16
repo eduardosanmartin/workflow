@@ -69,11 +69,17 @@ def test_qr_demre_correccion_invalida_vuelve_al_formulario(proceso):
     assert m.Expediente.select().count() == 0
 
 
-def test_qr_especial_existente_sigue_sin_poder_cambiar_lo_registrado(proceso):
+def test_qr_especial_existente_corrige_sus_datos_pero_no_sus_carreras(proceso):
     postulante = precargar()
-    inicio.iniciar_por_qr(datos(rut="12345678-5", nombres="Otro", celular="+56987654321"), [])
+    consulta = inicio.consultar_qr("12345678-5")
+    assert not consulta["demre"] and consulta["corregibles"] == ["nombres", "apellidos", "celular", "correo_personal"]
+    inicio.iniciar_por_qr({"rut": "12345678-5", "nombres": "Otro", "celular": "+56987654321",
+                           "apellidos": "", "carrera1": "PSI"}, [])
     postulante = m.Postulante.get_by_id(postulante.id)
-    assert (postulante.nombres, postulante.celular) == ("Juan Andrés", "+56912345678")
+    assert (postulante.nombres, postulante.apellidos, postulante.celular) == ("Otro", "Pérez Soto", "+56987654321")
+    assert inicio.datos_de(postulante)["carrera1"] == "ENF"
+    registro_ = auditorias("EDITAR_POSTULANTE")[0]
+    assert registro_.actor == "PUBLICO" and registro_.valor_nuevo == {"nombres": "Otro", "celular": "+56987654321"}
 
 
 def test_qr_rut_nuevo_es_matricula_especial_con_hasta_tres_carreras(proceso):

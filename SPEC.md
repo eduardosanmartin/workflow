@@ -8,7 +8,7 @@
 > - **Una sola carga** desde el archivo DEMRE (una fila por postulación) crea o sobrescribe a los postulantes y sus postulaciones. Solo se conservan las columnas necesarias (RF-08).
 > - **Celular obligatorio y teléfono opcional** en todas las vías (RF-06).
 > - La ventana **Postulaciones** de la bandeja muestra los datos reales: para un DEMRE, tipo, estado, puntaje y lugar; para una matrícula especial, solo sus carreras (RF-17). Los datos de demostración incluyen ambas modalidades.
-> - Nadie cambia las carreras de un postulante DEMRE. En el QR, un DEMRE puede corregir de inmediato sus nombres, apellidos, teléfonos y correo (RF-10).
+> - Nadie cambia las carreras de un postulante DEMRE. En el QR, todo postulante registrado (DEMRE o ESPECIAL) puede corregir de inmediato sus nombres, apellidos, teléfonos y correo (RF-10).
 >
 > **Cambios v0.12 (QR directo a Admisión):**
 > - Con `preguntar_dudas = no`, el inicio por QR deja al postulante **en espera directo en Admisión**: la atención de Recepción queda completada en el mismo instante, sin responsable, como en el inicio por staff. Su móvil le indica *"Serás llamado desde: Admisión"*. Recepción no tiene nada que decidir en esa forma de operar (RF-10, RF-11, §9.0).
@@ -372,9 +372,10 @@ Flujo:
        - Correo: primera letra y dominio (ej.: `j***@gmail.com`).
        - Carreras: se muestran completas.
      - **No:** los datos se muestran completos.
-   - **Postulante ESPECIAL:** los campos con datos son **de solo lectura**. El postulante solo ingresa los datos **pendientes**, es decir, los campos vacíos (obligatorios u opcionales) y las carreras opcionales que falten. Si sus datos están incorrectos, se le indica que los corrija con el staff.
-   - **Postulante DEMRE:** ve sus datos enmascarados y las carreras a las que postuló, de solo lectura. En *"¿Cambió alguno de tus datos?"* puede escribir **nombres, apellidos, celular, teléfono o correo** nuevos: lo que escribe reemplaza lo registrado **de inmediato** y lo que deja en blanco se mantiene. Los campos de corrección van vacíos, para no exponer los datos registrados. No puede cambiar sus carreras.
-   - Como el QR solo pide el RUT, quien conozca el RUT de un postulante DEMRE podría cambiar su correo y recibir su enlace de seguimiento. Es un riesgo **aceptado** por decisión del usuario (15-12-2026). Cada corrección queda auditada como `EDITAR_POSTULANTE` con actor `PUBLICO` y los valores anterior y nuevo.
+   - El postulante ingresa los datos **pendientes**: los campos vacíos (obligatorios u opcionales) y, si es ESPECIAL, las carreras opcionales que falten.
+   - **Corrección de datos (DEMRE y ESPECIAL):** en *"¿Cambió alguno de tus datos?"* puede escribir **nombres, apellidos, celular, teléfono o correo** nuevos: lo que escribe reemplaza lo registrado **de inmediato** y lo que deja en blanco se mantiene. Los campos de corrección van vacíos, para no exponer los datos registrados.
+   - **Carreras:** las ya registradas son de solo lectura. Un DEMRE ve las carreras a las que postuló y nunca las cambia; un ESPECIAL que quiera cambiar las suyas lo pide al staff (RF-09).
+   - Como el QR solo pide el RUT, quien conozca el RUT de un postulante registrado podría cambiar su correo y recibir su enlace de seguimiento. Es un riesgo **aceptado** por decisión del usuario (15-12-2026, para todos los postulantes registrados). Cada corrección queda auditada como `EDITAR_POSTULANTE` con actor `PUBLICO` y los valores anterior y nuevo; si solo completó pendientes, como `COMPLETAR_POSTULANTE`.
 3. **Si el RUT no existe:** es una **matrícula ESPECIAL**. El postulante completa el formulario con los campos de RF-06: nombres, apellidos, celular, teléfono (opcional), correo y hasta tres carreras. No ingresa código, tipo, estado, puntaje ni lugar en la lista.
 4. **Si el postulante ya tiene expediente** en el proceso activo, no se crea otro. Se le reenvía el enlace **a su correo registrado** y se le muestra el mensaje *"Te enviamos tu enlace a j\*\*\*@gmail.com"*. El enlace no se muestra en pantalla, para no exponer el expediente a quien solo conoce el RUT.
 5. Antes de enviar, el formulario pregunta *"¿Tienes dudas sobre alguno de estos temas?"* y muestra las fases de consulta del proceso con `mostrar_en_qr = sí`, con un nombre comprensible para el postulante (ej.: Becas, Beneficios, Pago). El postulante puede marcar una o más, o indicar que no tiene dudas. **Si el proceso tiene `preguntar_dudas = no`, esta pregunta no se muestra** y el postulante va directo a Admisión, donde se le preguntan sus dudas (RF-14).
@@ -1318,7 +1319,7 @@ stateDiagram-v2
 - [ ] Si una fila de una persona tiene un error, no se importa ninguna de sus filas.
 - [ ] Una carga sobrescribe los datos y reemplaza las postulaciones de los postulantes existentes; cargar dos veces el mismo archivo no produce cambios.
 - [ ] Nadie puede cambiar las carreras de un postulante DEMRE (QR, staff ni edición); un RUT nuevo por QR, staff o carga manual queda ESPECIAL con hasta tres carreras.
-- [ ] En el QR, un postulante DEMRE corrige nombres, apellidos, celular, teléfono o correo; lo que deja en blanco se mantiene y la corrección queda auditada con actor PUBLICO.
+- [ ] En el QR, un postulante registrado (DEMRE o ESPECIAL) corrige nombres, apellidos, celular, teléfono o correo; lo que deja en blanco se mantiene, sus carreras registradas no cambian y la corrección queda auditada con actor PUBLICO.
 - [ ] Un archivo sin alguna columna obligatoria se rechaza completo, indicando la columna faltante.
 - [ ] Un CSV separado por `;` y uno separado por `,` se importan igual.
 - [ ] Un RUT con `K` y un RUT con ceros a la izquierda en Excel se leen correctamente.
@@ -1376,7 +1377,7 @@ stateDiagram-v2
 - ~~Teléfonos~~ → **Celular obligatorio y teléfono opcional** (RF-06; antes uno solo, `telefono_postulante`).
 - ~~Fuente de los postulantes~~ → **El archivo DEMRE, una fila por postulación, en una sola carga que sobrescribe** (RF-08).
 - ~~Carreras de un postulante DEMRE~~ → **Las de su postulación; no se cambian en este sistema** (RF-06).
-- ~~Corrección de datos de un DEMRE en el QR~~ → **Se aplica de inmediato; el riesgo de suplantación con solo el RUT se acepta** (RF-10).
+- ~~Corrección de datos en el QR~~ → **Todo postulante registrado (DEMRE o ESPECIAL) corrige sus datos personales, de inmediato; el riesgo de suplantación con solo el RUT se acepta. Las carreras registradas no se cambian por QR** (RF-10).
 - ~~Carreras~~ → **Catálogo por código**, mantenido por el Administrador (RF-25).
 - ~~Corrección de datos en el inicio~~ → **El responsable de "Recepción" puede corregir, excepto el RUT, con auditoría** (RF-09).
 - ~~Procesos activos~~ → **Solo uno a la vez** (RF-01).
