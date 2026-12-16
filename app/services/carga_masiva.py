@@ -6,53 +6,86 @@ como carreras a las que postuló. Se agrupa por RUT y, por cada persona, se crea
 el postulante (modalidad DEMRE) y se reemplazan todas sus postulaciones. Si alguna fila de una
 persona tiene un error, no se importa ninguna de sus filas.
 
-Flujo: se sube el archivo y se muestra una vista previa (nuevos, existentes con sus cambios y
-filas con error); al confirmar, se importa en una sola transacción.
+Flujo: se sube el archivo; el usuario asocia las columnas del archivo con los campos del sistema
+(con una sugerencia automática); se muestra una vista previa (nuevos, existentes con sus cambios
+y filas con error) y, al confirmar, se importa en una sola transacción.
 
-Del archivo se conservan solo las columnas de COLUMNAS; las demás (etnia, domicilio, puntajes de
-las pruebas, etc.) se descartan al leerlo (RNF-02). El archivo original no se guarda. Entre la
-vista previa y la confirmación se conservan solo esas columnas, en un archivo temporal del
-servidor que vence en una hora; tras importar, queda solo el detalle de errores.
+Del archivo se conservan solo las columnas asociadas a un campo; las demás (etnia, domicilio,
+puntajes de las pruebas, etc.) se descartan al confirmar la asociación (RNF-02). El archivo
+original no se guarda: mientras se elige la asociación, sus filas quedan en un archivo temporal
+del servidor que vence en una hora; al asociar, se reescribe solo con las columnas elegidas, y
+tras importar queda solo el detalle de errores.
 """
 
 import csv
 import io
-import json
 import os
 import re
-import secrets
-import time
 from decimal import Decimal, InvalidOperation
 
 import openpyxl
 from openpyxl.utils import get_column_letter
-from flask import current_app
 from peewee import IntegrityError
 
 from app import models as m
 from app.db import db
-from app.services import archivos, auditoria
+from app.services import asociacion as asoc
+from app.services.asociacion import Campo, Opcional
+from app.services import auditoria
 from app.services import workflow as wf
 from app.services.postulantes import normalizar_telefono
 from app.services.registro import eliminar_en_para_carga, puede_editar
 from app.services.rut import RutInvalido, normalizar
 
-# Columnas del archivo DEMRE que se conservan (encabezados sin distinguir mayúsculas)
+# Columnas del archivo DEMRE que se conservan (son las de la plantilla y la sugerencia por defecto)
 COLUMNAS = (
     "numero_documento", "dv", "apellido_1", "apellido_2", "nombres", "preferencia", "codigo",
     "tipo_postulacion", "estado_de_la_postulacion", "puntaje_ponderado", "lugar_en_la_lista",
     "nro_de_telefono", "numero_de_celular", "email",
 )
-OPCIONALES = ("apellido_2", "nro_de_telefono", "puntaje_ponderado", "lugar_en_la_lista")
-OBLIGATORIAS = tuple(c for c in COLUMNAS if c not in OPCIONALES)
+
+
+# Campos del sistema. Los valores de un campo armado con varias columnas se unen con su separador.
+CAMPOS = {
+    "rut": Campo("RUT", "Con dígito verificador. Si el número y el DV vienen separados, combínelos con guion.",
+                 True, "-",
+                 [("rut", "run", "rut_completo", "rut_postulante", "rut_con_dv")],
+                 [("numero_documento", "n_documento", "nro_documento", "numero_rut", "rut_sin_dv", "run_sin_dv"),
+                  ("dv", "digito_verificador", "dig_verificador", "dv_rut")]),
+    "apellidos": Campo("Apellidos", "", True, " ",
+                       [("apellidos", "apellidos_postulante")],
+                       [("apellido_1", "apellido_paterno", "primer_apellido", "paterno", "apellido1"),
+                        Opcional(("apellido_2", "apellido_materno", "segundo_apellido", "materno", "apellido2"))]),
+    "nombres": Campo("Nombres", "", True, " ", [("nombres", "nombre", "nombres_postulante")],
+                     [("primer_nombre", "nombre_1", "nombre1"), Opcional(("segundo_nombre", "nombre_2", "nombre2"))]),
+    "preferencia": Campo("Preferencia", "Número de la preferencia en la postulación", True, "",
+                         [("preferencia", "pref", "n_preferencia", "orden_preferencia", "nro_preferencia")]),
+    "codigo": Campo("Código de carrera", "Debe existir en el catálogo", True, "",
+                    [("codigo", "codigo_carrera", "cod_carrera", "carrera_codigo")]),
+    "tipo_postulacion": Campo("Tipo de postulación", "Ej.: REGULAR", True, " ",
+                              [("tipo_postulacion", "tipo", "tipo_de_postulacion")]),
+    "estado_de_la_postulacion": Campo("Estado de la postulación", "Código: 24 seleccionado/a, 25 lista de espera",
+                                      True, "", [("estado_de_la_postulacion", "estado", "estado_postulacion")]),
+    "puntaje_ponderado": Campo("Puntaje ponderado", "Ej.: 712,35", False, "",
+                               [("puntaje_ponderado", "puntaje", "ponderado")]),
+    "lugar_en_la_lista": Campo("Lugar en la lista", "", False, "",
+                               [("lugar_en_la_lista", "lugar", "lugar_lista", "posicion")]),
+    "nro_de_telefono": Campo("Teléfono", "Si el código de área viene aparte, combínelo sin separador.", False, "",
+                             [("nro_de_telefono", "telefono", "fono", "telefono_fijo", "numero_de_telefono")]),
+    "numero_de_celular": Campo("Celular", "", True, "",
+                               [("numero_de_celular", "celular", "movil", "telefono_movil", "nro_de_celular",
+                                 "fono_movil")]),
+    "email": Campo("Correo", "", True, "",
+                   [("email", "correo", "mail", "correo_electronico", "e_mail", "correo_personal")]),
+}
+OBLIGATORIAS = tuple(campo for campo, c in CAMPOS.items() if c.obligatorio)
+SEPARADORES = asoc.SEPARADORES
 ETIQUETAS = {
     "nombres": "Nombres", "apellidos": "Apellidos", "celular": "Celular", "telefono": "Teléfono",
     "correo_personal": "Correo", "modalidad": "Modalidad", "postulaciones": "Postulaciones",
 }
 PERSONALES = ("nombres", "apellidos", "celular", "telefono", "correo_personal")
 
-_VIGENCIA = 60 * 60
-_TOKEN = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
 _LOTE = 1000
 _MAX_NOMBRE = 100
 _MAX_TIPO = 30
@@ -60,76 +93,83 @@ _CORREO = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _ENTERO = re.compile(r"^\d{1,9}$")
 
 
+AsociacionPendienteError = asoc.AsociacionPendienteError
+AsociacionInvalidaError = asoc.AsociacionInvalidaError
+
+
 def _exigir_permiso(usuario):
     if not puede_editar(usuario):
         raise wf.ReglaVioladaError("Solo el Administrador y el Gestor usan la carga masiva", 403)
 
 
-# ── Carga pendiente (entre la vista previa y la confirmación) ───────
-
-def _carpeta() -> str:
-    carpeta = current_app.config.get("CARGAS_DIR") or os.path.join(current_app.instance_path, "cargas")
-    os.makedirs(carpeta, exist_ok=True)
-    return carpeta
-
-
-def _ruta(token) -> str:
-    return os.path.join(_carpeta(), f"{token}.json")
+def _rut_valido(texto) -> bool:
+    try:
+        normalizar(texto)
+        return True
+    except RutInvalido:
+        return False
 
 
-def _purgar_vencidas():
-    limite = time.time() - _VIGENCIA
-    for nombre in os.listdir(_carpeta()):
-        ruta = os.path.join(_carpeta(), nombre)
-        if nombre.endswith(".json") and os.path.getmtime(ruta) < limite:
-            try:
-                os.remove(ruta)
-            except OSError:
-                pass
+def _validar_rut(seleccion, _encabezados, filas) -> dict:
+    """Un RUT sin dígito verificador parece válido una de cada once veces. Si viene de una sola
+    columna, sin guion y la mayoría no es válida, lo más probable es que falte combinar el número
+    con el DV (los errores sueltos se informan por fila en la vista previa)."""
+    eleccion = seleccion.get("rut") or {"columnas": []}
+    if len(eleccion["columnas"]) != 1:
+        return {}
+    ruts = [r for r in (asoc.combinar(v, eleccion["columnas"], eleccion["separador"]) for _n, v in filas) if r]
+    invalidos = sum(1 for r in ruts if not _rut_valido(r))
+    sin_guion = sum(1 for r in ruts if "-" not in r)
+    if ruts and invalidos * 2 > len(ruts) and sin_guion * 2 > len(ruts):
+        return {"rut": f"{invalidos} de {len(ruts)} RUT no son válidos. ¿Falta combinar el número con el "
+                       "dígito verificador?"}
+    return {}
 
 
-def _guardar(token, datos):
-    ruta = _ruta(token)
-    temporal = f"{ruta}.tmp"
-    with open(temporal, "w", encoding="utf-8") as archivo:
-        json.dump(datos, archivo, ensure_ascii=False)
-    os.replace(temporal, ruta)
+TIPO = asoc.TipoCarga("POSTULACIONES", CAMPOS, _validar_rut)
 
 
 def _leer(token, usuario) -> dict:
-    no_existe = wf.ReglaVioladaError("La carga no existe. Vuelva a subir el archivo.", 404)
-    if not token or not _TOKEN.match(token):
-        raise no_existe
-    try:
-        with open(_ruta(token), encoding="utf-8") as archivo:
-            datos = json.load(archivo)
-    except (OSError, ValueError):
-        raise no_existe from None
-    if datos.get("usuario_id") != usuario.id:
-        raise no_existe
-    if datos.get("creado", 0) < time.time() - _VIGENCIA:
-        raise wf.ReglaVioladaError("La vista previa venció. Vuelva a subir el archivo.", 409)
-    return datos
+    return asoc.leer(token, usuario, TIPO)
 
 
-# ── Análisis ────────────────────────────────────────────────────────
+def _guardar(token, datos):
+    asoc.guardar(token, {"tipo": TIPO.clave, **datos})
 
-def analizar_archivo(contenido: bytes, nombre_archivo: str, usuario) -> str:
-    """Lee el archivo y deja la carga pendiente, solo con las columnas que se conservan.
-    Devuelve su token."""
+
+# ── Subida y asociación de columnas ─────────────────────────────────
+
+def analizar_archivo(contenido: bytes, nombre_archivo: str, usuario, con_encabezados: bool = True) -> str:
+    """Lee el archivo y deja la carga pendiente de asociar sus columnas. Devuelve su token."""
     _exigir_permiso(usuario)
-    filas = archivos.leer_tabla(contenido, nombre_archivo, OBLIGATORIAS)
-    _purgar_vencidas()
-    token = secrets.token_urlsafe(24)
-    _guardar(token, {
-        "usuario_id": usuario.id, "archivo": os.path.basename(nombre_archivo)[:255], "creado": time.time(),
-        "filas": [[numero, {c: fila.get(c, "") for c in COLUMNAS}] for numero, fila in filas],
-    })
-    return token
+    return asoc.subir(TIPO, contenido, nombre_archivo, usuario, con_encabezados)
 
 
-def _texto(valor) -> str:
-    return " ".join(str(valor or "").split())
+def sugerir(encabezados) -> dict:
+    return asoc.sugerir(TIPO, encabezados)
+
+
+def combinar(valores, columnas, separador) -> str:
+    return asoc.combinar(valores, columnas, separador)
+
+
+def asociacion(token, usuario, seleccion=None, perfil_id=None) -> dict:
+    _exigir_permiso(usuario)
+    return asoc.pantalla(TIPO, token, usuario, seleccion, perfil_id)
+
+
+def leer_seleccion(formulario, cantidad_columnas=None) -> dict:
+    return asoc.leer_seleccion(TIPO, formulario, cantidad_columnas)
+
+
+def asociar(token, seleccion: dict, usuario, guardar_como=None, perfil_id=None):
+    """Guarda la asociación elegida (la carga pendiente queda solo con las columnas asociadas) y,
+    con `guardar_como`, la guarda como perfil."""
+    _exigir_permiso(usuario)
+    asoc.asociar(TIPO, token, seleccion, usuario, guardar_como, perfil_id)
+
+
+_texto = asoc.texto
 
 
 def _decimal(valor):
@@ -150,12 +190,12 @@ def _leer_fila(fila, activas) -> tuple:
     motivos = []
     rut = None
     try:
-        rut = normalizar(f"{_texto(fila.get('numero_documento'))}-{_texto(fila.get('dv'))}")
+        rut = normalizar(_texto(fila.get("rut")))
     except RutInvalido as error:
         motivos.append(str(error))
 
     nombres = _texto(fila.get("nombres"))
-    apellidos = " ".join(p for p in (_texto(fila.get("apellido_1")), _texto(fila.get("apellido_2"))) if p)
+    apellidos = _texto(fila.get("apellidos"))
     for valor, etiqueta in ((nombres, "Los nombres"), (apellidos, "Los apellidos")):
         if not valor:
             motivos.append(f"{etiqueta} son obligatorios")
@@ -268,7 +308,7 @@ def _agrupar(filas, activas) -> tuple:
         except ValueError as error:
             rut, motivo = error.args
             if rut is None:
-                errores.append({"fila": numero, "rut": f"{_texto(fila.get('numero_documento'))}-{_texto(fila.get('dv'))}",
+                errores.append({"fila": numero, "rut": _texto(fila.get("rut")),
                                 "motivo": motivo})
                 continue
             personas.setdefault(rut, {"filas": [], "errores": {}})["errores"][numero] = motivo
@@ -326,13 +366,21 @@ def _analizar(filas) -> dict:
     return analisis
 
 
-def vista_previa(token, usuario) -> dict:
-    _exigir_permiso(usuario)
+def _pendiente_de_importar(token, usuario) -> dict:
     pendiente = _leer(token, usuario)
+    if "crudas" in pendiente:
+        raise AsociacionPendienteError()
     if "filas" not in pendiente:
         raise wf.ReglaVioladaError("Esta carga ya fue importada", 409)
+    return pendiente
+
+
+def vista_previa(token, usuario) -> dict:
+    _exigir_permiso(usuario)
+    pendiente = _pendiente_de_importar(token, usuario)
     analisis = _analizar(pendiente["filas"])
-    analisis.update(token=token, archivo=pendiente["archivo"])
+    analisis.update(token=token, archivo=pendiente["archivo"], asociacion=pendiente.get("asociacion", {}),
+                    perfil=pendiente.get("perfil"))
     return analisis
 
 
@@ -400,18 +448,16 @@ def importar_contenido(contenido: bytes, nombre_archivo: str, usuario):
     """Importa un archivo de una vez, sin vista previa ni carga pendiente en disco (datos de demostración).
     Devuelve la CargaMasiva."""
     _exigir_permiso(usuario)
-    filas = archivos.leer_tabla(contenido, nombre_archivo, OBLIGATORIAS)
-    filas = [[numero, {c: fila.get(c, "") for c in COLUMNAS}] for numero, fila in filas]
+    filas, descripcion = asoc.directa(TIPO, contenido, nombre_archivo)
     with db.atomic():
-        return _importar_filas(filas, os.path.basename(nombre_archivo)[:255], usuario)[0]
+        return _importar_filas(filas, os.path.basename(nombre_archivo)[:255], usuario, descripcion)[0]
 
 
 def _importar(token, usuario):
     with db.atomic():
-        pendiente = _leer(token, usuario)
-        if "filas" not in pendiente:
-            raise wf.ReglaVioladaError("Esta carga ya fue importada", 409)
-        carga, analisis = _importar_filas(pendiente["filas"], pendiente["archivo"], usuario)
+        pendiente = _pendiente_de_importar(token, usuario)
+        carga, analisis = _importar_filas(pendiente["filas"], pendiente["archivo"], usuario,
+                                          pendiente.get("asociacion", {}), pendiente.get("perfil"))
         # Ya no se conservan las filas: solo el detalle de errores, para descargarlo
         _guardar(token, {"usuario_id": usuario.id, "archivo": pendiente["archivo"], "creado": pendiente["creado"],
                          "carga_id": carga.id, "errores": analisis["errores"],
@@ -419,7 +465,7 @@ def _importar(token, usuario):
     return carga
 
 
-def _importar_filas(filas, nombre_archivo, usuario) -> tuple:
+def _importar_filas(filas, nombre_archivo, usuario, asociacion, perfil=None) -> tuple:
     """(CargaMasiva, análisis). Debe correr dentro de una transacción."""
     # Bloquea las cargas concurrentes para que dos importaciones no creen el mismo RUT
     db.execute_sql("LOCK TABLE carga_masiva IN SHARE ROW EXCLUSIVE MODE")
@@ -441,6 +487,7 @@ def _importar_filas(filas, nombre_archivo, usuario) -> tuple:
         "archivo": carga.nombre_archivo, "formato": "DEMRE", "total_filas": carga.total_filas,
         "postulaciones": analisis["postulaciones"], "creados": carga.creados,
         "actualizados": carga.actualizados, "sin_cambios": carga.omitidos, "filas_con_error": carga.con_error,
+        "asociacion": asociacion, **({"perfil": perfil} if perfil else {}),
     })
     return carga, analisis
 
@@ -459,7 +506,7 @@ def errores_csv(token, usuario) -> str:
     pendiente = _leer(token, usuario)
     errores = pendiente.get("errores")
     if errores is None:
-        errores = _analizar(pendiente["filas"])["errores"]
+        errores = _analizar(_pendiente_de_importar(token, usuario)["filas"])["errores"]
     salida = io.StringIO()
     salida.write("\ufeff")  # para que Excel lo abra en UTF-8
     escritor = csv.writer(salida, delimiter=";")

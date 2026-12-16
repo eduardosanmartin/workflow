@@ -4,7 +4,7 @@ from flask import Blueprint, Response, abort, flash, g, redirect, render_templat
 
 from app import models as m
 from app.security import requiere_rol
-from app.services import ajustes, catalogo, poster
+from app.services import ajustes, asociacion, catalogo, perfiles_carga, poster, tiempo
 from app.services import configuracion as cfg
 from app.services import workflow as wf
 
@@ -435,12 +435,79 @@ def carreras_importar():
     if archivo is None or not archivo.filename:
         flash("Elija un archivo .csv o .xlsx", "error")
         return _carreras(codigo=422)
-    resultado, ok = _ejecutar(catalogo.importar, archivo.read(), archivo.filename, g.usuario)
+    token, ok = _ejecutar(catalogo.subir, archivo.read(), archivo.filename, g.usuario,
+                          not request.form.get("sin_encabezados"))
     if not ok:
         return _carreras(codigo=422)
+    return redirect(url_for("admin.carreras_columnas", token=token))
+
+
+def _entero(valor):
+    valor = str(valor or "").strip()
+    return int(valor) if valor.isdigit() else None
+
+
+def _columnas_carreras(token, datos, **extra):
+    rutas = {"carga": url_for("admin.carreras"), "asociar": url_for("admin.carreras_columnas_post", token=token),
+             "columnas": url_for("admin.carreras_columnas", token=token), "perfiles": url_for("admin.carreras_perfiles")}
+    return render_template("asociacion/columnas.html", rutas=rutas, seccion="Carreras",
+                           boton="Importar catálogo", **datos, **extra)
+
+
+def _error_importacion(error):
+    if error.codigo_http in (403, 404):
+        abort(error.codigo_http)
+    flash(error.mensaje, "error")
+    return redirect(url_for("admin.carreras"))
+
+
+@bp.get("/carreras/importar/<token>/columnas")
+def carreras_columnas(token):
+    try:
+        datos = catalogo.asociacion(token, g.usuario, perfil_id=_entero(request.args.get("perfil")))
+    except wf.ReglaVioladaError as error:
+        return _error_importacion(error)
+    return _columnas_carreras(token, datos, errores={}, guardar=False,
+                              nombre_perfil=datos["perfil"].nombre if datos["perfil"] else "")
+
+
+@bp.post("/carreras/importar/<token>/columnas")
+def carreras_columnas_post(token):
+    guardar = bool(request.form.get("guardar_perfil"))
+    nombre_perfil = request.form.get("nombre_perfil", "")
+    perfil_id = _entero(request.form.get("perfil_id"))
+    try:
+        datos = catalogo.asociacion(token, g.usuario)
+        seleccion = catalogo.leer_seleccion(request.form, len(datos["columnas"]))
+        resultado = catalogo.importar_asociado(token, seleccion, g.usuario,
+                                               guardar_como=nombre_perfil if guardar else None, perfil_id=perfil_id)
+    except asociacion.AsociacionInvalidaError as error:
+        datos = catalogo.asociacion(token, g.usuario, seleccion, perfil_id=perfil_id)
+        return _columnas_carreras(token, datos, errores=error.errores, guardar=guardar,
+                                  nombre_perfil=nombre_perfil), 422
+    except wf.ReglaVioladaError as error:
+        return _error_importacion(error)
+    if guardar:
+        flash(f"Perfil «{' '.join(nombre_perfil.split())}» guardado.", "exito")
     flash(f"Catálogo importado: {resultado['creadas']} nuevas, {resultado['actualizadas']} actualizadas, "
           f"{resultado['sin_cambios']} sin cambios y {len(resultado['errores'])} con errores.", "exito")
     return _carreras(resultado=resultado)
+
+
+@bp.get("/carreras/perfiles")
+def carreras_perfiles():
+    lista = [(p, tiempo.fecha_hora_local(p.usado_en) if p.usado_en else "—",
+              url_for("admin.carreras_eliminar_perfil", perfil_id=p.id)) for p in perfiles_carga.listar("CARRERAS")]
+    return render_template("asociacion/perfiles.html", perfiles=lista, CAMPOS=catalogo.CAMPOS,
+                           volver=url_for("admin.carreras"), seccion="Carreras")
+
+
+@bp.post("/carreras/perfiles/<int:perfil_id>/eliminar")
+def carreras_eliminar_perfil(perfil_id):
+    nombre, ok = _ejecutar(perfiles_carga.eliminar, perfil_id, "CARRERAS", g.usuario)
+    if ok:
+        flash(f"Perfil «{nombre}» eliminado.", "exito")
+    return redirect(url_for("admin.carreras_perfiles"))
 
 
 # ── Póster del QR "Inicia aquí" (pantalla 16) ──

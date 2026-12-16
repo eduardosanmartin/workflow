@@ -58,13 +58,19 @@
 </section>
 <section class="tarjeta separada">
   <h2>Importar catálogo</h2>
-  <p class="nota">Archivo .csv o .xlsx con las columnas <code>codigo_carrera</code> y <code>nombre_carrera</code>.
+  <p class="nota">Archivo .csv o .xlsx con el código y el nombre de cada carrera. Después de subirlo asociará sus
+    columnas con el código y el nombre (con <code>codigo_carrera</code> y <code>nombre_carrera</code> queda lista sola).
     Crea las carreras nuevas y actualiza el nombre de las existentes; no desactiva ni elimina ninguna.</p>
   <form method="post" action="{{ url_for('admin.carreras_importar') }}" enctype="multipart/form-data">
     {{ ui.csrf() }}
     <label for="archivo">Archivo</label>
     <input id="archivo" name="archivo" type="file" accept=".csv,.xlsx" required>
-    <div class="acciones"><button type="submit" class="primario-corto">Importar</button></div>
+    <label class="casilla"><input type="checkbox" name="sin_encabezados" value="on">
+      La primera fila no tiene encabezados</label>
+    <div class="acciones">
+      <button type="submit" class="primario-corto">Revisar archivo</button>
+      <a href="{{ url_for('admin.carreras_perfiles') }}">Perfiles de asociación</a>
+    </div>
   </form>
 </section>
 </div>

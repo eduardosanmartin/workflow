@@ -62,7 +62,7 @@ def test_gestor_solo_ve_expedientes_postulantes_y_cargas(app, registros):
         assert acciones(buscar(gestor, entidad="usuario")) == acciones(buscar(gestor))  # se ignora
         assert acciones(buscar(gestor, accion="LOGIN")) == []
         opciones = ca.opciones(gestor)
-        assert [c for c, _ in opciones["entidades"]] == ["expediente", "postulante", "carga_masiva"]
+        assert [c for c, _ in opciones["entidades"]] == ["expediente", "postulante", "carga_masiva", "perfil_carga"]
         assert "LOGIN" not in dict(opciones["acciones"]) and "EDITAR_POSTULANTE" in dict(opciones["acciones"])
     assert not ca.puede_ver(m.Usuario(rol="USUARIO_FASE")) and not ca.puede_ver(None)
 

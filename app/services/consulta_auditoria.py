@@ -23,11 +23,11 @@ POR_PAGINA = 50
 MAXIMO_EXPORTACION = 50000
 
 ENTIDADES = {
-    "expediente": "Expediente", "postulante": "Postulante", "carga_masiva": "Carga masiva",
+    "expediente": "Expediente", "postulante": "Postulante", "carga_masiva": "Carga masiva", "perfil_carga": "Perfil de asociación",
     "proceso": "Proceso", "fase": "Fase", "modulo": "Módulo", "flujo_alternativo": "Flujo alternativo", "carrera": "Carrera",
     "usuario": "Usuario", "ajuste": "Ajuste",
 }
-ENTIDADES_GESTOR = ("expediente", "postulante", "carga_masiva")
+ENTIDADES_GESTOR = ("expediente", "postulante", "carga_masiva", "perfil_carga")
 
 ACCIONES = {
     # Sesión y usuarios
@@ -54,6 +54,8 @@ ACCIONES = {
     "CREAR_POSTULANTE": "Registro de postulante", "EDITAR_POSTULANTE": "Edición de postulante",
     "COMPLETAR_POSTULANTE": "Datos completados en el inicio", "CAMBIAR_ESTADO_POSTULANTE": "Activación o desactivación de postulante",
     "CONSULTA_RUT_QR": "Consulta de RUT en el formulario QR", "CARGA_MASIVA": "Carga masiva",
+    "CREAR_PERFIL_CARGA": "Creación de perfil de asociación", "EDITAR_PERFIL_CARGA": "Reemplazo de perfil de asociación",
+    "ELIMINAR_PERFIL_CARGA": "Eliminación de perfil de asociación",
     # Expedientes
     "INICIAR_PROCESO": "Inicio de proceso", "LLAMAR": "Llamado a módulo", "VOLVER_A_LLAMAR": "Nuevo llamado a módulo",
     "CANCELAR_LLAMADO": "Llamado cancelado", "ATENDER": "Atender", "FINALIZAR_ATENCION": "Finalizar y derivar",
@@ -66,7 +68,7 @@ ACCIONES = {
 # Acciones sobre expedientes, postulantes y cargas: las que ve el Gestor
 ACCIONES_GESTOR = (
     "CREAR_POSTULANTE", "EDITAR_POSTULANTE", "COMPLETAR_POSTULANTE", "CAMBIAR_ESTADO_POSTULANTE", "CONSULTA_RUT_QR",
-    "CARGA_MASIVA", "INICIAR_PROCESO", "LLAMAR", "VOLVER_A_LLAMAR", "CANCELAR_LLAMADO", "ATENDER", "FINALIZAR_ATENCION", "DERIVAR_AHORA", "DERIVAR_POR_DUDAS", "DERIVAR_A_FLUJO",
+    "CARGA_MASIVA", "CREAR_PERFIL_CARGA", "EDITAR_PERFIL_CARGA", "ELIMINAR_PERFIL_CARGA", "INICIAR_PROCESO", "LLAMAR", "VOLVER_A_LLAMAR", "CANCELAR_LLAMADO", "ATENDER", "FINALIZAR_ATENCION", "DERIVAR_AHORA", "DERIVAR_POR_DUDAS", "DERIVAR_A_FLUJO",
     "DEVOLVER_A_PRINCIPAL", "CIERRE_MANUAL", "ABANDONO", "REACTIVAR", "CORREGIR_RUTA", "REABRIR_ATENCION",
     "ENVIAR_CORREO", "REENVIO_QR_LIMITADO", "PURGAR_DATOS",
 )
@@ -79,7 +81,7 @@ CAMPOS = {
     "detalle_cierre": "Detalle del cierre", "politica": "Política", "codigo": "Código",
     "descripcion": "Descripción", "postulante_id": "Postulante", "numero": "Número de atención",
     "celular": "Celular", "modalidad": "Modalidad", "postulaciones": "Postulaciones", "sin_cambios": "Sin cambios",
-    "filas_con_error": "Filas con error", "carga_id": "Carga",
+    "filas_con_error": "Filas con error", "carga_id": "Carga", "asociacion": "Asociación de columnas", "perfil": "Perfil",
 }
 
 def puede_ver(usuario) -> bool:

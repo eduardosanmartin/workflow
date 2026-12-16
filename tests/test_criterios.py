@@ -13,7 +13,7 @@ from app.services import configuracion as cfg
 from app.services.inicio import DatosInvalidosError
 from tests.test_admin import entrar, texto
 from tests.test_bandeja import T0, finalizar, iniciar, version
-from tests.test_carga_masiva import ENCABEZADO, fila
+from tests.test_carga_masiva import ENCABEZADO, fila, sugerida
 from tests.test_inicio import armar_proceso, datos, fase
 from tests.test_inicio_pantallas import admin, app  # noqa: F401
 
@@ -98,6 +98,7 @@ def test_sin_correo_o_sin_carrera_1_no_se_registra_por_ninguna_via(app, admin, p
         assert vacio in error.value.campos
         linea = fila(email="" if vacio == "correo_personal" else "a@b.cl", codigo="" if vacio == "carrera1" else "ENF")
         token = cm.analizar_archivo("\n".join((ENCABEZADO, linea)).encode(), "c.csv", admin)
+        cm.asociar(token, sugerida(token, admin), admin)
         previa = cm.vista_previa(token, admin)
         assert previa["nuevos"] == [] and len(previa["errores"]) == 1 and previa["errores"][0]["fila"] == 2
         assert m.Postulante.select().count() == 0
@@ -112,6 +113,7 @@ def test_rut_con_k_y_con_ceros_a_la_izquierda_en_excel(app, admin):
     libro.save(salida)
     with app.app_context():
         token = cm.analizar_archivo(salida.getvalue(), "c.xlsx", admin)
+        cm.asociar(token, sugerida(token, admin), admin)
         previa = cm.vista_previa(token, admin)
     assert previa["errores"] == [] and [n["rut"] for n in previa["nuevos"]] == ["10000013-K", "7654321-6"]
 

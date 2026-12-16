@@ -6,6 +6,12 @@
 <p class="miga"><a href="{{ url_for('postulantes.carga') }}">Carga masiva</a> › {{ archivo }}</p>
 <section class="tarjeta">
   <h1>Vista previa: {{ archivo }}</h1>
+  {% if asociacion %}
+  <details class="asociacion-usada">
+    <summary>Columnas asociadas ({{ asociacion|length }}){% if perfil %} · perfil «{{ perfil }}»{% endif %}</summary>
+    <ul>{% for campo, columna in asociacion.items() %}<li>{{ CAMPOS[campo].etiqueta }} ← <code>{{ columna }}</code></li>{% endfor %}</ul>
+  </details>
+  {% endif %}
   <p>{{ total }} filas: <strong>{{ nuevos|length }} postulantes nuevos</strong>, <strong>{{ existentes|length }} ya registrados</strong>
     ({{ postulaciones }} postulaciones en total) y <strong>{{ errores|length }} filas con errores</strong>. Aún no se ha guardado nada.</p>
   <form method="post" action="{{ url_for('postulantes.importar', token=token) }}" onsubmit="this.querySelector('[type=submit]').disabled = true">

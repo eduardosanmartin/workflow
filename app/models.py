@@ -116,6 +116,17 @@ class CargaMasiva(Base):
     creado_en = DateTimeField(default=ahora)
 
 
+class PerfilCarga(Base):
+    """Asociación de columnas guardada con nombre (RF-08), por tipo de carga."""
+    tipo = CharField(max_length=20, default="POSTULACIONES")
+    nombre = CharField(max_length=80)
+    asociacion = BinaryJSONField()
+    creado_por = ForeignKeyField(Usuario, null=True, on_delete="SET NULL")
+    creado_en = DateTimeField(default=ahora)
+    actualizado_en = DateTimeField(default=ahora)
+    usado_en = DateTimeField(null=True)
+
+
 class Postulante(Base):
     rut = CharField(max_length=12)
     nombres = CharField(max_length=100)
@@ -235,6 +246,6 @@ class Auditoria(Base):
 
 TODOS = [
     Usuario, Proceso, Fase, FlujoAlternativo, FlujoAlternativoFase, FaseResponsable, Carrera,
-    CargaMasiva, Postulante, Postulacion, Expediente, Atencion, Llamado, EnvioCorreo,
+    CargaMasiva, PerfilCarga, Postulante, Postulacion, Expediente, Atencion, Llamado, EnvioCorreo,
     ProcesoResumen, Ajuste, Auditoria,
 ]

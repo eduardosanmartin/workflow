@@ -1,6 +1,12 @@
 # SPEC — Sistema WorkFlow
 
-> Versión: 0.13 · Fecha: 2026-12-15 · Estado: refleja el sistema construido (el código es la fuente de verdad)
+> Versión: 0.14 · Fecha: 2026-12-15 · Estado: refleja el sistema construido (el código es la fuente de verdad)
+>
+> **Cambios v0.14 (asociación de columnas en la carga masiva):**
+> - Después de subir el archivo, una pantalla permite **asociar las columnas del archivo con los campos del sistema**, con una sugerencia automática por nombre y valores de ejemplo. Así se aceptan archivos con otros nombres de columna, en otro orden o sin encabezados. Las columnas no asociadas se descartan al confirmar la asociación (RF-08).
+> - Un campo puede **combinar hasta 3 columnas** con espacio, guion o nada. El RUT y los apellidos pasan a ser un solo campo cada uno (con DEMRE: `NUMERO_DOCUMENTO` + `DV` y `APELLIDO_1` + `APELLIDO_2`).
+> - Las asociaciones se pueden **guardar como perfiles** con nombre, que se aplican solos cuando el archivo trae todas sus columnas (tabla `perfil_carga`, migración 008).
+> - La **importación del catálogo de carreras** usa la misma asociación de columnas y sus propios perfiles. Así se importa el archivo DEMRE de carreras, que no trae encabezados (RF-25).
 >
 > **Cambios v0.13 (postulaciones DEMRE y matrícula especial):**
 > - Las carreras de interés son las **carreras a las que postuló**, en la tabla `postulacion`, que reemplaza a `postulante_carrera` (§8, migraciones 006 y 007). La "primera preferencia" de reportes y filtros es la de `orden` 1.
@@ -299,12 +305,12 @@ Las **carreras de interés** son las carreras a las que postuló: se guardan en 
 
 **RF-08 — Carga de postulantes y postulaciones (archivo DEMRE).** El Administrador y el Gestor cargan el archivo de postulaciones de admisión (`.csv` o `.xlsx`). El archivo trae **una fila por postulación**: el RUT se repite tantas veces como carreras a las que postuló la persona. Una sola carga crea o actualiza a los postulantes y sus postulaciones.
 
-**Columnas que se conservan** (las demás se descartan al leer el archivo y no se guardan en ninguna parte, RNF-02):
+**Campos que se conservan.** Se muestran con su nombre en el archivo DEMRE. Si el archivo usa otros nombres, se asocian en la pantalla de asociación de columnas (ver más abajo). Las demás columnas se descartan y no se guardan en ninguna parte (RNF-02):
 
 | Columna | Uso | Obligatoria |
 |---|---|---|
-| `NUMERO_DOCUMENTO` + `DV` | RUT del postulante | Sí |
-| `APELLIDO_1` + `APELLIDO_2` | Apellidos | `APELLIDO_1` |
+| `NUMERO_DOCUMENTO` + `DV` | RUT del postulante (campo «RUT», combinado con guion) | Sí |
+| `APELLIDO_1` + `APELLIDO_2` | Apellidos (campo «Apellidos», combinado con espacio) | Sí (al menos `APELLIDO_1`) |
 | `NOMBRES` | Nombres | Sí |
 | `NUMERO_DE_CELULAR` | Celular | Sí |
 | `NRO_DE_TELEFONO` | Teléfono | No |
@@ -317,11 +323,29 @@ Las **carreras de interés** son las carreras a las que postuló: se guardan en 
 | `LUGAR_EN_LA_LISTA` | Entero | No |
 
 **Reglas del archivo:**
-- La primera fila contiene los encabezados, que **no distinguen mayúsculas de minúsculas**. El orden de las columnas es libre. Si falta una columna obligatoria, el archivo se rechaza completo con un mensaje que indica cuál falta.
+- Normalmente la primera fila trae los encabezados. Si no los trae, al subirlo se marca *"La primera fila no tiene encabezados"* y las columnas se llaman *"Columna A"*, *"Columna B"*, etc. El orden de las columnas es libre.
 - **CSV:** codificación UTF-8 (con o sin BOM). El separador `,` o `;` se detecta automáticamente.
 - **Excel:** se lee solo la primera hoja. Los números se leen sin decimales sobrantes y sin perder la `K` del dígito verificador.
 - Los teléfonos de 9 dígitos se guardan con el prefijo `+56`.
 - Se puede descargar una **plantilla** (`.xlsx` y `.csv`) con estas columnas y una persona de ejemplo con dos postulaciones. La plantilla `.xlsx` incluye la hoja "Carreras" con el catálogo vigente, que no se importa.
+
+**Asociación de columnas.** Después de subir el archivo, y antes de la vista previa, una pantalla muestra **una fila por cada campo del sistema** con una lista de las columnas del archivo, para elegir cuál corresponde a cada uno:
+- **Sugerencia automática:** cada lista viene marcada con la columna cuyo nombre coincide. La comparación no distingue mayúsculas, tildes, espacios ni guiones bajos. Primero se busca el nombre DEMRE y después otros nombres usuales (por ejemplo, `CORREO` o `MAIL` para el correo y `CELULAR` o `FONO_MOVIL` para el celular). Con el archivo DEMRE, la asociación queda completa sola.
+- **Ejemplos:** junto a cada campo se muestran hasta 3 valores distintos de la columna elegida, para comprobar que es la correcta.
+- **Columnas que no se cargan:** se listan las columnas del archivo que no quedaron asociadas a ningún campo; se descartan al continuar.
+- **Combinar columnas:** un campo puede armarse con **hasta 3 columnas**, en el orden elegido y unidas con *espacio*, *guion* o *nada*. El separador sugerido depende del campo: guion para el RUT, espacio para nombres y apellidos, y nada para los demás (por ejemplo, código de área + teléfono). Las partes vacías se omiten: si `APELLIDO_2` viene vacío, queda solo el primer apellido. La columna *"Resultado"* muestra el valor ya combinado con las primeras filas del archivo. La sugerencia combina sola `NUMERO_DOCUMENTO` + `DV` y `APELLIDO_1` + `APELLIDO_2` (o usa una columna `RUT` o `APELLIDOS`, si el archivo la trae).
+- **No se separa una columna en varias** (por ejemplo, un nombre completo en nombres y apellidos), porque no hay forma confiable de saber dónde cortar.
+- **RUT sin dígito verificador:** no se acepta. Si el RUT viene de una sola columna sin guion y la mayoría de sus valores no son RUT válidos, la asociación se rechaza con el aviso de combinar el número con el DV. Los errores sueltos se informan por fila en la vista previa.
+- **Validación:** todos los campos obligatorios deben tener una columna, y una columna no puede usarse dos veces (ni en dos campos ni dos veces en el mismo). Si algo falla, el formulario vuelve con el error junto al campo y con lo que se había elegido.
+- **Datos temporales:** mientras se elige la asociación, las filas del archivo, con todas sus columnas, quedan en la carga pendiente temporal (una hora). Al confirmar la asociación, la carga pendiente **se reescribe solo con las columnas asociadas** y el resto se descarta. Una carga sin asociación no tiene vista previa ni se puede importar.
+- La vista previa muestra la asociación usada, y la auditoría `CARGA_MASIVA` la registra (por ejemplo, `RUT ← NUMERO_DOCUMENTO + "-" + DV`), junto con el perfil, si se usó uno.
+
+**Perfiles de asociación.** Una asociación se puede guardar con un nombre (por ejemplo, *"DEMRE 2027"*) para reutilizarla:
+- **Guardar:** al asociar las columnas, se marca *"Guardar esta asociación como perfil"* y se escribe su nombre (hasta 80 caracteres). Si ya existe un perfil con ese nombre, se reemplaza. El perfil guarda los **nombres** de las columnas y los separadores, **nunca datos** del archivo.
+- **Aplicar:** al subir un archivo, si algún perfil guardado encuentra **todas** sus columnas en el archivo (sin distinguir mayúsculas, tildes ni separadores, y en cualquier orden), se aplica solo el más recién usado y la pantalla lo indica: *"Se aplicó el perfil «…»"*. El selector *"Partir de"* permite cambiar a otro perfil que también sirva o a la sugerencia por nombres. Un perfil al que le falta alguna columna no se ofrece.
+- **Uso:** si se continúa con la asociación del perfil sin cambios, el perfil queda como recién usado y se registra en la carga. Si se modificó algo, la carga queda sin perfil (salvo que se guarde como perfil).
+- **Administrar:** *Carga masiva › Perfiles de asociación* lista los perfiles con sus columnas, quién los creó y su último uso, y permite eliminarlos.
+- Solo el Administrador y el Gestor usan los perfiles. Crear, reemplazar y eliminar un perfil queda auditado (`CREAR_PERFIL_CARGA`, `EDITAR_PERFIL_CARGA`, `ELIMINAR_PERFIL_CARGA`).
 
 **Proceso de carga:**
 - Las filas se **agrupan por RUT**. Las postulaciones de cada persona se ordenan por preferencia y se numeran (`orden` 1, 2, 3…).
@@ -662,7 +686,8 @@ Quién la consulta:
 **RF-25 — Catálogo de carreras.** El Administrador mantiene el catálogo de carreras que se usa en todas las vías de registro.
 - Atributos: `código` (único, ej.: `ENF`), `nombre` (ej.: "Enfermería") y `activo`.
 - Las carreras usadas por algún postulante no se eliminan, solo se desactivan. Una carrera inactiva no aparece en las listas desplegables y se rechaza en la carga masiva, pero se sigue mostrando en los postulantes que ya la tienen.
-- El catálogo se puede cargar inicialmente desde un CSV o Excel con las columnas `codigo_carrera` y `nombre_carrera`.
+- El catálogo se puede importar desde un CSV o Excel con el código y el nombre de cada carrera. Después de subir el archivo (con o sin fila de encabezados) se pasa por la **misma pantalla de asociación de columnas** de la carga masiva (RF-08): sugerencia por nombre (`codigo_carrera`, `codigo`, `cod_demre`… para el código; `nombre_carrera`, `nombre`, `carrera`… para el nombre), ejemplos, combinación de columnas y **perfiles guardados** propios del catálogo (tipo `CARRERAS`, separados de los de postulaciones). Al confirmar la asociación se importa de inmediato: crea las carreras nuevas y actualiza el nombre de las existentes, sin desactivar ni eliminar ninguna. El resumen informa las filas con error, y la auditoría `IMPORTAR_CARRERAS` registra la asociación y el perfil usados. El archivo oficial de carreras DEMRE, que viene sin encabezados, se importa con la asociación *Columna A → Código* y *Columna B → Nombre*, que se puede guardar como perfil.
+- *Carreras › Perfiles de asociación* lista y elimina los perfiles del catálogo.
 - Los cambios en el catálogo quedan auditados.
 
 ### 5.11 Conservación y eliminación de datos
@@ -789,7 +814,9 @@ Se reutiliza el stack y las convenciones del proyecto `firmaDocs`. Como su repos
 - `rut.py`: validación y normalización.
 - `postulantes.py`: validación de datos (RF-06) y enmascaramiento, compartidos por la carga y el inicio.
 - `registro.py`: carga manual, edición y activación de postulantes (RF-07).
-- `archivos.py` y `carga_masiva.py`: lectura de CSV y Excel, vista previa e importación (RF-08, RF-25).
+- `archivos.py` y `carga_masiva.py`: lectura de CSV y Excel, asociación de columnas, vista previa e importación (RF-08, RF-25).
+- `asociacion.py`: asociación de columnas común a las cargas (sugerencia, combinación, validación y carga pendiente temporal), con los campos que define cada carga (RF-08, RF-25).
+- `perfiles_carga.py`: perfiles de asociación de columnas guardados, por tipo de carga (RF-08, RF-25).
 - `catalogo.py`: catálogo de carreras (RF-25).
 - `configuracion.py`: procesos, fases, flujos alternativos, responsables y usuarios (RF-01 a RF-05, RF-23, RF-29).
 - `autenticacion.py`: login con bloqueo, cambio de contraseña y super administrador (RF-22).
@@ -848,6 +875,9 @@ postulacion (id, postulante_id, orden, preferencia, carrera_id,                 
 carga_masiva (id, usuario_id, nombre_archivo, politica_existentes[NO_MODIFICAR|COMPLETAR|SOBRESCRIBIR],
               total_filas, creados, actualizados, omitidos, con_error, creado_en)
               -- desde la carga DEMRE siempre SOBRESCRIBIR; omitidos = existentes sin cambios; con_error = filas
+perfil_carga (id, tipo[POSTULACIONES|CARRERAS], nombre, asociacion JSONB, creado_por_id NULL,
+              creado_en, actualizado_en, usado_en NULL)              -- UNIQUE (tipo, nombre) · RF-08
+              -- asociacion: {campo: {"columnas": [nombres de columna], "separador": " " | "-" | ""}}; sin datos personales
 expediente (id, proceso_id, postulante_id, via_inicio[STAFF|QR], iniciado_por NULL,
             numero_atencion, token_seguimiento UNIQUE, creado_en, cerrado_en,
             estado[EN_CURSO|ABANDONO|MATRICULADO|PROCESO_PENDIENTE] DEFAULT EN_CURSO,
@@ -1320,7 +1350,11 @@ stateDiagram-v2
 - [ ] Una carga sobrescribe los datos y reemplaza las postulaciones de los postulantes existentes; cargar dos veces el mismo archivo no produce cambios.
 - [ ] Nadie puede cambiar las carreras de un postulante DEMRE (QR, staff ni edición); un RUT nuevo por QR, staff o carga manual queda ESPECIAL con hasta tres carreras.
 - [ ] En el QR, un postulante registrado (DEMRE o ESPECIAL) corrige nombres, apellidos, celular, teléfono o correo; lo que deja en blanco se mantiene, sus carreras registradas no cambian y la corrección queda auditada con actor PUBLICO.
-- [ ] Un archivo sin alguna columna obligatoria se rechaza completo, indicando la columna faltante.
+- [ ] Un archivo con otros nombres de columna, en otro orden o sin encabezados se puede cargar asociando sus columnas; con el archivo DEMRE, la sugerencia automática asocia todos los campos.
+- [ ] Sin una columna para cada campo obligatorio, o con una columna usada dos veces, la asociación no se acepta y no hay vista previa.
+- [ ] Un campo armado con varias columnas las une en orden con el separador elegido, omitiendo las vacías; un RUT de una sola columna sin DV se rechaza al asociar.
+- [ ] Un perfil guardado se aplica solo a un archivo que trae todas sus columnas, aunque estén en otro orden; no guarda datos del archivo y crearlo, reemplazarlo o eliminarlo queda auditado.
+- [ ] Al confirmar la asociación, la carga pendiente conserva solo las columnas asociadas.
 - [ ] Un CSV separado por `;` y uno separado por `,` se importan igual.
 - [ ] Un RUT con `K` y un RUT con ceros a la izquierda en Excel se leen correctamente.
 - [ ] Una carga masiva con filas inválidas importa las filas válidas e informa cada error con su número de fila y motivo.

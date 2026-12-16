@@ -7,7 +7,8 @@ from flask import Blueprint, Response, abort, flash, g, redirect, render_templat
 
 from app import models as m
 from app.services import carga_masiva as cm
-from app.services import inicio, registro
+from app.services import perfiles_carga
+from app.services import inicio, registro, tiempo
 from app.services import workflow as wf
 from app.services.inicio import DatosInvalidosError, carreras_de, datos_de, es_demre, opciones_de_carrera
 from app.services.postulantes import CAMPOS_EDITABLES, CARRERAS
@@ -130,13 +131,78 @@ def carga_post():
         flash("Elija un archivo .csv o .xlsx", "error")
         return render_template("postulantes/carga.html", proceso=inicio.proceso_activo()), 422
     try:
-        token = cm.analizar_archivo(archivo.read(), archivo.filename, g.usuario)
+        token = cm.analizar_archivo(archivo.read(), archivo.filename, g.usuario,
+                                    con_encabezados=not request.form.get("sin_encabezados"))
     except wf.ReglaVioladaError as error:
         if error.codigo_http == 403:
             abort(403)
         flash(error.mensaje, "error")
         return render_template("postulantes/carga.html", proceso=inicio.proceso_activo()), error.codigo_http
+    return redirect(url_for("postulantes.columnas", token=token))
+
+
+def _entero(valor):
+    valor = str(valor or "").strip()
+    return int(valor) if valor.isdigit() else None
+
+
+def _pantalla_columnas(token, datos, **extra):
+    rutas = {"carga": url_for("postulantes.carga"), "asociar": url_for("postulantes.columnas_post", token=token),
+             "columnas": url_for("postulantes.columnas", token=token), "perfiles": url_for("postulantes.perfiles")}
+    return render_template("asociacion/columnas.html", rutas=rutas, seccion="Carga masiva",
+                           boton="Continuar a la vista previa", **datos, **extra)
+
+
+@bp.get("/carga/<token>/columnas")
+def columnas(token):
+    _exigir(registro.puede_editar(g.usuario))
+    try:
+        datos = cm.asociacion(token, g.usuario, perfil_id=_entero(request.args.get("perfil")))
+    except wf.ReglaVioladaError as error:
+        return _error_carga(error)
+    return _pantalla_columnas(token, datos, errores={}, guardar=False,
+                              nombre_perfil=datos["perfil"].nombre if datos["perfil"] else "")
+
+
+@bp.post("/carga/<token>/columnas")
+def columnas_post(token):
+    _exigir(registro.puede_editar(g.usuario))
+    guardar = bool(request.form.get("guardar_perfil"))
+    nombre_perfil = request.form.get("nombre_perfil", "")
+    perfil_id = _entero(request.form.get("perfil_id"))
+    try:
+        datos = cm.asociacion(token, g.usuario)
+        seleccion = cm.leer_seleccion(request.form, len(datos["columnas"]))
+        cm.asociar(token, seleccion, g.usuario, guardar_como=nombre_perfil if guardar else None, perfil_id=perfil_id)
+    except cm.AsociacionInvalidaError as error:
+        datos = cm.asociacion(token, g.usuario, seleccion, perfil_id=perfil_id)
+        return _pantalla_columnas(token, datos, errores=error.errores, guardar=guardar,
+                                  nombre_perfil=nombre_perfil), 422
+    except wf.ReglaVioladaError as error:
+        return _error_carga(error)
+    if guardar:
+        flash(f"Perfil «{' '.join(nombre_perfil.split())}» guardado.", "exito")
     return redirect(url_for("postulantes.previa", token=token))
+
+
+@bp.get("/carga/perfiles")
+def perfiles():
+    _exigir(registro.puede_editar(g.usuario))
+    lista = [(p, tiempo.fecha_hora_local(p.usado_en) if p.usado_en else "—",
+              url_for("postulantes.eliminar_perfil", perfil_id=p.id)) for p in perfiles_carga.listar("POSTULACIONES")]
+    return render_template("asociacion/perfiles.html", perfiles=lista, CAMPOS=cm.CAMPOS,
+                           volver=url_for("postulantes.carga"), seccion="Carga masiva")
+
+
+@bp.post("/carga/perfiles/<int:perfil_id>/eliminar")
+def eliminar_perfil(perfil_id):
+    _exigir(registro.puede_editar(g.usuario))
+    try:
+        nombre = perfiles_carga.eliminar(perfil_id, "POSTULACIONES", g.usuario)
+    except wf.ReglaVioladaError as error:
+        abort(error.codigo_http)
+    flash(f"Perfil «{nombre}» eliminado.", "exito")
+    return redirect(url_for("postulantes.perfiles"))
 
 
 @bp.get("/carga/<token>")
@@ -144,9 +210,11 @@ def previa(token):
     _exigir(registro.puede_editar(g.usuario))
     try:
         analisis = cm.vista_previa(token, g.usuario)
+    except cm.AsociacionPendienteError:
+        return redirect(url_for("postulantes.columnas", token=token))
     except wf.ReglaVioladaError as error:
         return _error_carga(error)
-    return render_template("postulantes/previa.html", ETIQUETAS=cm.ETIQUETAS, mostrar=200, **analisis)
+    return render_template("postulantes/previa.html", ETIQUETAS=cm.ETIQUETAS, CAMPOS=cm.CAMPOS, mostrar=200, **analisis)
 
 
 @bp.post("/carga/<token>/importar")

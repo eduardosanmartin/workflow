@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block titulo %}Asociar columnas{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/asociacion.js') }}" defer></script>{% endblock %}
+{% macro lista(c, n) %}
+  {% set nombre = 'columna_' ~ c.clave ~ ('' if n == 1 else '_' ~ n) %}
+  {% set actual = c.columnas[n - 1] if c.columnas|length >= n else none %}
+  <select id="{{ nombre }}" name="{{ nombre }}" data-asociacion
+          {% if n == 1 and errores.get(c.clave) %}aria-invalid="true" aria-describedby="error-columna_{{ c.clave }}"{% endif %}
+          {% if n > 1 %}aria-label="{{ c.etiqueta }}: columna {{ n }}"{% endif %}>
+    <option value="">{{ '— No cargar —' if n == 1 else '— Ninguna —' }}</option>
+    {% for col in columnas %}
+    <option value="{{ col.indice }}" data-muestra='{{ col.muestra|tojson }}'
+            {% if actual == col.indice %}selected{% endif %}>{{ col.nombre }}{% if col.nombre != 'Columna ' ~ col.letra %} (columna {{ col.letra }}){% endif %}</option>
+    {% endfor %}
+  </select>
+{% endmacro %}
+{% block contenido %}
+{# Pantalla común de asociación de columnas (RF-08, RF-25). `rutas`: carga (volver/cancelar),
+   asociar (POST), columnas (GET, para elegir perfil) y perfiles; `seccion`: nombre de la carga;
+   `boton`: texto del botón final. #}
+<p class="miga"><a href="{{ rutas.carga }}">{{ seccion }}</a> › {{ archivo }}</p>
+<section class="tarjeta">
+  <h1>Asociar columnas: {{ archivo }}</h1>
+  <p>Indique qué columna de su archivo corresponde a cada campo del sistema. Si un dato viene repartido en varias
+    columnas (por ejemplo, el número del RUT y su dígito verificador), use <em>«Combinar con otra columna»</em>.
+    {% if not perfil %}Dejamos marcada una sugerencia según los nombres de las columnas: revísela con el resultado de las primeras filas.{% endif %}
+    {{ total }} filas con datos. Aún no se ha guardado nada.</p>
+  {% if perfil %}
+  <p class="mensaje mensaje-info">Se aplicó el perfil <strong>«{{ perfil.nombre }}»</strong>: su archivo trae todas sus columnas.
+    Revise el resultado de las primeras filas.</p>
+  {% endif %}
+  {% if perfiles %}
+  <form method="get" action="{{ rutas.columnas }}" class="elegir-perfil">
+    <label for="perfil">Partir de</label>
+    <select id="perfil" name="perfil">
+      {% for p in perfiles %}<option value="{{ p.id }}" {% if perfil and perfil.id == p.id %}selected{% endif %}>Perfil «{{ p.nombre }}»</option>{% endfor %}
+      <option value="0" {% if not perfil %}selected{% endif %}>Sugerencia según los nombres de las columnas</option>
+    </select>
+    <button type="submit" class="secundario sin-margen">Aplicar</button>
+  </form>
+  {% endif %}
+  {% if errores %}<p class="mensaje mensaje-error" role="alert">Revise los campos marcados.</p>{% endif %}
+  <form method="post" action="{{ rutas.asociar }}" id="form-asociacion">
+    {{ ui.csrf() }}
+    {% if perfil %}<input type="hidden" name="perfil_id" value="{{ perfil.id }}">{% endif %}
+    <div class="tabla-desplazable">
+    <table class="tabla-asociacion tabla-apilable">
+      <thead><tr><th>Campo del sistema</th><th>Columna de su archivo</th><th>Resultado (primeras filas)</th></tr></thead>
+      <tbody>
+      {% for c in campos %}
+      <tr data-campo="{{ c.clave }}"{% if errores.get(c.clave) %} class="fila-error"{% endif %}>
+        <td data-etiqueta="Campo">
+          <label for="columna_{{ c.clave }}"><strong>{{ c.etiqueta }}</strong></label>
+          {% if c.obligatorio %}<span class="insignia insignia-obligatorio">Obligatorio</span>{% endif %}
+          {% if c.ayuda %}<small class="ayuda-campo">{{ c.ayuda }}</small>{% endif %}
+        </td>
+        <td data-etiqueta="Columna">
+          {{ lista(c, 1) }}
+          <details class="combinar"{% if c.columnas|length > 1 %} open{% endif %}>
+            <summary>Combinar con otra columna</summary>
+            {% for n in range(2, MAX_PARTES + 1) %}{{ lista(c, n) }}{% endfor %}
+            <label class="separador">Unir con
+              <select name="separador_{{ c.clave }}" data-separador>
+                {% for valor, texto in SEPARADORES.items() %}
+                <option value="{{ valor }}" {% if c.separador == valor %}selected{% endif %}>{{ texto }}</option>
+                {% endfor %}
+              </select>
+            </label>
+          </details>
+          {% if errores.get(c.clave) %}<small class="error-campo" id="error-columna_{{ c.clave }}"><span aria-hidden="true">✖</span> {{ errores[c.clave] }}</small>{% endif %}
+        </td>
+        <td data-etiqueta="Resultado" class="ejemplos" data-resultado>
+          {% if c.columnas %}{{ c.resultado|join(' · ') or '(vacío)' }}{% else %}—{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+
+    <h2>Columnas que no se cargan</h2>
+    <p class="nota">Estas columnas de su archivo se descartan al continuar y no se guardan.</p>
+    <p id="descartadas" class="lista-descartadas">
+      {% for col in descartadas %}<code>{{ col.nombre }}</code>{% if not loop.last %} · {% endif %}{% else %}Ninguna.{% endfor %}
+    </p>
+
+    <fieldset class="guardar-perfil">
+      <legend>Perfil</legend>
+      <label class="casilla"><input type="checkbox" name="guardar_perfil" value="on" {% if guardar %}checked{% endif %}>
+        Guardar esta asociación como perfil, para usarla en las próximas cargas</label>
+      <label for="nombre_perfil">Nombre del perfil</label>
+      <input id="nombre_perfil" name="nombre_perfil" type="text" maxlength="80" value="{{ nombre_perfil }}"
+             placeholder="Ej.: DEMRE 2027"
+             {% if errores.get('nombre_perfil') %}aria-invalid="true" aria-describedby="error-nombre_perfil"{% endif %}>
+      {% if errores.get('nombre_perfil') %}<small class="error-campo" id="error-nombre_perfil"><span aria-hidden="true">✖</span> {{ errores.nombre_perfil }}</small>{% endif %}
+      <small>Se guardan los nombres de las columnas, no los datos. Si ya existe un perfil con ese nombre, se reemplaza.
+        <a href="{{ rutas.perfiles }}">Ver perfiles guardados</a></small>
+    </fieldset>
+
+    <div class="acciones">
+      <button type="submit" class="primario-corto">{{ boton }}</button>
+      <a href="{{ rutas.carga }}">Cancelar y subir otro archivo</a>
+    </div>
+  </form>
+  <template id="nombres-columnas">{% for col in columnas %}<code data-indice="{{ col.indice }}">{{ col.nombre }}</code>{% endfor %}</template>
+</section>
+{% endblock %}

@@ -4,17 +4,31 @@ Las carreras que usa algún postulante no se eliminan ni cambian de código (el 
 que se escribe en los archivos de carga): solo se desactivan.
 """
 
+import os
 import re
 
 from peewee import JOIN, fn
 
 from app import models as m
 from app.db import db
-from app.services import archivos, auditoria
+from app.services import asociacion as asoc
+from app.services import auditoria
 from app.services import workflow as wf
+from app.services.asociacion import Campo
 
 _CODIGO = re.compile(r"^[A-Z0-9_-]{1,20}$")
-COLUMNAS = ("codigo_carrera", "nombre_carrera")
+
+# Campos del archivo del catálogo, para la asociación de columnas (RF-25). Los nombres principales
+# son los de la plantilla histórica (codigo_carrera, nombre_carrera).
+CAMPOS = {
+    "codigo": Campo("Código", "Hasta 20 letras, números, guiones o guiones bajos. Ej.: 21010", True, "",
+                    [("codigo_carrera", "codigo", "cod_carrera", "cod", "codigo_de_carrera", "codigo_demre",
+                      "cod_demre")]),
+    "nombre": Campo("Nombre", "Ej.: Enfermería. Si viene en varias columnas, combínelas con espacio.", True, " ",
+                    [("nombre_carrera", "nombre", "carrera", "nombre_de_la_carrera", "nombre_de_carrera",
+                      "descripcion")]),
+}
+TIPO = asoc.TipoCarga("CARRERAS", CAMPOS)
 
 
 def _invalido(mensaje):
@@ -108,17 +122,14 @@ def eliminar(carrera_id, por):
         carrera.delete_instance()
 
 
-def importar(contenido: bytes, nombre_archivo: str, por) -> dict:
-    """Carga del catálogo desde CSV o Excel: crea las carreras nuevas y actualiza el nombre de
-    las existentes. Las filas con errores se informan y no se importan."""
-    filas = archivos.leer_tabla(contenido, nombre_archivo, COLUMNAS)
+def _importar_filas(filas, nombre_archivo, por, asociacion=None, perfil=None) -> dict:
     resultado = {"creadas": 0, "actualizadas": 0, "sin_cambios": 0, "errores": []}
     with db.atomic():
         existentes = {c.codigo: c for c in m.Carrera.select()}
         vistos = {}
         for numero, fila in filas:
             try:
-                codigo, nombre = _validar({"codigo": fila["codigo_carrera"], "nombre": fila["nombre_carrera"]})
+                codigo, nombre = _validar({"codigo": fila["codigo"], "nombre": fila["nombre"]})
             except wf.ReglaVioladaError as error:
                 resultado["errores"].append((numero, error.mensaje))
                 continue
@@ -139,5 +150,41 @@ def importar(contenido: bytes, nombre_archivo: str, por) -> dict:
         auditoria.registrar("IMPORTAR_CARRERAS", "carrera", None, usuario=por, nuevo={
             "archivo": nombre_archivo, "creadas": resultado["creadas"], "actualizadas": resultado["actualizadas"],
             "sin_cambios": resultado["sin_cambios"], "con_error": len(resultado["errores"]),
+            **({"asociacion": asociacion} if asociacion else {}), **({"perfil": perfil} if perfil else {}),
         })
+    return resultado
+
+
+def importar(contenido: bytes, nombre_archivo: str, por) -> dict:
+    """Carga del catálogo de una vez, con la asociación de columnas sugerida: crea las carreras
+    nuevas y actualiza el nombre de las existentes. Las filas con errores se informan y no se importan."""
+    filas, descripcion = asoc.directa(TIPO, contenido, nombre_archivo)
+    return _importar_filas(filas, nombre_archivo, por, descripcion)
+
+
+# ── Importación con asociación de columnas ──────────────────────────
+
+def subir(contenido: bytes, nombre_archivo: str, por, con_encabezados: bool = True) -> str:
+    """Deja el archivo pendiente de asociar sus columnas. Devuelve su token."""
+    return asoc.subir(TIPO, contenido, nombre_archivo, por, con_encabezados)
+
+
+def asociacion(token, por, seleccion=None, perfil_id=None) -> dict:
+    return asoc.pantalla(TIPO, token, por, seleccion, perfil_id)
+
+
+def leer_seleccion(formulario, cantidad_columnas=None) -> dict:
+    return asoc.leer_seleccion(TIPO, formulario, cantidad_columnas)
+
+
+def importar_asociado(token, seleccion, por, guardar_como=None, perfil_id=None) -> dict:
+    """Asocia las columnas (y, con `guardar_como`, guarda el perfil) e importa el catálogo. La carga
+    pendiente se elimina al terminar."""
+    asociada = asoc.asociar(TIPO, token, seleccion, por, guardar_como, perfil_id)
+    resultado = _importar_filas(asociada["filas"], asociada["archivo"], por, asociada["asociacion"],
+                                asociada["perfil"])
+    try:
+        os.remove(asoc.ruta(token))
+    except OSError:
+        pass
     return resultado

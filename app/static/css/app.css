@@ -778,3 +778,24 @@ details summary { cursor: pointer; color: var(--primario); }
 .etiqueta-modalidad { margin-left: .4rem; font-size: .78rem; letter-spacing: .03em; vertical-align: .15em; white-space: nowrap; }
 .celda-tipo { width: 1%; text-align: center; }
 .celda-tipo .insignia { white-space: nowrap; }
+
+/* Carga masiva: asociación de columnas del archivo con los campos del sistema */
+.tabla-asociacion td { vertical-align: top; }
+.tabla-asociacion select { min-width: 14rem; }
+.tabla-asociacion .ayuda-campo { display: block; color: var(--texto-suave); }
+.tabla-asociacion .ejemplos { color: var(--texto-suave); overflow-wrap: anywhere; }
+.tabla-asociacion tr.fila-error td, .tabla-asociacion tr.fila-repetida td { background: var(--aviso-fondo); }
+.insignia-obligatorio { background: var(--fondo); color: var(--texto-suave); border: 1px solid var(--borde); margin-left: .3rem; }
+.lista-descartadas code { white-space: nowrap; }
+.asociacion-usada { margin: .5rem 0 1rem; }
+.asociacion-usada ul { margin: .4rem 0 0; padding-left: 1.3rem; columns: 2 18rem; }
+.tabla-asociacion .combinar { margin-top: .35rem; }
+.tabla-asociacion .combinar summary { font-size: .85rem; }
+.tabla-asociacion .combinar select { display: block; margin-top: .35rem; }
+.tabla-asociacion .combinar .separador { display: flex; gap: .5rem; align-items: center; margin-top: .35rem; font-size: .9rem; }
+.tabla-asociacion .combinar .separador select { min-width: 0; width: auto; margin: 0; }
+.elegir-perfil { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .5rem 0 1rem; }
+.elegir-perfil select { width: auto; min-width: 16rem; margin: 0; }
+.guardar-perfil { margin-top: 1.25rem; }
+.guardar-perfil input[type=text] { max-width: 24rem; }
+.lista-asociacion { margin: .35rem 0 0; padding-left: 1.2rem; }
