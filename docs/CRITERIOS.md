@@ -9,7 +9,7 @@ Revisión del 30-11-2026 (SPEC v0.10): se agregan los 6 criterios de las pregunt
 
 Revisión del 10-12-2026 (SPEC v0.12): se agregan 2 criterios del inicio por QR directo a Admisión cuando el proceso no pregunta por dudas. **102 de 102 criterios con prueba asociada.**
 
-Revisión del 15-12-2026 (SPEC v0.13 y v0.14): se agregan los criterios de las postulaciones DEMRE y la matrícula especial (5), de la asociación de columnas y sus perfiles (5) y de la importación del catálogo con asociación (1). Se quitan los 3 de la plantilla fija (alias de columnas, columna obligatoria faltante y política «No modificar»), que ya no existen, y se reemplazan las pruebas renombradas. **110 de 110 criterios con prueba asociada.**
+Revisión del 15-12-2026 (SPEC v0.13 a v0.15): se agregan los criterios de las postulaciones DEMRE y la matrícula especial (5), de la asociación de columnas y sus perfiles (5) y de la importación del catálogo con asociación (1). Se quitan los 3 de la plantilla fija (alias de columnas, columna obligatoria faltante y política «No modificar»), que ya no existen, y se reemplazan las pruebas renombradas. **110 de 110 criterios con prueba asociada.**
 
 ## Permisos
 

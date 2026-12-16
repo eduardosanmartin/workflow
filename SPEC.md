@@ -1,6 +1,11 @@
 # SPEC — Sistema WorkFlow
 
-> Versión: 0.14 · Fecha: 2026-12-15 · Estado: refleja el sistema construido (el código es la fuente de verdad)
+> Versión: 0.15 · Fecha: 2026-12-15 · Estado: refleja el sistema construido (el código es la fuente de verdad)
+>
+> **Cambios v0.15 (formato esperado en la asociación de columnas; documentación al día):**
+> - En la pantalla de asociación de columnas, bajo el nombre de cada campo se muestra **en azul un ejemplo fijo y ficticio** del formato esperado (p. ej., «Ejemplo: 12345678-5»), en la carga masiva y en el catálogo de carreras. Se quita el «Ej.:» de las ayudas que lo repetían (RF-08, PR #16).
+> - Flujos al día con las v0.13 y v0.14: la carga masiva es la del archivo DEMRE, sin plantilla fija ni política para los existentes (§9.2); en el QR, el postulante registrado corrige sus datos personales y el RUT nuevo es matrícula especial (§9.3, §9.4); pantallas y blueprints con la asociación de columnas, los perfiles, la columna *"Tipo"* y la ventana *"Postulaciones"* (§7, §10). Diagrama de configuración e inicio (§9.6.2) y BPMN 02, 03 y 06 actualizados (PR #17).
+> - Criterios de aceptación (§11): el del QR ya no dice que los datos registrados son de solo lectura (los datos personales se corrigen escribiéndolos de nuevo; las carreras no cambian), y uno nuevo para la importación del catálogo con asociación de columnas y perfiles propios. Son 110, todos con prueba (`docs/CRITERIOS.md`).
 >
 > **Cambios v0.14 (asociación de columnas en la carga masiva):**
 > - Después de subir el archivo, una pantalla permite **asociar las columnas del archivo con los campos del sistema**, con una sugerencia automática por nombre y valores de ejemplo. Así se aceptan archivos con otros nombres de columna, en otro orden o sin encabezados. Las columnas no asociadas se descartan al confirmar la asociación (RF-08).
