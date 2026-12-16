@@ -21,12 +21,12 @@ _CODIGO = re.compile(r"^[A-Z0-9_-]{1,20}$")
 # Campos del archivo del catálogo, para la asociación de columnas (RF-25). Los nombres principales
 # son los de la plantilla histórica (codigo_carrera, nombre_carrera).
 CAMPOS = {
-    "codigo": Campo("Código", "Hasta 20 letras, números, guiones o guiones bajos. Ej.: 21010", True, "",
+    "codigo": Campo("Código", "Hasta 20 letras, números, guiones o guiones bajos.", True, "",
                     [("codigo_carrera", "codigo", "cod_carrera", "cod", "codigo_de_carrera", "codigo_demre",
-                      "cod_demre")]),
-    "nombre": Campo("Nombre", "Ej.: Enfermería. Si viene en varias columnas, combínelas con espacio.", True, " ",
+                      "cod_demre")], ejemplo="58182"),
+    "nombre": Campo("Nombre", "Si viene en varias columnas, combínelas con espacio.", True, " ",
                     [("nombre_carrera", "nombre", "carrera", "nombre_de_la_carrera", "nombre_de_carrera",
-                      "descripcion")]),
+                      "descripcion")], ejemplo="Enfermería"),
 }
 TIPO = asoc.TipoCarga("CARRERAS", CAMPOS)
 

@@ -783,6 +783,7 @@ details summary { cursor: pointer; color: var(--primario); }
 .tabla-asociacion td { vertical-align: top; }
 .tabla-asociacion select { min-width: 14rem; }
 .tabla-asociacion .ayuda-campo { display: block; color: var(--texto-suave); }
+.tabla-asociacion .ejemplo-campo { display: block; color: #0b4f8a; font-weight: 600; }
 .tabla-asociacion .ejemplos { color: var(--texto-suave); overflow-wrap: anywhere; }
 .tabla-asociacion tr.fila-error td, .tabla-asociacion tr.fila-repetida td { background: var(--aviso-fondo); }
 .insignia-obligatorio { background: var(--fondo); color: var(--texto-suave); border: 1px solid var(--borde); margin-left: .3rem; }

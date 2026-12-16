@@ -117,3 +117,30 @@ def test_carreras_solo_administrador(admin, carpeta):  # noqa: F811
     gestor = entrar(current_app.test_client(), usuario("GESTOR", "g@unach.cl"))
     assert gestor.get("/admin/carreras/perfiles").status_code == 403
     assert gestor.post("/admin/carreras/importar", data={}).status_code == 403
+
+
+def test_cada_campo_muestra_un_ejemplo_valido_y_ficticio(admin):
+    from app.services import carga_masiva as cm
+    from app.services.postulantes import normalizar_telefono
+    from app.services.rut import normalizar
+    assert all(c.ejemplo for c in (*cm.CAMPOS.values(), *catalogo.CAMPOS.values()))
+    ejemplos = {campo: c.ejemplo for campo, c in cm.CAMPOS.items()}
+    assert ejemplos["rut"] == "12345678-5" and normalizar(ejemplos["rut"])
+    assert normalizar_telefono(ejemplos["numero_de_celular"]) and normalizar_telefono(ejemplos["nro_de_telefono"])
+    assert catalogo._validar({"codigo": catalogo.CAMPOS["codigo"].ejemplo,
+                              "nombre": catalogo.CAMPOS["nombre"].ejemplo}) == ("58182", "Enfermería")
+    assert all("Ej.:" not in c.ayuda for c in (*cm.CAMPOS.values(), *catalogo.CAMPOS.values()))
+
+
+def test_la_pantalla_muestra_los_ejemplos(admin, carpeta):  # noqa: F811
+    from tests.test_carga_masiva import archivo, fila
+    cliente = entrar(current_app.test_client(), admin)
+    columnas = cliente.post("/postulantes/carga", data={"archivo": (io.BytesIO(archivo(fila())), "c.csv")},
+                            content_type="multipart/form-data").headers["Location"]
+    html = texto(cliente.get(columnas))
+    assert '<small class="ejemplo-campo">Ejemplo: 12345678-5</small>' in html
+    assert "Ejemplo: nombre@ejemplo.cl" in html
+    columnas = cliente.post("/admin/carreras/importar", data={"archivo": (io.BytesIO(b"a;b\n1;x\n"), "c.csv")},
+                            content_type="multipart/form-data").headers["Location"]
+    html = texto(cliente.get(columnas))
+    assert "Ejemplo: 58182" in html and "Ejemplo: Enfermería" in html

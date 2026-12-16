@@ -53,6 +53,7 @@
         <td data-etiqueta="Campo">
           <label for="columna_{{ c.clave }}"><strong>{{ c.etiqueta }}</strong></label>
           {% if c.obligatorio %}<span class="insignia insignia-obligatorio">Obligatorio</span>{% endif %}
+          {% if c.ejemplo %}<small class="ejemplo-campo">Ejemplo: {{ c.ejemplo }}</small>{% endif %}
           {% if c.ayuda %}<small class="ayuda-campo">{{ c.ayuda }}</small>{% endif %}
         </td>
         <td data-etiqueta="Columna">
