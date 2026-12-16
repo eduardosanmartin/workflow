@@ -794,3 +794,8 @@ details summary { cursor: pointer; color: var(--primario); }
 .tabla-asociacion .combinar select { display: block; margin-top: .35rem; }
 .tabla-asociacion .combinar .separador { display: flex; gap: .5rem; align-items: center; margin-top: .35rem; font-size: .9rem; }
 .tabla-asociacion .combinar .separador select { min-width: 0; width: auto; margin: 0; }
+.elegir-perfil { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .5rem 0 1rem; }
+.elegir-perfil select { width: auto; min-width: 16rem; margin: 0; }
+.guardar-perfil { margin-top: 1.25rem; }
+.guardar-perfil input[type=text] { max-width: 24rem; }
+.lista-asociacion { margin: .35rem 0 0; padding-left: 1.2rem; }

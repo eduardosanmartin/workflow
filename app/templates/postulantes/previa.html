@@ -8,7 +8,7 @@
   <h1>Vista previa: {{ archivo }}</h1>
   {% if asociacion %}
   <details class="asociacion-usada">
-    <summary>Columnas asociadas ({{ asociacion|length }})</summary>
+    <summary>Columnas asociadas ({{ asociacion|length }}){% if perfil %} · perfil «{{ perfil }}»{% endif %}</summary>
     <ul>{% for campo, columna in asociacion.items() %}<li>{{ CAMPOS[campo].etiqueta }} ← <code>{{ columna }}</code></li>{% endfor %}</ul>
   </details>
   {% endif %}

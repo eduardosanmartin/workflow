@@ -21,11 +21,26 @@
   <h1>Asociar columnas: {{ archivo }}</h1>
   <p>Indique qué columna de su archivo corresponde a cada campo del sistema. Si un dato viene repartido en varias
     columnas (por ejemplo, el número del RUT y su dígito verificador), use <em>«Combinar con otra columna»</em>.
-    Dejamos marcada una sugerencia según los nombres de las columnas: revísela con el resultado de las primeras filas.
+    {% if not perfil %}Dejamos marcada una sugerencia según los nombres de las columnas: revísela con el resultado de las primeras filas.{% endif %}
     {{ total }} filas con datos. Aún no se ha guardado nada.</p>
+  {% if perfil %}
+  <p class="mensaje mensaje-info">Se aplicó el perfil <strong>«{{ perfil.nombre }}»</strong>: su archivo trae todas sus columnas.
+    Revise el resultado de las primeras filas.</p>
+  {% endif %}
+  {% if perfiles %}
+  <form method="get" action="{{ url_for('postulantes.columnas', token=token) }}" class="elegir-perfil">
+    <label for="perfil">Partir de</label>
+    <select id="perfil" name="perfil">
+      {% for p in perfiles %}<option value="{{ p.id }}" {% if perfil and perfil.id == p.id %}selected{% endif %}>Perfil «{{ p.nombre }}»</option>{% endfor %}
+      <option value="0" {% if not perfil %}selected{% endif %}>Sugerencia según los nombres de las columnas</option>
+    </select>
+    <button type="submit" class="secundario sin-margen">Aplicar</button>
+  </form>
+  {% endif %}
   {% if errores %}<p class="mensaje mensaje-error" role="alert">Revise los campos marcados.</p>{% endif %}
   <form method="post" action="{{ url_for('postulantes.columnas_post', token=token) }}" id="form-asociacion">
     {{ ui.csrf() }}
+    {% if perfil %}<input type="hidden" name="perfil_id" value="{{ perfil.id }}">{% endif %}
     <div class="tabla-desplazable">
     <table class="tabla-asociacion tabla-apilable">
       <thead><tr><th>Campo del sistema</th><th>Columna de su archivo</th><th>Resultado (primeras filas)</th></tr></thead>
@@ -66,6 +81,19 @@
     <p id="descartadas" class="lista-descartadas">
       {% for col in descartadas %}<code>{{ col.nombre }}</code>{% if not loop.last %} · {% endif %}{% else %}Ninguna.{% endfor %}
     </p>
+
+    <fieldset class="guardar-perfil">
+      <legend>Perfil</legend>
+      <label class="casilla"><input type="checkbox" name="guardar_perfil" value="on" {% if guardar %}checked{% endif %}>
+        Guardar esta asociación como perfil, para usarla en las próximas cargas</label>
+      <label for="nombre_perfil">Nombre del perfil</label>
+      <input id="nombre_perfil" name="nombre_perfil" type="text" maxlength="80" value="{{ nombre_perfil }}"
+             placeholder="Ej.: DEMRE 2027"
+             {% if errores.get('nombre_perfil') %}aria-invalid="true" aria-describedby="error-nombre_perfil"{% endif %}>
+      {% if errores.get('nombre_perfil') %}<small class="error-campo" id="error-nombre_perfil"><span aria-hidden="true">✖</span> {{ errores.nombre_perfil }}</small>{% endif %}
+      <small>Se guardan los nombres de las columnas, no los datos. Si ya existe un perfil con ese nombre, se reemplaza.
+        <a href="{{ url_for('postulantes.perfiles') }}">Ver perfiles guardados</a></small>
+    </fieldset>
 
     <div class="acciones">
       <button type="submit" class="primario-corto">Continuar a la vista previa</button>

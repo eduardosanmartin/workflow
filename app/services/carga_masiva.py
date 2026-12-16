@@ -24,7 +24,6 @@ import os
 import re
 import secrets
 import time
-import unicodedata
 from decimal import Decimal, InvalidOperation
 
 import openpyxl
@@ -34,7 +33,7 @@ from peewee import IntegrityError
 
 from app import models as m
 from app.db import db
-from app.services import archivos, auditoria
+from app.services import archivos, auditoria, perfiles_carga
 from app.services import workflow as wf
 from app.services.postulantes import normalizar_telefono
 from app.services.registro import eliminar_en_para_carga, puede_editar
@@ -198,11 +197,6 @@ def analizar_archivo(contenido: bytes, nombre_archivo: str, usuario, con_encabez
 # Una asociación es {campo: {"columnas": [índices], "separador": texto}}: el valor del campo es la
 # unión de esas columnas, en ese orden y con ese separador, omitiendo las partes vacías.
 
-def _normalizar(texto: str) -> str:
-    sin_tildes = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode()
-    return re.sub(r"[^a-z0-9]+", "_", sin_tildes.lower()).strip("_")
-
-
 def _vacia() -> dict:
     return {campo: {"columnas": [], "separador": c.separador} for campo, c in CAMPOS.items()}
 
@@ -212,7 +206,7 @@ def sugerir(encabezados) -> dict:
     todos los campos y después los otros nombres, para que un sinónimo no le quite la columna a otro
     campo. Una alternativa se sugiere si encuentra todas sus partes, salvo las opcionales (p. ej.
     APELLIDO_1 sin APELLIDO_2). Una columna se sugiere para un solo campo."""
-    normalizados = [_normalizar(e) for e in encabezados]
+    normalizados = [archivos.normalizar_encabezado(e) for e in encabezados]
     sugerencia, usadas = _vacia(), set()
 
     def buscar(nombres):
@@ -254,14 +248,30 @@ def _pendiente_de_asociar(token, usuario) -> dict:
     return pendiente
 
 
-def asociacion(token, usuario, seleccion=None) -> dict:
-    """Datos de la pantalla de asociación: por campo, sus columnas elegidas (las sugeridas si no
-    hay `seleccion`), su separador y el resultado con las primeras filas; por columna del archivo,
-    su nombre y sus valores en esas filas."""
+def _separadores() -> dict:
+    return {campo: c.separador for campo, c in CAMPOS.items()}
+
+
+def asociacion(token, usuario, seleccion=None, perfil_id=None) -> dict:
+    """Datos de la pantalla de asociación: por campo, sus columnas elegidas, su separador y el
+    resultado con las primeras filas; por columna del archivo, su nombre y sus valores en esas filas.
+
+    Sin `seleccion`, se parte del perfil `perfil_id` (si sirve para este archivo), o del perfil
+    guardado más recién usado que sirva, o de la sugerencia por nombres (`perfil_id=0`)."""
     _exigir_permiso(usuario)
     pendiente = _pendiente_de_asociar(token, usuario)
     encabezados, filas = pendiente["encabezados"], pendiente["crudas"]
-    elegidas = sugerir(encabezados) if seleccion is None else seleccion
+    aplicables = perfiles_carga.aplicables("POSTULACIONES", encabezados, _separadores())
+    perfil = None
+    if seleccion is None:
+        candidatos = [(p, s) for p, s in aplicables if perfil_id in (None, p.id)]
+        if perfil_id != 0 and candidatos:
+            perfil, seleccion = candidatos[0]
+        else:
+            seleccion = sugerir(encabezados)
+    elif perfil_id:
+        perfil = next((p for p, _s in aplicables if p.id == perfil_id), None)
+    elegidas = seleccion
     muestra = _muestra(filas)
     columnas = [{"indice": i, "nombre": nombre, "letra": archivos.letra_columna(i),
                  "muestra": [_texto(valores[i])[:40] for valores in muestra]} for i, nombre in enumerate(encabezados)]
@@ -276,6 +286,7 @@ def asociacion(token, usuario, seleccion=None) -> dict:
     usadas = {i for c in campos for i in c["columnas"]}
     return {"token": token, "archivo": pendiente["archivo"], "total": len(filas), "campos": campos,
             "columnas": columnas, "descartadas": [c for c in columnas if c["indice"] not in usadas],
+            "perfil": perfil, "perfiles": [p for p, _s in aplicables],
             "SEPARADORES": SEPARADORES, "MAX_PARTES": MAX_PARTES}
 
 
@@ -359,9 +370,11 @@ def _completar(seleccion) -> dict:
             for campo in CAMPOS}
 
 
-def asociar(token, seleccion: dict, usuario):
+def asociar(token, seleccion: dict, usuario, guardar_como=None, perfil_id=None):
     """Guarda la asociación elegida: la carga pendiente se reescribe solo con las columnas asociadas
-    (RNF-02). Lanza AsociacionInvalidaError con los errores por campo."""
+    (RNF-02). Con `guardar_como`, además la guarda como perfil con ese nombre (si ya existe, la
+    reemplaza); `perfil_id` es el perfil del que se partió, que queda como recién usado.
+    Lanza AsociacionInvalidaError con los errores por campo (y `nombre_perfil`)."""
     _exigir_permiso(usuario)
     pendiente = _pendiente_de_asociar(token, usuario)
     encabezados = pendiente["encabezados"]
@@ -370,11 +383,27 @@ def asociar(token, seleccion: dict, usuario):
             or any(e["separador"] not in SEPARADORES for e in seleccion.values()):
         raise wf.ReglaVioladaError("Columna o separador inexistente", 400)
     errores = _validar_seleccion(seleccion, encabezados, pendiente["crudas"])
+    if guardar_como is not None:
+        try:
+            guardar_como = perfiles_carga.validar_nombre(guardar_como)
+        except ValueError as error:
+            errores["nombre_perfil"] = str(error)
     if errores:
         raise AsociacionInvalidaError(errores)
-    _guardar(token, {"usuario_id": usuario.id, "archivo": pendiente["archivo"], "creado": pendiente["creado"],
-                     "filas": _traducir(pendiente["crudas"], seleccion),
-                     "asociacion": _describir(seleccion, encabezados)})
+    nombre_perfil = None
+    with db.atomic():
+        if guardar_como is not None:
+            nombre_perfil = perfiles_carga.guardar("POSTULACIONES", guardar_como,
+                                                   perfiles_carga.a_nombres(seleccion, encabezados), usuario).nombre
+        elif perfil_id:
+            perfil = m.PerfilCarga.get_or_none(m.PerfilCarga.id == perfil_id)
+            if perfil is not None and perfiles_carga.a_seleccion(perfil.asociacion, encabezados,
+                                                                 _separadores()) == seleccion:
+                perfiles_carga.marcar_usado(perfil.id)  # se usó tal cual
+                nombre_perfil = perfil.nombre
+        _guardar(token, {"usuario_id": usuario.id, "archivo": pendiente["archivo"], "creado": pendiente["creado"],
+                         "filas": _traducir(pendiente["crudas"], seleccion),
+                         "asociacion": _describir(seleccion, encabezados), "perfil": nombre_perfil})
 
 
 def _texto(valor) -> str:
@@ -588,7 +617,8 @@ def vista_previa(token, usuario) -> dict:
     _exigir_permiso(usuario)
     pendiente = _pendiente_de_importar(token, usuario)
     analisis = _analizar(pendiente["filas"])
-    analisis.update(token=token, archivo=pendiente["archivo"], asociacion=pendiente.get("asociacion", {}))
+    analisis.update(token=token, archivo=pendiente["archivo"], asociacion=pendiente.get("asociacion", {}),
+                    perfil=pendiente.get("perfil"))
     return analisis
 
 
@@ -670,7 +700,7 @@ def _importar(token, usuario):
     with db.atomic():
         pendiente = _pendiente_de_importar(token, usuario)
         carga, analisis = _importar_filas(pendiente["filas"], pendiente["archivo"], usuario,
-                                          pendiente.get("asociacion", {}))
+                                          pendiente.get("asociacion", {}), pendiente.get("perfil"))
         # Ya no se conservan las filas: solo el detalle de errores, para descargarlo
         _guardar(token, {"usuario_id": usuario.id, "archivo": pendiente["archivo"], "creado": pendiente["creado"],
                          "carga_id": carga.id, "errores": analisis["errores"],
@@ -678,7 +708,7 @@ def _importar(token, usuario):
     return carga
 
 
-def _importar_filas(filas, nombre_archivo, usuario, asociacion) -> tuple:
+def _importar_filas(filas, nombre_archivo, usuario, asociacion, perfil=None) -> tuple:
     """(CargaMasiva, análisis). Debe correr dentro de una transacción."""
     # Bloquea las cargas concurrentes para que dos importaciones no creen el mismo RUT
     db.execute_sql("LOCK TABLE carga_masiva IN SHARE ROW EXCLUSIVE MODE")
@@ -700,7 +730,7 @@ def _importar_filas(filas, nombre_archivo, usuario, asociacion) -> tuple:
         "archivo": carga.nombre_archivo, "formato": "DEMRE", "total_filas": carga.total_filas,
         "postulaciones": analisis["postulaciones"], "creados": carga.creados,
         "actualizados": carga.actualizados, "sin_cambios": carga.omitidos, "filas_con_error": carga.con_error,
-        "asociacion": asociacion,
+        "asociacion": asociacion, **({"perfil": perfil} if perfil else {}),
     })
     return carga, analisis
 

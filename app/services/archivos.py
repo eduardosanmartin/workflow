@@ -11,6 +11,8 @@ sin interpretar, para que el usuario asocie las columnas (carga masiva, RF-08).
 
 import csv
 import io
+import re
+import unicodedata
 import zipfile
 from datetime import date, datetime
 
@@ -68,6 +70,12 @@ def _filas(contenido: bytes, nombre_archivo: str):
     if extension == "xlsx":
         return _filas_xlsx(contenido)
     raise ArchivoInvalido("El archivo debe ser .csv o .xlsx")
+
+
+def normalizar_encabezado(texto: str) -> str:
+    """Para comparar nombres de columna: minúsculas, sin tildes y con «_» en lugar de espacios y signos."""
+    sin_tildes = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "_", sin_tildes.lower()).strip("_")
 
 
 def letra_columna(indice: int) -> str:

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block titulo %}Perfiles de asociación{% endblock %}
+{% block contenido %}
+<p class="miga"><a href="{{ url_for('postulantes.carga') }}">Carga masiva</a> › Perfiles de asociación</p>
+<section class="tarjeta">
+  <h1>Perfiles de asociación</h1>
+  <p class="nota">Un perfil recuerda qué columnas del archivo corresponden a cada campo. Se aplica solo cuando el archivo
+    trae todas sus columnas. Se guardan al asociar las columnas de una carga.</p>
+  {% if perfiles %}
+  <div class="tabla-desplazable">
+  <table class="tabla-apilable">
+    <thead><tr><th>Nombre</th><th>Columnas</th><th>Creado por</th><th>Último uso</th><th><span class="oculto">Acciones</span></th></tr></thead>
+    <tbody>
+    {% for p, uso in perfiles %}
+    <tr>
+      <td data-etiqueta="Nombre" class="celda-principal">{{ p.nombre }}</td>
+      <td data-etiqueta="Columnas">
+        <details><summary>{{ p.asociacion|length }} campos</summary>
+          <ul class="lista-asociacion">
+          {% for campo, e in p.asociacion.items() %}
+            <li>{{ CAMPOS[campo].etiqueta if campo in CAMPOS else campo }} ←
+              {% for col in e.columnas %}<code>{{ col }}</code>{% if not loop.last %} + {% if e.separador %}«{{ e.separador }}» + {% endif %}{% endif %}{% endfor %}</li>
+          {% endfor %}
+          </ul>
+        </details>
+      </td>
+      <td data-etiqueta="Creado por">{{ p.creado_por.nombre if p.creado_por else '—' }}</td>
+      <td data-etiqueta="Último uso">{{ uso }}</td>
+      <td class="acciones-fila">
+        {{ ui.boton_post(url_for('postulantes.eliminar_perfil', perfil_id=p.id), 'Eliminar', 'enlace-peligro',
+                         confirmar='¿Eliminar el perfil «' ~ p.nombre ~ '»?') }}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="tarjeta vacia-bandeja">No hay perfiles guardados. Puede guardar uno al asociar las columnas de una carga.</p>
+  {% endif %}
+</section>
+{% endblock %}

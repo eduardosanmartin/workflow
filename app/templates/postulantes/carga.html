@@ -22,6 +22,7 @@
   <div class="acciones">
     <a class="boton secundario" href="{{ url_for('postulantes.plantilla', formato='xlsx') }}">Plantilla Excel (.xlsx)</a>
     <a class="boton secundario" href="{{ url_for('postulantes.plantilla', formato='csv') }}">Plantilla CSV</a>
+    <a class="boton secundario" href="{{ url_for('postulantes.perfiles') }}">Perfiles de asociación</a>
   </div>
   <h2>2. Suba el archivo</h2>
   <form method="post" action="{{ url_for('postulantes.carga_post') }}" enctype="multipart/form-data">
