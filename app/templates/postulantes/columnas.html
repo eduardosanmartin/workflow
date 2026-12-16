@@ -2,39 +2,58 @@
 {% import "_macros.html" as ui with context %}
 {% block titulo %}Asociar columnas{% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='js/asociacion.js') }}" defer></script>{% endblock %}
+{% macro lista(c, n) %}
+  {% set nombre = 'columna_' ~ c.clave ~ ('' if n == 1 else '_' ~ n) %}
+  {% set actual = c.columnas[n - 1] if c.columnas|length >= n else none %}
+  <select id="{{ nombre }}" name="{{ nombre }}" data-asociacion
+          {% if n == 1 and errores.get(c.clave) %}aria-invalid="true" aria-describedby="error-columna_{{ c.clave }}"{% endif %}
+          {% if n > 1 %}aria-label="{{ c.etiqueta }}: columna {{ n }}"{% endif %}>
+    <option value="">{{ '— No cargar —' if n == 1 else '— Ninguna —' }}</option>
+    {% for col in columnas %}
+    <option value="{{ col.indice }}" data-muestra='{{ col.muestra|tojson }}'
+            {% if actual == col.indice %}selected{% endif %}>{{ col.nombre }}{% if col.nombre != 'Columna ' ~ col.letra %} (columna {{ col.letra }}){% endif %}</option>
+    {% endfor %}
+  </select>
+{% endmacro %}
 {% block contenido %}
 <p class="miga"><a href="{{ url_for('postulantes.carga') }}">Carga masiva</a> › {{ archivo }}</p>
 <section class="tarjeta">
   <h1>Asociar columnas: {{ archivo }}</h1>
-  <p>Indique qué columna de su archivo corresponde a cada campo del sistema. Dejamos marcada una sugerencia según los
-    nombres de las columnas: revísela con los ejemplos. {{ total }} filas con datos. Aún no se ha guardado nada.</p>
+  <p>Indique qué columna de su archivo corresponde a cada campo del sistema. Si un dato viene repartido en varias
+    columnas (por ejemplo, el número del RUT y su dígito verificador), use <em>«Combinar con otra columna»</em>.
+    Dejamos marcada una sugerencia según los nombres de las columnas: revísela con el resultado de las primeras filas.
+    {{ total }} filas con datos. Aún no se ha guardado nada.</p>
   {% if errores %}<p class="mensaje mensaje-error" role="alert">Revise los campos marcados.</p>{% endif %}
   <form method="post" action="{{ url_for('postulantes.columnas_post', token=token) }}" id="form-asociacion">
     {{ ui.csrf() }}
     <div class="tabla-desplazable">
     <table class="tabla-asociacion tabla-apilable">
-      <thead><tr><th>Campo del sistema</th><th>Columna de su archivo</th><th>Ejemplos</th></tr></thead>
+      <thead><tr><th>Campo del sistema</th><th>Columna de su archivo</th><th>Resultado (primeras filas)</th></tr></thead>
       <tbody>
       {% for c in campos %}
-      <tr{% if errores.get(c.clave) %} class="fila-error"{% endif %}>
+      <tr data-campo="{{ c.clave }}"{% if errores.get(c.clave) %} class="fila-error"{% endif %}>
         <td data-etiqueta="Campo">
           <label for="columna_{{ c.clave }}"><strong>{{ c.etiqueta }}</strong></label>
           {% if c.obligatorio %}<span class="insignia insignia-obligatorio">Obligatorio</span>{% endif %}
           {% if c.ayuda %}<small class="ayuda-campo">{{ c.ayuda }}</small>{% endif %}
         </td>
         <td data-etiqueta="Columna">
-          <select id="columna_{{ c.clave }}" name="columna_{{ c.clave }}" data-asociacion
-                  {% if errores.get(c.clave) %}aria-invalid="true" aria-describedby="error-columna_{{ c.clave }}"{% endif %}>
-            <option value="">— No cargar —</option>
-            {% for col in columnas %}
-            <option value="{{ col.indice }}" data-ejemplos="{{ col.ejemplos|join(' · ') }}"
-                    {% if c.columna == col.indice %}selected{% endif %}>{{ col.nombre }}{% if col.nombre != 'Columna ' ~ col.letra %} (columna {{ col.letra }}){% endif %}</option>
-            {% endfor %}
-          </select>
+          {{ lista(c, 1) }}
+          <details class="combinar"{% if c.columnas|length > 1 %} open{% endif %}>
+            <summary>Combinar con otra columna</summary>
+            {% for n in range(2, MAX_PARTES + 1) %}{{ lista(c, n) }}{% endfor %}
+            <label class="separador">Unir con
+              <select name="separador_{{ c.clave }}" data-separador>
+                {% for valor, texto in SEPARADORES.items() %}
+                <option value="{{ valor }}" {% if c.separador == valor %}selected{% endif %}>{{ texto }}</option>
+                {% endfor %}
+              </select>
+            </label>
+          </details>
           {% if errores.get(c.clave) %}<small class="error-campo" id="error-columna_{{ c.clave }}"><span aria-hidden="true">✖</span> {{ errores[c.clave] }}</small>{% endif %}
         </td>
-        <td data-etiqueta="Ejemplos" class="ejemplos" id="ejemplos_{{ c.clave }}">
-          {% if c.columna is not none %}{{ columnas[c.columna].ejemplos|join(' · ') or '(vacía)' }}{% else %}—{% endif %}
+        <td data-etiqueta="Resultado" class="ejemplos" data-resultado>
+          {% if c.columnas %}{{ c.resultado|join(' · ') or '(vacío)' }}{% else %}—{% endif %}
         </td>
       </tr>
       {% endfor %}

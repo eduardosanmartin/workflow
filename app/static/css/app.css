@@ -789,3 +789,8 @@ details summary { cursor: pointer; color: var(--primario); }
 .lista-descartadas code { white-space: nowrap; }
 .asociacion-usada { margin: .5rem 0 1rem; }
 .asociacion-usada ul { margin: .4rem 0 0; padding-left: 1.3rem; columns: 2 18rem; }
+.tabla-asociacion .combinar { margin-top: .35rem; }
+.tabla-asociacion .combinar summary { font-size: .85rem; }
+.tabla-asociacion .combinar select { display: block; margin-top: .35rem; }
+.tabla-asociacion .combinar .separador { display: flex; gap: .5rem; align-items: center; margin-top: .35rem; font-size: .9rem; }
+.tabla-asociacion .combinar .separador select { min-width: 0; width: auto; margin: 0; }

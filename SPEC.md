@@ -4,6 +4,7 @@
 >
 > **Cambios v0.14 (asociación de columnas en la carga masiva):**
 > - Después de subir el archivo, una pantalla permite **asociar las columnas del archivo con los campos del sistema**, con una sugerencia automática por nombre y valores de ejemplo. Así se aceptan archivos con otros nombres de columna, en otro orden o sin encabezados. Las columnas no asociadas se descartan al confirmar la asociación (RF-08).
+> - Un campo puede **combinar hasta 3 columnas** con espacio, guion o nada. El RUT y los apellidos pasan a ser un solo campo cada uno (con DEMRE: `NUMERO_DOCUMENTO` + `DV` y `APELLIDO_1` + `APELLIDO_2`).
 >
 > **Cambios v0.13 (postulaciones DEMRE y matrícula especial):**
 > - Las carreras de interés son las **carreras a las que postuló**, en la tabla `postulacion`, que reemplaza a `postulante_carrera` (§8, migraciones 006 y 007). La "primera preferencia" de reportes y filtros es la de `orden` 1.
@@ -306,8 +307,8 @@ Las **carreras de interés** son las carreras a las que postuló: se guardan en 
 
 | Columna | Uso | Obligatoria |
 |---|---|---|
-| `NUMERO_DOCUMENTO` + `DV` | RUT del postulante | Sí |
-| `APELLIDO_1` + `APELLIDO_2` | Apellidos | `APELLIDO_1` |
+| `NUMERO_DOCUMENTO` + `DV` | RUT del postulante (campo «RUT», combinado con guion) | Sí |
+| `APELLIDO_1` + `APELLIDO_2` | Apellidos (campo «Apellidos», combinado con espacio) | Sí (al menos `APELLIDO_1`) |
 | `NOMBRES` | Nombres | Sí |
 | `NUMERO_DE_CELULAR` | Celular | Sí |
 | `NRO_DE_TELEFONO` | Teléfono | No |
@@ -330,9 +331,12 @@ Las **carreras de interés** son las carreras a las que postuló: se guardan en 
 - **Sugerencia automática:** cada lista viene marcada con la columna cuyo nombre coincide. La comparación no distingue mayúsculas, tildes, espacios ni guiones bajos. Primero se busca el nombre DEMRE y después otros nombres usuales (por ejemplo, `CORREO` o `MAIL` para el correo y `CELULAR` o `FONO_MOVIL` para el celular). Con el archivo DEMRE, la asociación queda completa sola.
 - **Ejemplos:** junto a cada campo se muestran hasta 3 valores distintos de la columna elegida, para comprobar que es la correcta.
 - **Columnas que no se cargan:** se listan las columnas del archivo que no quedaron asociadas a ningún campo; se descartan al continuar.
-- **Validación:** todos los campos obligatorios deben tener una columna, y una columna no puede usarse para dos campos. Si algo falla, el formulario vuelve con el error junto al campo y con lo que se había elegido.
+- **Combinar columnas:** un campo puede armarse con **hasta 3 columnas**, en el orden elegido y unidas con *espacio*, *guion* o *nada*. El separador sugerido depende del campo: guion para el RUT, espacio para nombres y apellidos, y nada para los demás (por ejemplo, código de área + teléfono). Las partes vacías se omiten: si `APELLIDO_2` viene vacío, queda solo el primer apellido. La columna *"Resultado"* muestra el valor ya combinado con las primeras filas del archivo. La sugerencia combina sola `NUMERO_DOCUMENTO` + `DV` y `APELLIDO_1` + `APELLIDO_2` (o usa una columna `RUT` o `APELLIDOS`, si el archivo la trae).
+- **No se separa una columna en varias** (por ejemplo, un nombre completo en nombres y apellidos), porque no hay forma confiable de saber dónde cortar.
+- **RUT sin dígito verificador:** no se acepta. Si el RUT viene de una sola columna sin guion y la mayoría de sus valores no son RUT válidos, la asociación se rechaza con el aviso de combinar el número con el DV. Los errores sueltos se informan por fila en la vista previa.
+- **Validación:** todos los campos obligatorios deben tener una columna, y una columna no puede usarse dos veces (ni en dos campos ni dos veces en el mismo). Si algo falla, el formulario vuelve con el error junto al campo y con lo que se había elegido.
 - **Datos temporales:** mientras se elige la asociación, las filas del archivo, con todas sus columnas, quedan en la carga pendiente temporal (una hora). Al confirmar la asociación, la carga pendiente **se reescribe solo con las columnas asociadas** y el resto se descarta. Una carga sin asociación no tiene vista previa ni se puede importar.
-- La vista previa muestra la asociación usada, y la auditoría `CARGA_MASIVA` la registra (campo ← columna).
+- La vista previa muestra la asociación usada, y la auditoría `CARGA_MASIVA` la registra (por ejemplo, `RUT ← NUMERO_DOCUMENTO + "-" + DV`).
 
 **Proceso de carga:**
 - Las filas se **agrupan por RUT**. Las postulaciones de cada persona se ordenan por preferencia y se numeran (`orden` 1, 2, 3…).
@@ -1333,6 +1337,7 @@ stateDiagram-v2
 - [ ] En el QR, un postulante registrado (DEMRE o ESPECIAL) corrige nombres, apellidos, celular, teléfono o correo; lo que deja en blanco se mantiene, sus carreras registradas no cambian y la corrección queda auditada con actor PUBLICO.
 - [ ] Un archivo con otros nombres de columna, en otro orden o sin encabezados se puede cargar asociando sus columnas; con el archivo DEMRE, la sugerencia automática asocia todos los campos.
 - [ ] Sin una columna para cada campo obligatorio, o con una columna usada dos veces, la asociación no se acepta y no hay vista previa.
+- [ ] Un campo armado con varias columnas las une en orden con el separador elegido, omitiendo las vacías; un RUT de una sola columna sin DV se rechaza al asociar.
 - [ ] Al confirmar la asociación, la carga pendiente conserva solo las columnas asociadas.
 - [ ] Un CSV separado por `;` y uno separado por `,` se importan igual.
 - [ ] Un RUT con `K` y un RUT con ceros a la izquierda en Excel se leen correctamente.

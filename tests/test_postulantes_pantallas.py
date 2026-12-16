@@ -98,17 +98,19 @@ def test_carga_masiva_de_punta_a_punta(staff):
     columnas = respuesta.headers["Location"]
     html = texto(staff.get(columnas))
     assert "Asociar columnas" in html and "Columnas que no se cargan" in html and "ANA@gmail.com" in html
-    assert re.search(r'<option value="13" data-ejemplos="[^"]*"\s+selected>EMAIL', html)  # sugerida
+    assert re.search(r'<option value="13" data-muestra=\'[^\']*\'\s+selected>EMAIL', html)  # sugerida
     previa = columnas.removesuffix("/columnas")
     assert staff.get(previa).headers["Location"].endswith("/columnas")  # sin asociar no hay vista previa
-    formulario = {f"columna_{campo}": str(i) for i, campo in enumerate(
-        ("numero_documento", "dv", "apellido_1", "apellido_2", "nombres", "preferencia", "codigo", "tipo_postulacion",
-         "estado_de_la_postulacion", "puntaje_ponderado", "lugar_en_la_lista", "nro_de_telefono",
-         "numero_de_celular", "email"))}
+    assert "11111111-1 · 12345678-9" in html  # RUT combinado: número + «-» + DV
+    formulario = {"columna_rut": "0", "columna_rut_2": "1", "separador_rut": "-",
+                  "columna_apellidos": "2", "columna_apellidos_2": "3", "separador_apellidos": " ",
+                  **{f"columna_{campo}": str(i) for i, campo in enumerate(
+                      ("nombres", "preferencia", "codigo", "tipo_postulacion", "estado_de_la_postulacion",
+                       "puntaje_ponderado", "lugar_en_la_lista", "nro_de_telefono", "numero_de_celular", "email"), 4)}}
     respuesta = staff.post(columnas, data=formulario)
     assert respuesta.status_code == 302 and respuesta.headers["Location"] == previa
     html = texto(staff.get(previa))
-    assert "Columnas asociadas (14)" in html
+    assert "Columnas asociadas (12)" in html and "NUMERO_DOCUMENTO + &#34;-&#34; + DV" in html
     assert "1 postulantes nuevos" in html and "1 filas con errores" in html and "ANA MARÍA PAZ ROJAS" in html
     assert m.Postulante.select().count() == 0  # aún no se guarda nada
 
@@ -142,7 +144,7 @@ def test_asociacion_incompleta_vuelve_con_errores(staff):
     html = texto(respuesta)
     assert respuesta.status_code == 422 and "Revise los campos marcados" in html
     assert "ya está asociada a «Nombres»" in html and "Elija la columna del archivo" in html
-    assert re.search(r'<option value="0" data-ejemplos="[^"]*"\s+selected>Columna A', html)  # conserva lo elegido
+    assert re.search(r'<option value="0" data-muestra=\'[^\']*\'\s+selected>Columna A', html)  # conserva lo elegido
 
 
 def test_carga_ajena_no_se_ve(app, staff):

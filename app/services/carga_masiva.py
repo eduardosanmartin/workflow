@@ -40,36 +40,64 @@ from app.services.postulantes import normalizar_telefono
 from app.services.registro import eliminar_en_para_carga, puede_editar
 from app.services.rut import RutInvalido, normalizar
 
-# Columnas del archivo DEMRE que se conservan (encabezados sin distinguir mayúsculas)
+# Columnas del archivo DEMRE que se conservan (son las de la plantilla y la sugerencia por defecto)
 COLUMNAS = (
     "numero_documento", "dv", "apellido_1", "apellido_2", "nombres", "preferencia", "codigo",
     "tipo_postulacion", "estado_de_la_postulacion", "puntaje_ponderado", "lugar_en_la_lista",
     "nro_de_telefono", "numero_de_celular", "email",
 )
-OPCIONALES = ("apellido_2", "nro_de_telefono", "puntaje_ponderado", "lugar_en_la_lista")
-OBLIGATORIAS = tuple(c for c in COLUMNAS if c not in OPCIONALES)
 
-# Campos del sistema para la pantalla de asociación: etiqueta, ayuda y otros nombres de columna
-# con que se reconocen (además del nombre DEMRE), ya normalizados (minúsculas, sin tildes, «_»).
+
+class Opcional(tuple):
+    """Parte de una alternativa que se agrega si el archivo la trae (p. ej., el segundo apellido)."""
+
+
+class Campo:
+    """Campo del sistema en la asociación de columnas. `alternativas`: formas de armarlo con
+    columnas del archivo, en orden de preferencia; cada una es una lista de partes y cada parte,
+    los nombres de columna que la reconocen (normalizados; el primero es el nombre DEMRE)."""
+
+    def __init__(self, etiqueta, ayuda, obligatorio, separador, *alternativas):
+        self.etiqueta, self.ayuda, self.obligatorio, self.separador = etiqueta, ayuda, obligatorio, separador
+        self.alternativas = alternativas
+
+
+# Campos del sistema. Los valores de un campo armado con varias columnas se unen con su separador.
 CAMPOS = {
-    "numero_documento": ("Número de documento (RUT sin DV)", "Ej.: 12345678",
-                         ("n_documento", "nro_documento", "numero_rut", "rut_sin_dv", "run_sin_dv")),
-    "dv": ("Dígito verificador", "Ej.: 5 o K", ("digito_verificador", "dig_verificador", "dv_rut")),
-    "apellido_1": ("Primer apellido", "", ("apellido_paterno", "primer_apellido", "paterno", "apellido1")),
-    "apellido_2": ("Segundo apellido", "", ("apellido_materno", "segundo_apellido", "materno", "apellido2")),
-    "nombres": ("Nombres", "", ("nombre",)),
-    "preferencia": ("Preferencia", "Número de la preferencia en la postulación",
-                    ("pref", "n_preferencia", "orden_preferencia", "nro_preferencia")),
-    "codigo": ("Código de carrera", "Debe existir en el catálogo", ("codigo_carrera", "cod_carrera", "carrera_codigo")),
-    "tipo_postulacion": ("Tipo de postulación", "Ej.: REGULAR", ("tipo", "tipo_de_postulacion")),
-    "estado_de_la_postulacion": ("Estado de la postulación", "Código: 24 seleccionado/a, 25 lista de espera",
-                                 ("estado", "estado_postulacion")),
-    "puntaje_ponderado": ("Puntaje ponderado", "Ej.: 712,35", ("puntaje", "ponderado")),
-    "lugar_en_la_lista": ("Lugar en la lista", "", ("lugar", "lugar_lista", "posicion")),
-    "nro_de_telefono": ("Teléfono", "", ("telefono", "fono", "telefono_fijo", "numero_de_telefono")),
-    "numero_de_celular": ("Celular", "", ("celular", "movil", "telefono_movil", "nro_de_celular", "fono_movil")),
-    "email": ("Correo", "", ("correo", "mail", "correo_electronico", "e_mail", "correo_personal")),
+    "rut": Campo("RUT", "Con dígito verificador. Si el número y el DV vienen separados, combínelos con guion.",
+                 True, "-",
+                 [("rut", "run", "rut_completo", "rut_postulante", "rut_con_dv")],
+                 [("numero_documento", "n_documento", "nro_documento", "numero_rut", "rut_sin_dv", "run_sin_dv"),
+                  ("dv", "digito_verificador", "dig_verificador", "dv_rut")]),
+    "apellidos": Campo("Apellidos", "", True, " ",
+                       [("apellidos", "apellidos_postulante")],
+                       [("apellido_1", "apellido_paterno", "primer_apellido", "paterno", "apellido1"),
+                        Opcional(("apellido_2", "apellido_materno", "segundo_apellido", "materno", "apellido2"))]),
+    "nombres": Campo("Nombres", "", True, " ", [("nombres", "nombre", "nombres_postulante")],
+                     [("primer_nombre", "nombre_1", "nombre1"), Opcional(("segundo_nombre", "nombre_2", "nombre2"))]),
+    "preferencia": Campo("Preferencia", "Número de la preferencia en la postulación", True, "",
+                         [("preferencia", "pref", "n_preferencia", "orden_preferencia", "nro_preferencia")]),
+    "codigo": Campo("Código de carrera", "Debe existir en el catálogo", True, "",
+                    [("codigo", "codigo_carrera", "cod_carrera", "carrera_codigo")]),
+    "tipo_postulacion": Campo("Tipo de postulación", "Ej.: REGULAR", True, " ",
+                              [("tipo_postulacion", "tipo", "tipo_de_postulacion")]),
+    "estado_de_la_postulacion": Campo("Estado de la postulación", "Código: 24 seleccionado/a, 25 lista de espera",
+                                      True, "", [("estado_de_la_postulacion", "estado", "estado_postulacion")]),
+    "puntaje_ponderado": Campo("Puntaje ponderado", "Ej.: 712,35", False, "",
+                               [("puntaje_ponderado", "puntaje", "ponderado")]),
+    "lugar_en_la_lista": Campo("Lugar en la lista", "", False, "",
+                               [("lugar_en_la_lista", "lugar", "lugar_lista", "posicion")]),
+    "nro_de_telefono": Campo("Teléfono", "Si el código de área viene aparte, combínelo sin separador.", False, "",
+                             [("nro_de_telefono", "telefono", "fono", "telefono_fijo", "numero_de_telefono")]),
+    "numero_de_celular": Campo("Celular", "", True, "",
+                               [("numero_de_celular", "celular", "movil", "telefono_movil", "nro_de_celular",
+                                 "fono_movil")]),
+    "email": Campo("Correo", "", True, "",
+                   [("email", "correo", "mail", "correo_electronico", "e_mail", "correo_personal")]),
 }
+OBLIGATORIAS = tuple(campo for campo, c in CAMPOS.items() if c.obligatorio)
+SEPARADORES = {" ": "espacio", "-": "guion", "": "nada"}
+MAX_PARTES = 3
 _EJEMPLOS = 3
 ETIQUETAS = {
     "nombres": "Nombres", "apellidos": "Apellidos", "celular": "Celular", "telefono": "Teléfono",
@@ -167,40 +195,56 @@ def analizar_archivo(contenido: bytes, nombre_archivo: str, usuario, con_encabez
 
 
 # ── Asociación de columnas ──────────────────────────────────────────
+# Una asociación es {campo: {"columnas": [índices], "separador": texto}}: el valor del campo es la
+# unión de esas columnas, en ese orden y con ese separador, omitiendo las partes vacías.
 
 def _normalizar(texto: str) -> str:
     sin_tildes = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode()
     return re.sub(r"[^a-z0-9]+", "_", sin_tildes.lower()).strip("_")
 
 
+def _vacia() -> dict:
+    return {campo: {"columnas": [], "separador": c.separador} for campo, c in CAMPOS.items()}
+
+
 def sugerir(encabezados) -> dict:
-    """{campo: índice de columna o None}: primero los nombres DEMRE de todos los campos y después
-    los otros nombres, para que un sinónimo no le quite la columna a otro campo. Una columna se
-    sugiere para un solo campo."""
+    """Asociación sugerida por los nombres de las columnas. Primero se buscan los nombres DEMRE de
+    todos los campos y después los otros nombres, para que un sinónimo no le quite la columna a otro
+    campo. Una alternativa se sugiere si encuentra todas sus partes, salvo las opcionales (p. ej.
+    APELLIDO_1 sin APELLIDO_2). Una columna se sugiere para un solo campo."""
     normalizados = [_normalizar(e) for e in encabezados]
-    sugerencia, usadas = dict.fromkeys(CAMPOS), set()
+    sugerencia, usadas = _vacia(), set()
+
+    def buscar(nombres):
+        return next((i for i, n in enumerate(normalizados) if n in nombres and i not in usadas), None)
+
     for pasada in ("demre", "otros"):
-        for campo, (_etiqueta, _ayuda, otros) in CAMPOS.items():
-            if sugerencia[campo] is not None:
+        for campo, c in CAMPOS.items():
+            if sugerencia[campo]["columnas"]:
                 continue
-            for nombre in ((campo,) if pasada == "demre" else otros):
-                libres = [i for i, n in enumerate(normalizados) if n == nombre and i not in usadas]
-                if libres:
-                    sugerencia[campo] = libres[0]
-                    usadas.add(libres[0])
+            for alternativa in c.alternativas:
+                partes, completa = [], True
+                for nombres in alternativa:
+                    indice = buscar(nombres[:1] if pasada == "demre" else nombres)
+                    if indice is None:
+                        completa = completa and isinstance(nombres, Opcional)
+                        continue
+                    partes.append(indice)
+                    usadas.add(indice)
+                if partes and completa:
+                    sugerencia[campo]["columnas"] = partes
                     break
+                usadas.difference_update(partes)
     return sugerencia
 
 
-def _ejemplos(filas, indice) -> list:
-    vistos = []
-    for _numero, valores in filas:
-        valor = _texto(valores[indice])
-        if valor and valor not in vistos:
-            vistos.append(valor[:40])
-            if len(vistos) == _EJEMPLOS:
-                break
-    return vistos
+def combinar(valores, columnas, separador) -> str:
+    return separador.join(v for v in (_texto(valores[i]) for i in columnas) if v)
+
+
+def _muestra(filas) -> list:
+    """Las primeras filas con algún dato, para los ejemplos (las mismas filas en todas las columnas)."""
+    return [valores for _numero, valores in filas[:_EJEMPLOS]]
 
 
 def _pendiente_de_asociar(token, usuario) -> dict:
@@ -211,57 +255,108 @@ def _pendiente_de_asociar(token, usuario) -> dict:
 
 
 def asociacion(token, usuario, seleccion=None) -> dict:
-    """Datos de la pantalla de asociación: campos con la columna elegida (la sugerida, si no hay
-    `seleccion`) y, por cada columna del archivo, su nombre y unos ejemplos de valores."""
+    """Datos de la pantalla de asociación: por campo, sus columnas elegidas (las sugeridas si no
+    hay `seleccion`), su separador y el resultado con las primeras filas; por columna del archivo,
+    su nombre y sus valores en esas filas."""
     _exigir_permiso(usuario)
     pendiente = _pendiente_de_asociar(token, usuario)
     encabezados, filas = pendiente["encabezados"], pendiente["crudas"]
     elegidas = sugerir(encabezados) if seleccion is None else seleccion
+    muestra = _muestra(filas)
     columnas = [{"indice": i, "nombre": nombre, "letra": archivos.letra_columna(i),
-                 "ejemplos": _ejemplos(filas, i)} for i, nombre in enumerate(encabezados)]
-    campos = [{"clave": campo, "etiqueta": etiqueta, "ayuda": ayuda, "obligatorio": campo in OBLIGATORIAS,
-               "columna": elegidas.get(campo)} for campo, (etiqueta, ayuda, _otros) in CAMPOS.items()]
-    usadas = {c["columna"] for c in campos if c["columna"] is not None}
+                 "muestra": [_texto(valores[i])[:40] for valores in muestra]} for i, nombre in enumerate(encabezados)]
+    campos = []
+    for campo, c in CAMPOS.items():
+        eleccion = elegidas.get(campo) or {"columnas": [], "separador": c.separador}
+        resultado = [combinar(v, eleccion["columnas"], eleccion["separador"]) for v in muestra] \
+            if eleccion["columnas"] else []
+        campos.append({"clave": campo, "etiqueta": c.etiqueta, "ayuda": c.ayuda, "obligatorio": c.obligatorio,
+                       "columnas": eleccion["columnas"], "separador": eleccion["separador"],
+                       "resultado": [r for r in resultado if r]})
+    usadas = {i for c in campos for i in c["columnas"]}
     return {"token": token, "archivo": pendiente["archivo"], "total": len(filas), "campos": campos,
-            "columnas": columnas, "descartadas": [c for c in columnas if c["indice"] not in usadas]}
+            "columnas": columnas, "descartadas": [c for c in columnas if c["indice"] not in usadas],
+            "SEPARADORES": SEPARADORES, "MAX_PARTES": MAX_PARTES}
 
 
 def leer_seleccion(formulario, cantidad_columnas=None) -> dict:
-    """{campo: índice o None} desde el formulario (`columna_<campo>`); un valor que no es un índice
-    válido queda como None."""
+    """Asociación desde el formulario: `columna_<campo>`, `columna_<campo>_2` y `columna_<campo>_3`
+    (las vacías se ignoran) y `separador_<campo>`. Un índice inválido se ignora."""
     seleccion = {}
-    for campo in CAMPOS:
-        valor = str(formulario.get(f"columna_{campo}") or "").strip()
-        indice = int(valor) if valor.isdigit() else None
-        if indice is not None and cantidad_columnas is not None and indice >= cantidad_columnas:
-            indice = None
-        seleccion[campo] = indice
+    for campo, c in CAMPOS.items():
+        columnas = []
+        for n in range(1, MAX_PARTES + 1):
+            valor = str(formulario.get(f"columna_{campo}" if n == 1 else f"columna_{campo}_{n}") or "").strip()
+            if valor.isdigit() and (cantidad_columnas is None or int(valor) < cantidad_columnas):
+                columnas.append(int(valor))
+        separador = formulario.get(f"separador_{campo}")
+        seleccion[campo] = {"columnas": columnas,
+                            "separador": separador if separador in SEPARADORES else c.separador}
     return seleccion
 
 
-def _validar_seleccion(seleccion, encabezados) -> dict:
+def _validar_seleccion(seleccion, encabezados, filas) -> dict:
     errores, asignadas = {}, {}
-    for campo, indice in seleccion.items():
-        if indice is None:
-            if campo in OBLIGATORIAS:
+    for campo, eleccion in seleccion.items():
+        columnas = eleccion["columnas"]
+        if not columnas:
+            if CAMPOS[campo].obligatorio:
                 errores[campo] = "Elija la columna del archivo que corresponde a este campo"
             continue
-        if indice in asignadas:
-            errores[campo] = (f"La columna «{encabezados[indice]}» ya está asociada a "
-                              f"«{CAMPOS[asignadas[indice]][0]}»")
-        else:
+        if len(columnas) > MAX_PARTES:
+            errores[campo] = f"Un campo admite hasta {MAX_PARTES} columnas"
+            continue
+        for indice in columnas:
+            if indice in asignadas:
+                otro = asignadas[indice]
+                errores[campo] = (f"La columna «{encabezados[indice]}» se eligió dos veces" if otro == campo else
+                                  f"La columna «{encabezados[indice]}» ya está asociada a «{CAMPOS[otro].etiqueta}»")
+                break
             asignadas[indice] = campo
+    # Un RUT sin dígito verificador parece válido una de cada once veces. Si viene de una sola
+    # columna, sin guion y la mayoría no es válida, lo más probable es que falte combinar el número
+    # con el DV (los errores sueltos se informan por fila en la vista previa)
+    eleccion = seleccion.get("rut") or {"columnas": []}
+    if "rut" not in errores and len(eleccion["columnas"]) == 1:
+        ruts = [combinar(v, eleccion["columnas"], eleccion["separador"]) for _n, v in filas]
+        ruts = [r for r in ruts if r]
+        invalidos = sum(1 for r in ruts if not _rut_valido(r))
+        sin_guion = sum(1 for r in ruts if "-" not in r)
+        if ruts and invalidos * 2 > len(ruts) and sin_guion * 2 > len(ruts):
+            errores["rut"] = (f"{invalidos} de {len(ruts)} RUT no son válidos. ¿Falta combinar el número con el "
+                              "dígito verificador?")
     return errores
+
+
+def _rut_valido(texto) -> bool:
+    try:
+        normalizar(texto)
+        return True
+    except RutInvalido:
+        return False
 
 
 def _traducir(filas, seleccion) -> list:
     """Filas con los campos del sistema: solo las columnas asociadas; el resto se descarta."""
-    return [[numero, {campo: (valores[indice] if indice is not None else "") for campo, indice in seleccion.items()}]
+    return [[numero, {campo: combinar(valores, e["columnas"], e["separador"]) for campo, e in seleccion.items()}]
             for numero, valores in filas]
 
 
 def _describir(seleccion, encabezados) -> dict:
-    return {campo: encabezados[indice] for campo, indice in seleccion.items() if indice is not None}
+    """{campo: «COLUMNA» o «COLUMNA_1 + "-" + COLUMNA_2»}, para la vista previa y la auditoría."""
+    descripcion = {}
+    for campo, e in seleccion.items():
+        if e["columnas"]:
+            union = f' + "{e["separador"]}" + ' if e["separador"] else " + "
+            descripcion[campo] = union.join(encabezados[i] for i in e["columnas"])
+    return descripcion
+
+
+def _completar(seleccion) -> dict:
+    vacia = _vacia()
+    return {campo: {"columnas": list((seleccion.get(campo) or {}).get("columnas") or []),
+                    "separador": (seleccion.get(campo) or {}).get("separador", vacia[campo]["separador"])}
+            for campo in CAMPOS}
 
 
 def asociar(token, seleccion: dict, usuario):
@@ -270,10 +365,11 @@ def asociar(token, seleccion: dict, usuario):
     _exigir_permiso(usuario)
     pendiente = _pendiente_de_asociar(token, usuario)
     encabezados = pendiente["encabezados"]
-    seleccion = {campo: seleccion.get(campo) for campo in CAMPOS}
-    if any(i is not None and not (0 <= i < len(encabezados)) for i in seleccion.values()):
-        raise wf.ReglaVioladaError("Columna inexistente en el archivo", 400)
-    errores = _validar_seleccion(seleccion, encabezados)
+    seleccion = _completar(seleccion)
+    if any(not (0 <= i < len(encabezados)) for e in seleccion.values() for i in e["columnas"]) \
+            or any(e["separador"] not in SEPARADORES for e in seleccion.values()):
+        raise wf.ReglaVioladaError("Columna o separador inexistente", 400)
+    errores = _validar_seleccion(seleccion, encabezados, pendiente["crudas"])
     if errores:
         raise AsociacionInvalidaError(errores)
     _guardar(token, {"usuario_id": usuario.id, "archivo": pendiente["archivo"], "creado": pendiente["creado"],
@@ -303,12 +399,12 @@ def _leer_fila(fila, activas) -> tuple:
     motivos = []
     rut = None
     try:
-        rut = normalizar(f"{_texto(fila.get('numero_documento'))}-{_texto(fila.get('dv'))}")
+        rut = normalizar(_texto(fila.get("rut")))
     except RutInvalido as error:
         motivos.append(str(error))
 
     nombres = _texto(fila.get("nombres"))
-    apellidos = " ".join(p for p in (_texto(fila.get("apellido_1")), _texto(fila.get("apellido_2"))) if p)
+    apellidos = _texto(fila.get("apellidos"))
     for valor, etiqueta in ((nombres, "Los nombres"), (apellidos, "Los apellidos")):
         if not valor:
             motivos.append(f"{etiqueta} son obligatorios")
@@ -421,7 +517,7 @@ def _agrupar(filas, activas) -> tuple:
         except ValueError as error:
             rut, motivo = error.args
             if rut is None:
-                errores.append({"fila": numero, "rut": f"{_texto(fila.get('numero_documento'))}-{_texto(fila.get('dv'))}",
+                errores.append({"fila": numero, "rut": _texto(fila.get("rut")),
                                 "motivo": motivo})
                 continue
             personas.setdefault(rut, {"filas": [], "errores": {}})["errores"][numero] = motivo
@@ -562,7 +658,7 @@ def importar_contenido(contenido: bytes, nombre_archivo: str, usuario):
     _exigir_permiso(usuario)
     encabezados, filas = archivos.leer_crudo(contenido, nombre_archivo)
     seleccion = sugerir(encabezados)
-    errores = _validar_seleccion(seleccion, encabezados)
+    errores = _validar_seleccion(seleccion, encabezados, filas)
     if errores:
         raise AsociacionInvalidaError(errores)
     with db.atomic():
