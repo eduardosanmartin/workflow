@@ -47,11 +47,11 @@
       <bpmn:outgoing>F_G_Reg_T_Revisar</bpmn:outgoing>
       <bpmn:outgoing>F_G_Reg_T_Nuevo</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:userTask id="T_Revisar" name="Revisar y corregir sus datos (excepto el RUT)">
+    <bpmn:userTask id="T_Revisar" name="Revisar y corregir sus datos (no el RUT ni carreras DEMRE)">
       <bpmn:incoming>F_G_Reg_T_Revisar</bpmn:incoming>
       <bpmn:outgoing>F_T_Revisar_M_Datos</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:userTask id="T_Nuevo" name="Completar los datos del postulante">
+    <bpmn:userTask id="T_Nuevo" name="Completar los datos (matrícula especial)">
       <bpmn:incoming>F_G_Reg_T_Nuevo</bpmn:incoming>
       <bpmn:outgoing>F_T_Nuevo_M_Datos</bpmn:outgoing>
     </bpmn:userTask>

@@ -1,8 +1,8 @@
-%% Configuración, carga de datos e inicio de proceso (SPEC §5.1 a §5.3)
+%% Configuración, carga de datos e inicio de proceso (SPEC v0.14, §5.1 a §5.3, RF-06 a RF-10, RF-25)
 flowchart TD
     %% ── 1. Configuración ──
     subgraph CONF["1 · Configuración — Administrador"]
-        A1["Cargar catálogo de carreras"] --> A2["Crear proceso en BORRADOR<br/>(el sistema crea Recepción y Admisión)"]
+        A1["Importar catálogo de carreras<br/>(asociación de columnas)"] --> A2["Crear proceso en BORRADOR<br/>(el sistema crea Recepción y Admisión)"]
         A2 --> A3["Definir fases de consulta<br/>(ej.: Becas, Beneficios, Finanzas)<br/>y si se ofrecen en el QR"]
         A3 --> A3b["Definir flujos alternativos<br/>(secuencia fija; la última fase<br/>es la fase final manual)"]
         A3b --> A4["Asignar responsables<br/>a cada fase"]
@@ -13,8 +13,8 @@ flowchart TD
 
     %% ── 2. Carga de datos ──
     subgraph CARGA["2 · Carga de datos — NO inicia el proceso"]
-        B1["Carga masiva CSV/Excel<br/>Admin · Gestor"] --> B3[("Postulante registrado<br/>SIN expediente")]
-        B2["Carga manual<br/>Admin · Gestor ·<br/>Usuario de fase con permiso"] --> B3
+        B1["Carga DEMRE CSV/Excel<br/>asociar columnas → vista previa<br/>Admin · Gestor<br/>(postulantes DEMRE)"] --> B3[("Postulante registrado<br/>SIN expediente")]
+        B2["Carga manual<br/>Admin · Gestor ·<br/>Usuario de fase con permiso<br/>(matrícula ESPECIAL)"] --> B3
     end
 
     A6 --> P0
@@ -31,17 +31,17 @@ flowchart TD
         Q1 --> Q2{"¿Ya tiene<br/>expediente?"}
         Q2 -- Sí --> Q3["Reenvía el enlace a su<br/>correo registrado<br/>(no se muestra en pantalla)"]
         Q2 -- No --> Q4{"¿RUT existe?"}
-        Q4 -- Sí --> Q5["Muestra datos enmascarados<br/>(configurable) y completa<br/>solo los pendientes"]
-        Q4 -- No --> Q6["Completa el<br/>formulario completo"]
-        Q5 --> Q7["Marca sus dudas<br/>= ruta propuesta"]
+        Q4 -- Sí --> Q5["Muestra datos enmascarados<br/>(configurable); completa pendientes<br/>y puede corregir nombres, apellidos,<br/>teléfonos y correo (no carreras)"]
+        Q4 -- No --> Q6["Completa el formulario<br/>(matrícula ESPECIAL,<br/>hasta 3 carreras)"]
+        Q5 --> Q7["Marca sus dudas = ruta propuesta<br/>(solo si el proceso las pregunta)"]
         Q6 --> Q7
 
         C0 -- "Staff" --> S1["Responsable de Recepción<br/>ingresa el RUT"]
         S1 --> S2{"¿Ya tiene<br/>expediente?"}
         S2 -- Sí --> S3["Muestra el expediente<br/>y permite reenviar el enlace"]
         S2 -- No --> S4{"¿RUT existe?"}
-        S4 -- Sí --> S5["Muestra datos completos;<br/>completa pendientes y<br/>corrige (excepto RUT)"]
-        S4 -- No --> S6["Ingresa todos<br/>los datos"]
+        S4 -- Sí --> S5["Muestra datos completos;<br/>completa pendientes y corrige<br/>(excepto RUT y carreras DEMRE)"]
+        S4 -- No --> S6["Ingresa todos los datos<br/>(matrícula ESPECIAL)"]
         S5 --> S7["¿Tiene dudas? Define la ruta:<br/>directa, con consultas<br/>o flujo alternativo"]
         S6 --> S7
 

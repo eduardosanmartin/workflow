@@ -1,7 +1,7 @@
 {
   "portada": {
     "titulo": "Sistema WorkFlow Matrícula",
-    "subtitulo": "Diagramas BPMN de la operación del sistema · UNACH · SPEC v0.12",
+    "subtitulo": "Diagramas BPMN de la operación del sistema · UNACH · SPEC v0.14",
     "nota": "Diagramas descriptivos en notación BPMN 2.0. Los carriles indican quién realiza cada paso (postulante, responsables de fase, Gestor o Administrador, y el sistema). Las actividades con borde grueso son llamadas a otro diagrama: «Atención en una fase» (4) y «Flujo alternativo» (5). Cada diagrama va seguido de una hoja con su narración. Los archivos .bpmn editables se abren en Camunda Modeler."
   },
   "diagramas": [
@@ -32,7 +32,7 @@
     {
       "archivo": "02-inicio-por-qr",
       "titulo": "Inicio por QR",
-      "subtitulo": "Vía habitual: proceso activo, CAPTCHA, RUT existente o nuevo, datos enmascarados y reenvío del enlace.",
+      "subtitulo": "Vía habitual: proceso activo, CAPTCHA, RUT registrado o nuevo, datos enmascarados, corrección de datos y reenvío del enlace.",
       "proposito": "Describe cómo el propio postulante inicia su proceso desde el celular, escaneando el QR «Inicia aquí». Es la vía habitual: todos los postulantes con teléfono inician así y quedan en espera directo en Admisión.",
       "participantes": ["Postulante (formulario público)", "Sistema"],
       "pasos": [
@@ -41,13 +41,13 @@
         "El postulante ingresa su RUT y resuelve el CAPTCHA.",
         "El sistema valida el CAPTCHA y el dígito verificador del RUT. Si alguno no es válido, el postulante lo corrige y vuelve a intentar.",
         "Si el RUT **ya tiene un expediente** en el proceso activo, no se crea otro: el sistema reenvía el enlace de seguimiento al correo registrado, con un máximo de 3 reenvíos por hora.",
-        "Si el RUT **ya está registrado**, por ejemplo porque se cargó antes en una carga masiva, el sistema muestra sus datos enmascarados y pide solo los que faltan. Si es un RUT nuevo, muestra el formulario completo.",
-        "El postulante completa sus datos. Si el proceso pregunta las dudas al iniciar, también marca los temas en que tiene dudas, y con ellos se arma una ruta propuesta.",
+        "Si el RUT **ya está registrado** (por ejemplo, porque vino en el archivo DEMRE), el sistema muestra sus datos enmascarados y sus carreras, pide los datos que faltan y le ofrece corregir sus nombres, apellidos, celular, teléfono o correo. Si es un RUT **nuevo**, muestra el formulario completo: es una matrícula especial y elige hasta tres carreras.",
+        "El postulante completa sus datos y, si cambió alguno, escribe el nuevo: reemplaza al registrado de inmediato, y lo que deja en blanco se mantiene. Si el proceso pregunta las dudas al iniciar, también marca los temas en que tiene dudas, y con ellos se arma una ruta propuesta.",
         "El sistema crea el expediente, le asigna un número de atención y envía el correo con el enlace. En la forma habitual, sin preguntas de dudas, deja la atención de **Recepción** completada al instante y al postulante en espera directo en **«Admisión»**. Si el proceso pregunta las dudas, lo deja en espera en «Recepción», con Admisión y las consultas que marcó planificadas.",
         "El postulante ve en su celular su número y «Serás llamado desde: Admisión» (o «Recepción», si se preguntan las dudas), y espera a que lo llamen."
       ],
       "reglas": [
-        "Con la opción «enmascarar datos» activa (lo predeterminado), la página nunca muestra los datos completos. Por ejemplo, se ve «Ju*** Pé***» o «j***@gmail.com».",
+        "Con la opción «enmascarar datos» activa (lo predeterminado), la página nunca muestra los datos completos. Por ejemplo, se ve «Ju*** Pé***» o «j***@gmail.com».", "Las carreras registradas no se cambian por QR: un postulante DEMRE ve las carreras a las que postuló y nunca las cambia; uno de matrícula especial pide el cambio al staff. Cada corrección queda auditada con el valor anterior y el nuevo.",
         "Al iniciar, se bloquea el proceso activo: si llegan dos inicios simultáneos del mismo RUT, se crea un solo expediente.",
         "El CAPTCHA usa Cloudflare Turnstile. Mientras no se configuren sus claves, el formulario funciona sin CAPTCHA.",
         "El expediente queda registrado con origen público, para distinguirlo de los iniciados por el staff.",
@@ -65,7 +65,7 @@
         "Un staff lleva a Recepción al postulante que no tiene teléfono.",
         "El responsable ingresa su RUT.",
         "Si el postulante **ya tiene un expediente** en el proceso activo, el sistema lo muestra y el responsable puede reenviarle el enlace de seguimiento. No se crea otro expediente.",
-        "Si el RUT **ya está registrado**, el responsable revisa y corrige sus datos, salvo el RUT. Si es nuevo, completa los datos del postulante.",
+        "Si el RUT **ya está registrado**, el responsable revisa y corrige sus datos, salvo el RUT; las carreras de un postulante DEMRE se ven de solo lectura. Si es nuevo, completa los datos del postulante, que queda como matrícula especial, con hasta tres carreras.",
         "**Forma habitual:** el proceso no pregunta las dudas al iniciar. La ruta queda directa, Recepción → Admisión, y las dudas se revisan en Admisión.",
         "Si el proceso **sí pregunta las dudas al iniciar**, el responsable le pregunta «¿Tiene dudas?». Si no tiene, la ruta es directa a Admisión; si tiene, numera las fases de consulta en el orden en que debe recorrerlas, con Admisión siempre al final.",
         "Si su caso **no puede terminar en Admisión**, el responsable elige el flujo alternativo que corresponde y su fase de entrada.",
@@ -136,7 +136,7 @@
       "pasos": [
         "Al comenzar un nuevo período de matrícula, el Administrador crea el proceso, que queda en estado borrador con sus fases de sistema, **Recepción** y **Admisión**, y agrega sus fases de consulta y sus flujos alternativos.",
         "El Administrador crea los usuarios y asigna los responsables de cada fase.",
-        "El Gestor o el Administrador carga a los postulantes, de forma masiva o manual, y el catálogo de carreras.",
+        "El Administrador importa el catálogo de carreras. El Gestor o el Administrador carga el archivo DEMRE de postulaciones, asociando sus columnas con los campos del sistema (o aplicando un perfil guardado) y revisando la vista previa; los postulantes fuera del archivo se registran a mano como matrícula especial.",
         "El Administrador activa el proceso. El sistema valida la configuración y, si encuentra algún problema, hay que corregirlo antes de volver a intentar.",
         "Con el proceso activo, cada postulante hace su recorrido: inicio por QR o por staff, Recepción, Admisión y, si corresponde, consultas o flujo alternativo, como se muestra en el diagrama 1.",
         "Mientras tanto, el Gestor y el Administrador siguen la operación con el dashboard, los reportes y la auditoría.",
@@ -147,7 +147,7 @@
       "reglas": [
         "Si llega la fecha de eliminación y el proceso sigue activo, no se elimina nada y el Administrador recibe una alerta.",
         "Solo puede haber un proceso activo a la vez.",
-        "Se conservan la configuración del proceso, los usuarios del staff, el catálogo de carreras y los totales agregados: terminados y pendientes, por carrera y por fase. Así quedan estadísticas sin datos personales."
+        "Se conservan la configuración del proceso, los usuarios del staff, el catálogo de carreras y los totales agregados: terminados y pendientes, por carrera y por fase. Así quedan estadísticas sin datos personales.", "La carga solo conserva las columnas asociadas del archivo; las demás se descartan al confirmar la asociación."
       ]
     }
   ]

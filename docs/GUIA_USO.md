@@ -17,11 +17,18 @@ rol y los pasos típicos de un día de matrícula.
   muestran como tarjetas, sin desplazarse hacia el lado.
 - **Número de atención:** cada postulante recibe uno al iniciar (ej.: `M-0042`). Es la forma
   de llamarlo en la fila; aparece en la bandeja, en la ficha, en su celular y en su correo.
+- **Tipo de postulante:** **DEMRE** (globo verde «DEM»), si viene en el archivo de admisión con
+  sus postulaciones, o **matrícula especial** (globo azul «ESP»), si se registró a mano con hasta
+  tres carreras. Las carreras de un postulante DEMRE son las de su postulación y nadie las cambia
+  en este sistema.
 
 ### Cómo avanza un postulante
 
 1. **Inicio:** todos escanean el QR «Inicia aquí» con su teléfono y quedan en espera
-   **directo en Admisión**. Si el postulante no tiene teléfono, un staff lo lleva a Recepción,
+   **directo en Admisión**. Si ya estaba registrado (por ejemplo, viene en el archivo DEMRE), ve
+   sus datos enmascarados y puede corregir sus nombres, apellidos, teléfonos y correo; sus
+   carreras no cambian. Si no estaba registrado, queda como matrícula especial y elige hasta tres
+   carreras. Si el postulante no tiene teléfono, un staff lo lleva a Recepción,
    donde un responsable inicia el proceso por él y le entrega su número. Recibe su número de
    atención y un enlace de seguimiento por correo.
 2. **Recepción:** inicia el proceso de quienes no tienen teléfono, los orienta y los deriva
@@ -55,7 +62,8 @@ directo en Admisión. Si alguno se le acerca, indíquele que espere el llamado d
 **Iniciar el proceso de un postulante** (menú **Iniciar proceso**):
 1. Ingrese el RUT.
 2. Si ya está registrado, revise sus datos y corrija lo necesario. El RUT no se puede
-   cambiar. Si es nuevo, complete el formulario.
+   cambiar, ni las carreras de un postulante DEMRE (se muestran de solo lectura). Si es nuevo,
+   complete el formulario: queda como matrícula especial, con hasta tres carreras.
 3. **Confirmar.** Entréguele su número de atención: será llamado desde Admisión.
 
 Si el proceso está configurado para preguntar las dudas al iniciar, también responde
@@ -80,6 +88,11 @@ fase a otra o ver «Todas».
 - **En espera:** por orden de llegada, con el tiempo que lleva esperando cada uno.
 - **En atención:** los que está atendiendo usted u otro responsable.
 - **Próximos:** los que vienen a su fase después de la actual.
+
+La columna **Tipo** muestra el globo **DEM** (verde) o **ESP** (azul). En *En espera* y *En
+atención*, el ícono **ⓘ** junto al nombre abre la ventana **Postulaciones**: las carreras a las
+que postuló, en orden de preferencia; para un DEMRE, también el tipo, el estado, el puntaje y el
+lugar en la lista.
 
 **Su módulo:** al comienzo de la jornada, escriba en **Mi módulo** (arriba en la bandeja) el
 número del puesto donde atiende y presione **Guardar**. Si cambia de puesto, actualícelo.
@@ -151,7 +164,7 @@ Admisión se vuelve a planificar después de esa fase.
 ## Todos los roles: buscar un postulante
 
 En el menú, **Buscar postulante** por RUT. La ficha muestra:
-- Sus datos y carreras de interés.
+- Sus datos, su modalidad (DEMRE o matrícula especial) y sus carreras, en orden de preferencia.
 - Su recorrido: fases completadas, la actual y las siguientes, con tiempos y responsables.
 - El historial de derivaciones y los correos enviados.
 - **Reenviar enlace:** si no le llegó el correo (máximo 3 reenvíos por hora).
@@ -167,8 +180,16 @@ Puede hacer todo lo anterior en cualquier fase, y además:
   por error).
 - **Editar datos** de un postulante desde su ficha (no el RUT), o desactivarlo si se registró
   con un RUT equivocado.
-- **Carga masiva** de postulantes desde Excel o CSV: descargue la plantilla, súbala, revise la
-  vista previa y elija qué hacer con los ya registrados.
+- **Carga masiva** del archivo DEMRE de postulaciones (Excel o CSV, una fila por postulación):
+  1. Súbalo (marque *«La primera fila no tiene encabezados»* si corresponde).
+  2. En **Asociar columnas**, revise qué columna del archivo corresponde a cada campo. El sistema
+     la sugiere por el nombre, muestra en azul un ejemplo de cómo debe verse cada dato y los
+     valores de las primeras filas. Un campo puede **combinar** hasta 3 columnas (por ejemplo,
+     `NUMERO_DOCUMENTO` + guion + `DV` para el RUT). Puede **guardar la asociación como perfil**
+     para que se aplique sola en las próximas cargas.
+  3. Revise la **vista previa** (nuevos, existentes y con errores) y confirme. Los ya registrados
+     se sobrescriben con los datos del archivo y quedan como DEMRE. Solo se guardan las columnas
+     asociadas.
 - **Reportes:** estado de los postulantes, en espera en tiempo real, tiempos por fase y
   responsable, abandonos, rutas, flujos alternativos, carreras, inicios, productividad,
   cargados sin iniciar y correos fallidos. Todos se descargan en Excel o CSV.
@@ -187,7 +208,10 @@ Puede hacer todo lo del Gestor, y además configura el sistema:
   - Al cerrarlo, quienes no terminaron su proceso pasan a «Proceso pendiente».
 - **Usuarios:** crear cuentas (con contraseña temporal), asignar rol y fases, dar el permiso de
   carga manual, desactivar y restablecer contraseñas.
-- **Carreras:** el catálogo que se usa en todas las vías de registro.
+- **Carreras:** el catálogo que se usa en todas las vías de registro. **Importar catálogo** usa
+  la misma pantalla de asociación de columnas, con sus propios perfiles. El archivo DEMRE de
+  carreras viene sin encabezados: marque *«La primera fila no tiene encabezados»* y asocie
+  Columna A → Código y Columna B → Nombre.
 - **Póster del QR:** en **Procesos**, para imprimir el cartel «Inicia aquí».
 - **Ajustes:** elegir si la bandeja muestra las acciones de cada postulante como íconos
   pequeños (filas más compactas; el nombre aparece al pasar el mouse) o como botones con texto.
@@ -202,7 +226,8 @@ inicio para exportar los reportes necesarios.
 ## Ambiente de prueba (piloto y capacitación)
 
 En un servidor de prueba, el comando siguiente arma un proceso «Matrícula DEMO» con usuarios
-de prueba y 30 postulantes ficticios en distintos estados:
+de prueba y 30 postulantes ficticios en distintos estados (20 cargados desde un archivo DEMRE
+sintético y 10 de matrícula especial). Requiere el catálogo de carreras ya importado:
 
 ```bash
 flask --app app:create_app datos-demo
@@ -213,5 +238,7 @@ flask --app app:create_app datos-demo
 - Los postulantes usan correos `@example.com`: ningún correo llega a una persona real.
 - Se niega a correr si ya hay un proceso activo o expedientes, para no mezclarse con datos
   reales.
+- Si los usuarios de prueba quedaron de una demostración anterior, los reactiva con contraseñas
+  temporales nuevas.
 - Para borrarlo al terminar: `flask --app app:create_app datos-demo --eliminar` (los usuarios de
   prueba quedan desactivados).
