@@ -146,6 +146,13 @@ def _entero(valor):
     return int(valor) if valor.isdigit() else None
 
 
+def _pantalla_columnas(token, datos, **extra):
+    rutas = {"carga": url_for("postulantes.carga"), "asociar": url_for("postulantes.columnas_post", token=token),
+             "columnas": url_for("postulantes.columnas", token=token), "perfiles": url_for("postulantes.perfiles")}
+    return render_template("asociacion/columnas.html", rutas=rutas, seccion="Carga masiva",
+                           boton="Continuar a la vista previa", **datos, **extra)
+
+
 @bp.get("/carga/<token>/columnas")
 def columnas(token):
     _exigir(registro.puede_editar(g.usuario))
@@ -153,8 +160,8 @@ def columnas(token):
         datos = cm.asociacion(token, g.usuario, perfil_id=_entero(request.args.get("perfil")))
     except wf.ReglaVioladaError as error:
         return _error_carga(error)
-    return render_template("postulantes/columnas.html", errores={}, guardar=False,
-                           nombre_perfil=datos["perfil"].nombre if datos["perfil"] else "", **datos)
+    return _pantalla_columnas(token, datos, errores={}, guardar=False,
+                              nombre_perfil=datos["perfil"].nombre if datos["perfil"] else "")
 
 
 @bp.post("/carga/<token>/columnas")
@@ -169,8 +176,8 @@ def columnas_post(token):
         cm.asociar(token, seleccion, g.usuario, guardar_como=nombre_perfil if guardar else None, perfil_id=perfil_id)
     except cm.AsociacionInvalidaError as error:
         datos = cm.asociacion(token, g.usuario, seleccion, perfil_id=perfil_id)
-        return render_template("postulantes/columnas.html", errores=error.errores, guardar=guardar,
-                               nombre_perfil=nombre_perfil, **datos), 422
+        return _pantalla_columnas(token, datos, errores=error.errores, guardar=guardar,
+                                  nombre_perfil=nombre_perfil), 422
     except wf.ReglaVioladaError as error:
         return _error_carga(error)
     if guardar:
@@ -181,9 +188,10 @@ def columnas_post(token):
 @bp.get("/carga/perfiles")
 def perfiles():
     _exigir(registro.puede_editar(g.usuario))
-    lista = [(p, tiempo.fecha_hora_local(p.usado_en) if p.usado_en else "—")
-             for p in perfiles_carga.listar("POSTULACIONES")]
-    return render_template("postulantes/perfiles.html", perfiles=lista, CAMPOS=cm.CAMPOS)
+    lista = [(p, tiempo.fecha_hora_local(p.usado_en) if p.usado_en else "—",
+              url_for("postulantes.eliminar_perfil", perfil_id=p.id)) for p in perfiles_carga.listar("POSTULACIONES")]
+    return render_template("asociacion/perfiles.html", perfiles=lista, CAMPOS=cm.CAMPOS,
+                           volver=url_for("postulantes.carga"), seccion="Carga masiva")
 
 
 @bp.post("/carga/perfiles/<int:perfil_id>/eliminar")

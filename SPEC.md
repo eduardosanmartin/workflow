@@ -6,6 +6,7 @@
 > - Después de subir el archivo, una pantalla permite **asociar las columnas del archivo con los campos del sistema**, con una sugerencia automática por nombre y valores de ejemplo. Así se aceptan archivos con otros nombres de columna, en otro orden o sin encabezados. Las columnas no asociadas se descartan al confirmar la asociación (RF-08).
 > - Un campo puede **combinar hasta 3 columnas** con espacio, guion o nada. El RUT y los apellidos pasan a ser un solo campo cada uno (con DEMRE: `NUMERO_DOCUMENTO` + `DV` y `APELLIDO_1` + `APELLIDO_2`).
 > - Las asociaciones se pueden **guardar como perfiles** con nombre, que se aplican solos cuando el archivo trae todas sus columnas (tabla `perfil_carga`, migración 008).
+> - La **importación del catálogo de carreras** usa la misma asociación de columnas y sus propios perfiles. Así se importa el archivo DEMRE de carreras, que no trae encabezados (RF-25).
 >
 > **Cambios v0.13 (postulaciones DEMRE y matrícula especial):**
 > - Las carreras de interés son las **carreras a las que postuló**, en la tabla `postulacion`, que reemplaza a `postulante_carrera` (§8, migraciones 006 y 007). La "primera preferencia" de reportes y filtros es la de `orden` 1.
@@ -685,7 +686,8 @@ Quién la consulta:
 **RF-25 — Catálogo de carreras.** El Administrador mantiene el catálogo de carreras que se usa en todas las vías de registro.
 - Atributos: `código` (único, ej.: `ENF`), `nombre` (ej.: "Enfermería") y `activo`.
 - Las carreras usadas por algún postulante no se eliminan, solo se desactivan. Una carrera inactiva no aparece en las listas desplegables y se rechaza en la carga masiva, pero se sigue mostrando en los postulantes que ya la tienen.
-- El catálogo se puede cargar inicialmente desde un CSV o Excel con las columnas `codigo_carrera` y `nombre_carrera`.
+- El catálogo se puede importar desde un CSV o Excel con el código y el nombre de cada carrera. Después de subir el archivo (con o sin fila de encabezados) se pasa por la **misma pantalla de asociación de columnas** de la carga masiva (RF-08): sugerencia por nombre (`codigo_carrera`, `codigo`, `cod_demre`… para el código; `nombre_carrera`, `nombre`, `carrera`… para el nombre), ejemplos, combinación de columnas y **perfiles guardados** propios del catálogo (tipo `CARRERAS`, separados de los de postulaciones). Al confirmar la asociación se importa de inmediato: crea las carreras nuevas y actualiza el nombre de las existentes, sin desactivar ni eliminar ninguna. El resumen informa las filas con error, y la auditoría `IMPORTAR_CARRERAS` registra la asociación y el perfil usados. El archivo oficial de carreras DEMRE, que viene sin encabezados, se importa con la asociación *Columna A → Código* y *Columna B → Nombre*, que se puede guardar como perfil.
+- *Carreras › Perfiles de asociación* lista y elimina los perfiles del catálogo.
 - Los cambios en el catálogo quedan auditados.
 
 ### 5.11 Conservación y eliminación de datos
@@ -813,7 +815,8 @@ Se reutiliza el stack y las convenciones del proyecto `firmaDocs`. Como su repos
 - `postulantes.py`: validación de datos (RF-06) y enmascaramiento, compartidos por la carga y el inicio.
 - `registro.py`: carga manual, edición y activación de postulantes (RF-07).
 - `archivos.py` y `carga_masiva.py`: lectura de CSV y Excel, asociación de columnas, vista previa e importación (RF-08, RF-25).
-- `perfiles_carga.py`: perfiles de asociación de columnas guardados, por tipo de carga (RF-08).
+- `asociacion.py`: asociación de columnas común a las cargas (sugerencia, combinación, validación y carga pendiente temporal), con los campos que define cada carga (RF-08, RF-25).
+- `perfiles_carga.py`: perfiles de asociación de columnas guardados, por tipo de carga (RF-08, RF-25).
 - `catalogo.py`: catálogo de carreras (RF-25).
 - `configuracion.py`: procesos, fases, flujos alternativos, responsables y usuarios (RF-01 a RF-05, RF-23, RF-29).
 - `autenticacion.py`: login con bloqueo, cambio de contraseña y super administrador (RF-22).

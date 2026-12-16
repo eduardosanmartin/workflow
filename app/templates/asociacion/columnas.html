@@ -16,7 +16,10 @@
   </select>
 {% endmacro %}
 {% block contenido %}
-<p class="miga"><a href="{{ url_for('postulantes.carga') }}">Carga masiva</a> › {{ archivo }}</p>
+{# Pantalla común de asociación de columnas (RF-08, RF-25). `rutas`: carga (volver/cancelar),
+   asociar (POST), columnas (GET, para elegir perfil) y perfiles; `seccion`: nombre de la carga;
+   `boton`: texto del botón final. #}
+<p class="miga"><a href="{{ rutas.carga }}">{{ seccion }}</a> › {{ archivo }}</p>
 <section class="tarjeta">
   <h1>Asociar columnas: {{ archivo }}</h1>
   <p>Indique qué columna de su archivo corresponde a cada campo del sistema. Si un dato viene repartido en varias
@@ -28,7 +31,7 @@
     Revise el resultado de las primeras filas.</p>
   {% endif %}
   {% if perfiles %}
-  <form method="get" action="{{ url_for('postulantes.columnas', token=token) }}" class="elegir-perfil">
+  <form method="get" action="{{ rutas.columnas }}" class="elegir-perfil">
     <label for="perfil">Partir de</label>
     <select id="perfil" name="perfil">
       {% for p in perfiles %}<option value="{{ p.id }}" {% if perfil and perfil.id == p.id %}selected{% endif %}>Perfil «{{ p.nombre }}»</option>{% endfor %}
@@ -38,7 +41,7 @@
   </form>
   {% endif %}
   {% if errores %}<p class="mensaje mensaje-error" role="alert">Revise los campos marcados.</p>{% endif %}
-  <form method="post" action="{{ url_for('postulantes.columnas_post', token=token) }}" id="form-asociacion">
+  <form method="post" action="{{ rutas.asociar }}" id="form-asociacion">
     {{ ui.csrf() }}
     {% if perfil %}<input type="hidden" name="perfil_id" value="{{ perfil.id }}">{% endif %}
     <div class="tabla-desplazable">
@@ -92,12 +95,12 @@
              {% if errores.get('nombre_perfil') %}aria-invalid="true" aria-describedby="error-nombre_perfil"{% endif %}>
       {% if errores.get('nombre_perfil') %}<small class="error-campo" id="error-nombre_perfil"><span aria-hidden="true">✖</span> {{ errores.nombre_perfil }}</small>{% endif %}
       <small>Se guardan los nombres de las columnas, no los datos. Si ya existe un perfil con ese nombre, se reemplaza.
-        <a href="{{ url_for('postulantes.perfiles') }}">Ver perfiles guardados</a></small>
+        <a href="{{ rutas.perfiles }}">Ver perfiles guardados</a></small>
     </fieldset>
 
     <div class="acciones">
-      <button type="submit" class="primario-corto">Continuar a la vista previa</button>
-      <a href="{{ url_for('postulantes.carga') }}">Cancelar y subir otro archivo</a>
+      <button type="submit" class="primario-corto">{{ boton }}</button>
+      <a href="{{ rutas.carga }}">Cancelar y subir otro archivo</a>
     </div>
   </form>
   <template id="nombres-columnas">{% for col in columnas %}<code data-indice="{{ col.indice }}">{{ col.nombre }}</code>{% endfor %}</template>

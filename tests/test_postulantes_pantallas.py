@@ -176,5 +176,10 @@ def test_importar_catalogo_desde_la_pantalla(staff):
     contenido = "codigo_carrera,nombre_carrera\nNUT,Nutrición\n,Sin código\n".encode()
     respuesta = staff.post("/admin/carreras/importar", data={"archivo": (io.BytesIO(contenido), "c.csv")},
                            content_type="multipart/form-data")
+    assert respuesta.status_code == 302 and respuesta.headers["Location"].endswith("/columnas")
+    columnas = respuesta.headers["Location"]
+    html = texto(staff.get(columnas))
+    assert "Asociar columnas" in html and "Importar catálogo" in html and "Nutrición" in html
+    respuesta = staff.post(columnas, data={"columna_codigo": "0", "columna_nombre": "1"})
     html = texto(respuesta)
     assert "1 nuevas" in html and "Fila 3" in html

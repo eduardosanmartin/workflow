@@ -2,7 +2,9 @@
 {% import "_macros.html" as ui with context %}
 {% block titulo %}Perfiles de asociación{% endblock %}
 {% block contenido %}
-<p class="miga"><a href="{{ url_for('postulantes.carga') }}">Carga masiva</a> › Perfiles de asociación</p>
+{# Lista común de perfiles de asociación. `perfiles`: [(perfil, último uso, url para eliminar)];
+   `volver`: url de la carga; `seccion`: nombre de la carga. #}
+<p class="miga"><a href="{{ volver }}">{{ seccion }}</a> › Perfiles de asociación</p>
 <section class="tarjeta">
   <h1>Perfiles de asociación</h1>
   <p class="nota">Un perfil recuerda qué columnas del archivo corresponden a cada campo. Se aplica solo cuando el archivo
@@ -12,7 +14,7 @@
   <table class="tabla-apilable">
     <thead><tr><th>Nombre</th><th>Columnas</th><th>Creado por</th><th>Último uso</th><th><span class="oculto">Acciones</span></th></tr></thead>
     <tbody>
-    {% for p, uso in perfiles %}
+    {% for p, uso, eliminar in perfiles %}
     <tr>
       <td data-etiqueta="Nombre" class="celda-principal">{{ p.nombre }}</td>
       <td data-etiqueta="Columnas">
@@ -28,7 +30,7 @@
       <td data-etiqueta="Creado por">{{ p.creado_por.nombre if p.creado_por else '—' }}</td>
       <td data-etiqueta="Último uso">{{ uso }}</td>
       <td class="acciones-fila">
-        {{ ui.boton_post(url_for('postulantes.eliminar_perfil', perfil_id=p.id), 'Eliminar', 'enlace-peligro',
+        {{ ui.boton_post(eliminar, 'Eliminar', 'enlace-peligro',
                          confirmar='¿Eliminar el perfil «' ~ p.nombre ~ '»?') }}
       </td>
     </tr>

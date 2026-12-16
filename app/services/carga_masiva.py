@@ -19,21 +19,19 @@ tras importar queda solo el detalle de errores.
 
 import csv
 import io
-import json
 import os
 import re
-import secrets
-import time
 from decimal import Decimal, InvalidOperation
 
 import openpyxl
 from openpyxl.utils import get_column_letter
-from flask import current_app
 from peewee import IntegrityError
 
 from app import models as m
 from app.db import db
-from app.services import archivos, auditoria, perfiles_carga
+from app.services import asociacion as asoc
+from app.services.asociacion import Campo, Opcional
+from app.services import auditoria
 from app.services import workflow as wf
 from app.services.postulantes import normalizar_telefono
 from app.services.registro import eliminar_en_para_carga, puede_editar
@@ -45,20 +43,6 @@ COLUMNAS = (
     "tipo_postulacion", "estado_de_la_postulacion", "puntaje_ponderado", "lugar_en_la_lista",
     "nro_de_telefono", "numero_de_celular", "email",
 )
-
-
-class Opcional(tuple):
-    """Parte de una alternativa que se agrega si el archivo la trae (p. ej., el segundo apellido)."""
-
-
-class Campo:
-    """Campo del sistema en la asociación de columnas. `alternativas`: formas de armarlo con
-    columnas del archivo, en orden de preferencia; cada una es una lista de partes y cada parte,
-    los nombres de columna que la reconocen (normalizados; el primero es el nombre DEMRE)."""
-
-    def __init__(self, etiqueta, ayuda, obligatorio, separador, *alternativas):
-        self.etiqueta, self.ayuda, self.obligatorio, self.separador = etiqueta, ayuda, obligatorio, separador
-        self.alternativas = alternativas
 
 
 # Campos del sistema. Los valores de un campo armado con varias columnas se unen con su separador.
@@ -95,17 +79,13 @@ CAMPOS = {
                    [("email", "correo", "mail", "correo_electronico", "e_mail", "correo_personal")]),
 }
 OBLIGATORIAS = tuple(campo for campo, c in CAMPOS.items() if c.obligatorio)
-SEPARADORES = {" ": "espacio", "-": "guion", "": "nada"}
-MAX_PARTES = 3
-_EJEMPLOS = 3
+SEPARADORES = asoc.SEPARADORES
 ETIQUETAS = {
     "nombres": "Nombres", "apellidos": "Apellidos", "celular": "Celular", "telefono": "Teléfono",
     "correo_personal": "Correo", "modalidad": "Modalidad", "postulaciones": "Postulaciones",
 }
 PERSONALES = ("nombres", "apellidos", "celular", "telefono", "correo_personal")
 
-_VIGENCIA = 60 * 60
-_TOKEN = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
 _LOTE = 1000
 _MAX_NOMBRE = 100
 _MAX_TIPO = 30
@@ -113,230 +93,13 @@ _CORREO = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _ENTERO = re.compile(r"^\d{1,9}$")
 
 
-class AsociacionPendienteError(wf.ReglaVioladaError):
-    """La carga aún no tiene sus columnas asociadas: hay que pasar por la pantalla de asociación."""
-
-    def __init__(self):
-        super().__init__("Primero asocie las columnas del archivo", 409)
-
-
-class AsociacionInvalidaError(wf.ReglaVioladaError):
-    def __init__(self, errores: dict):
-        super().__init__("Revise la asociación de columnas", 422)
-        self.errores = errores
+AsociacionPendienteError = asoc.AsociacionPendienteError
+AsociacionInvalidaError = asoc.AsociacionInvalidaError
 
 
 def _exigir_permiso(usuario):
     if not puede_editar(usuario):
         raise wf.ReglaVioladaError("Solo el Administrador y el Gestor usan la carga masiva", 403)
-
-
-# ── Carga pendiente (entre la vista previa y la confirmación) ───────
-
-def _carpeta() -> str:
-    carpeta = current_app.config.get("CARGAS_DIR") or os.path.join(current_app.instance_path, "cargas")
-    os.makedirs(carpeta, exist_ok=True)
-    return carpeta
-
-
-def _ruta(token) -> str:
-    return os.path.join(_carpeta(), f"{token}.json")
-
-
-def _purgar_vencidas():
-    limite = time.time() - _VIGENCIA
-    for nombre in os.listdir(_carpeta()):
-        ruta = os.path.join(_carpeta(), nombre)
-        if nombre.endswith(".json") and os.path.getmtime(ruta) < limite:
-            try:
-                os.remove(ruta)
-            except OSError:
-                pass
-
-
-def _guardar(token, datos):
-    ruta = _ruta(token)
-    temporal = f"{ruta}.tmp"
-    with open(temporal, "w", encoding="utf-8") as archivo:
-        json.dump(datos, archivo, ensure_ascii=False)
-    os.replace(temporal, ruta)
-
-
-def _leer(token, usuario) -> dict:
-    no_existe = wf.ReglaVioladaError("La carga no existe. Vuelva a subir el archivo.", 404)
-    if not token or not _TOKEN.match(token):
-        raise no_existe
-    try:
-        with open(_ruta(token), encoding="utf-8") as archivo:
-            datos = json.load(archivo)
-    except (OSError, ValueError):
-        raise no_existe from None
-    if datos.get("usuario_id") != usuario.id:
-        raise no_existe
-    if datos.get("creado", 0) < time.time() - _VIGENCIA:
-        raise wf.ReglaVioladaError("La vista previa venció. Vuelva a subir el archivo.", 409)
-    return datos
-
-
-# ── Análisis ────────────────────────────────────────────────────────
-
-def analizar_archivo(contenido: bytes, nombre_archivo: str, usuario, con_encabezados: bool = True) -> str:
-    """Lee el archivo y deja la carga pendiente de asociar sus columnas. Devuelve su token."""
-    _exigir_permiso(usuario)
-    encabezados, filas = archivos.leer_crudo(contenido, nombre_archivo, con_encabezados)
-    _purgar_vencidas()
-    token = secrets.token_urlsafe(24)
-    _guardar(token, {
-        "usuario_id": usuario.id, "archivo": os.path.basename(nombre_archivo)[:255], "creado": time.time(),
-        "encabezados": encabezados, "crudas": [[numero, valores] for numero, valores in filas],
-    })
-    return token
-
-
-# ── Asociación de columnas ──────────────────────────────────────────
-# Una asociación es {campo: {"columnas": [índices], "separador": texto}}: el valor del campo es la
-# unión de esas columnas, en ese orden y con ese separador, omitiendo las partes vacías.
-
-def _vacia() -> dict:
-    return {campo: {"columnas": [], "separador": c.separador} for campo, c in CAMPOS.items()}
-
-
-def sugerir(encabezados) -> dict:
-    """Asociación sugerida por los nombres de las columnas. Primero se buscan los nombres DEMRE de
-    todos los campos y después los otros nombres, para que un sinónimo no le quite la columna a otro
-    campo. Una alternativa se sugiere si encuentra todas sus partes, salvo las opcionales (p. ej.
-    APELLIDO_1 sin APELLIDO_2). Una columna se sugiere para un solo campo."""
-    normalizados = [archivos.normalizar_encabezado(e) for e in encabezados]
-    sugerencia, usadas = _vacia(), set()
-
-    def buscar(nombres):
-        return next((i for i, n in enumerate(normalizados) if n in nombres and i not in usadas), None)
-
-    for pasada in ("demre", "otros"):
-        for campo, c in CAMPOS.items():
-            if sugerencia[campo]["columnas"]:
-                continue
-            for alternativa in c.alternativas:
-                partes, completa = [], True
-                for nombres in alternativa:
-                    indice = buscar(nombres[:1] if pasada == "demre" else nombres)
-                    if indice is None:
-                        completa = completa and isinstance(nombres, Opcional)
-                        continue
-                    partes.append(indice)
-                    usadas.add(indice)
-                if partes and completa:
-                    sugerencia[campo]["columnas"] = partes
-                    break
-                usadas.difference_update(partes)
-    return sugerencia
-
-
-def combinar(valores, columnas, separador) -> str:
-    return separador.join(v for v in (_texto(valores[i]) for i in columnas) if v)
-
-
-def _muestra(filas) -> list:
-    """Las primeras filas con algún dato, para los ejemplos (las mismas filas en todas las columnas)."""
-    return [valores for _numero, valores in filas[:_EJEMPLOS]]
-
-
-def _pendiente_de_asociar(token, usuario) -> dict:
-    pendiente = _leer(token, usuario)
-    if "crudas" not in pendiente:
-        raise wf.ReglaVioladaError("Las columnas de esta carga ya se asociaron", 409)
-    return pendiente
-
-
-def _separadores() -> dict:
-    return {campo: c.separador for campo, c in CAMPOS.items()}
-
-
-def asociacion(token, usuario, seleccion=None, perfil_id=None) -> dict:
-    """Datos de la pantalla de asociación: por campo, sus columnas elegidas, su separador y el
-    resultado con las primeras filas; por columna del archivo, su nombre y sus valores en esas filas.
-
-    Sin `seleccion`, se parte del perfil `perfil_id` (si sirve para este archivo), o del perfil
-    guardado más recién usado que sirva, o de la sugerencia por nombres (`perfil_id=0`)."""
-    _exigir_permiso(usuario)
-    pendiente = _pendiente_de_asociar(token, usuario)
-    encabezados, filas = pendiente["encabezados"], pendiente["crudas"]
-    aplicables = perfiles_carga.aplicables("POSTULACIONES", encabezados, _separadores())
-    perfil = None
-    if seleccion is None:
-        candidatos = [(p, s) for p, s in aplicables if perfil_id in (None, p.id)]
-        if perfil_id != 0 and candidatos:
-            perfil, seleccion = candidatos[0]
-        else:
-            seleccion = sugerir(encabezados)
-    elif perfil_id:
-        perfil = next((p for p, _s in aplicables if p.id == perfil_id), None)
-    elegidas = seleccion
-    muestra = _muestra(filas)
-    columnas = [{"indice": i, "nombre": nombre, "letra": archivos.letra_columna(i),
-                 "muestra": [_texto(valores[i])[:40] for valores in muestra]} for i, nombre in enumerate(encabezados)]
-    campos = []
-    for campo, c in CAMPOS.items():
-        eleccion = elegidas.get(campo) or {"columnas": [], "separador": c.separador}
-        resultado = [combinar(v, eleccion["columnas"], eleccion["separador"]) for v in muestra] \
-            if eleccion["columnas"] else []
-        campos.append({"clave": campo, "etiqueta": c.etiqueta, "ayuda": c.ayuda, "obligatorio": c.obligatorio,
-                       "columnas": eleccion["columnas"], "separador": eleccion["separador"],
-                       "resultado": [r for r in resultado if r]})
-    usadas = {i for c in campos for i in c["columnas"]}
-    return {"token": token, "archivo": pendiente["archivo"], "total": len(filas), "campos": campos,
-            "columnas": columnas, "descartadas": [c for c in columnas if c["indice"] not in usadas],
-            "perfil": perfil, "perfiles": [p for p, _s in aplicables],
-            "SEPARADORES": SEPARADORES, "MAX_PARTES": MAX_PARTES}
-
-
-def leer_seleccion(formulario, cantidad_columnas=None) -> dict:
-    """Asociación desde el formulario: `columna_<campo>`, `columna_<campo>_2` y `columna_<campo>_3`
-    (las vacías se ignoran) y `separador_<campo>`. Un índice inválido se ignora."""
-    seleccion = {}
-    for campo, c in CAMPOS.items():
-        columnas = []
-        for n in range(1, MAX_PARTES + 1):
-            valor = str(formulario.get(f"columna_{campo}" if n == 1 else f"columna_{campo}_{n}") or "").strip()
-            if valor.isdigit() and (cantidad_columnas is None or int(valor) < cantidad_columnas):
-                columnas.append(int(valor))
-        separador = formulario.get(f"separador_{campo}")
-        seleccion[campo] = {"columnas": columnas,
-                            "separador": separador if separador in SEPARADORES else c.separador}
-    return seleccion
-
-
-def _validar_seleccion(seleccion, encabezados, filas) -> dict:
-    errores, asignadas = {}, {}
-    for campo, eleccion in seleccion.items():
-        columnas = eleccion["columnas"]
-        if not columnas:
-            if CAMPOS[campo].obligatorio:
-                errores[campo] = "Elija la columna del archivo que corresponde a este campo"
-            continue
-        if len(columnas) > MAX_PARTES:
-            errores[campo] = f"Un campo admite hasta {MAX_PARTES} columnas"
-            continue
-        for indice in columnas:
-            if indice in asignadas:
-                otro = asignadas[indice]
-                errores[campo] = (f"La columna «{encabezados[indice]}» se eligió dos veces" if otro == campo else
-                                  f"La columna «{encabezados[indice]}» ya está asociada a «{CAMPOS[otro].etiqueta}»")
-                break
-            asignadas[indice] = campo
-    # Un RUT sin dígito verificador parece válido una de cada once veces. Si viene de una sola
-    # columna, sin guion y la mayoría no es válida, lo más probable es que falte combinar el número
-    # con el DV (los errores sueltos se informan por fila en la vista previa)
-    eleccion = seleccion.get("rut") or {"columnas": []}
-    if "rut" not in errores and len(eleccion["columnas"]) == 1:
-        ruts = [combinar(v, eleccion["columnas"], eleccion["separador"]) for _n, v in filas]
-        ruts = [r for r in ruts if r]
-        invalidos = sum(1 for r in ruts if not _rut_valido(r))
-        sin_guion = sum(1 for r in ruts if "-" not in r)
-        if ruts and invalidos * 2 > len(ruts) and sin_guion * 2 > len(ruts):
-            errores["rut"] = (f"{invalidos} de {len(ruts)} RUT no son válidos. ¿Falta combinar el número con el "
-                              "dígito verificador?")
-    return errores
 
 
 def _rut_valido(texto) -> bool:
@@ -347,67 +110,66 @@ def _rut_valido(texto) -> bool:
         return False
 
 
-def _traducir(filas, seleccion) -> list:
-    """Filas con los campos del sistema: solo las columnas asociadas; el resto se descarta."""
-    return [[numero, {campo: combinar(valores, e["columnas"], e["separador"]) for campo, e in seleccion.items()}]
-            for numero, valores in filas]
+def _validar_rut(seleccion, _encabezados, filas) -> dict:
+    """Un RUT sin dígito verificador parece válido una de cada once veces. Si viene de una sola
+    columna, sin guion y la mayoría no es válida, lo más probable es que falte combinar el número
+    con el DV (los errores sueltos se informan por fila en la vista previa)."""
+    eleccion = seleccion.get("rut") or {"columnas": []}
+    if len(eleccion["columnas"]) != 1:
+        return {}
+    ruts = [r for r in (asoc.combinar(v, eleccion["columnas"], eleccion["separador"]) for _n, v in filas) if r]
+    invalidos = sum(1 for r in ruts if not _rut_valido(r))
+    sin_guion = sum(1 for r in ruts if "-" not in r)
+    if ruts and invalidos * 2 > len(ruts) and sin_guion * 2 > len(ruts):
+        return {"rut": f"{invalidos} de {len(ruts)} RUT no son válidos. ¿Falta combinar el número con el "
+                       "dígito verificador?"}
+    return {}
 
 
-def _describir(seleccion, encabezados) -> dict:
-    """{campo: «COLUMNA» o «COLUMNA_1 + "-" + COLUMNA_2»}, para la vista previa y la auditoría."""
-    descripcion = {}
-    for campo, e in seleccion.items():
-        if e["columnas"]:
-            union = f' + "{e["separador"]}" + ' if e["separador"] else " + "
-            descripcion[campo] = union.join(encabezados[i] for i in e["columnas"])
-    return descripcion
+TIPO = asoc.TipoCarga("POSTULACIONES", CAMPOS, _validar_rut)
 
 
-def _completar(seleccion) -> dict:
-    vacia = _vacia()
-    return {campo: {"columnas": list((seleccion.get(campo) or {}).get("columnas") or []),
-                    "separador": (seleccion.get(campo) or {}).get("separador", vacia[campo]["separador"])}
-            for campo in CAMPOS}
+def _leer(token, usuario) -> dict:
+    return asoc.leer(token, usuario, TIPO)
+
+
+def _guardar(token, datos):
+    asoc.guardar(token, {"tipo": TIPO.clave, **datos})
+
+
+# ── Subida y asociación de columnas ─────────────────────────────────
+
+def analizar_archivo(contenido: bytes, nombre_archivo: str, usuario, con_encabezados: bool = True) -> str:
+    """Lee el archivo y deja la carga pendiente de asociar sus columnas. Devuelve su token."""
+    _exigir_permiso(usuario)
+    return asoc.subir(TIPO, contenido, nombre_archivo, usuario, con_encabezados)
+
+
+def sugerir(encabezados) -> dict:
+    return asoc.sugerir(TIPO, encabezados)
+
+
+def combinar(valores, columnas, separador) -> str:
+    return asoc.combinar(valores, columnas, separador)
+
+
+def asociacion(token, usuario, seleccion=None, perfil_id=None) -> dict:
+    _exigir_permiso(usuario)
+    return asoc.pantalla(TIPO, token, usuario, seleccion, perfil_id)
+
+
+def leer_seleccion(formulario, cantidad_columnas=None) -> dict:
+    return asoc.leer_seleccion(TIPO, formulario, cantidad_columnas)
 
 
 def asociar(token, seleccion: dict, usuario, guardar_como=None, perfil_id=None):
-    """Guarda la asociación elegida: la carga pendiente se reescribe solo con las columnas asociadas
-    (RNF-02). Con `guardar_como`, además la guarda como perfil con ese nombre (si ya existe, la
-    reemplaza); `perfil_id` es el perfil del que se partió, que queda como recién usado.
-    Lanza AsociacionInvalidaError con los errores por campo (y `nombre_perfil`)."""
+    """Guarda la asociación elegida (la carga pendiente queda solo con las columnas asociadas) y,
+    con `guardar_como`, la guarda como perfil."""
     _exigir_permiso(usuario)
-    pendiente = _pendiente_de_asociar(token, usuario)
-    encabezados = pendiente["encabezados"]
-    seleccion = _completar(seleccion)
-    if any(not (0 <= i < len(encabezados)) for e in seleccion.values() for i in e["columnas"]) \
-            or any(e["separador"] not in SEPARADORES for e in seleccion.values()):
-        raise wf.ReglaVioladaError("Columna o separador inexistente", 400)
-    errores = _validar_seleccion(seleccion, encabezados, pendiente["crudas"])
-    if guardar_como is not None:
-        try:
-            guardar_como = perfiles_carga.validar_nombre(guardar_como)
-        except ValueError as error:
-            errores["nombre_perfil"] = str(error)
-    if errores:
-        raise AsociacionInvalidaError(errores)
-    nombre_perfil = None
-    with db.atomic():
-        if guardar_como is not None:
-            nombre_perfil = perfiles_carga.guardar("POSTULACIONES", guardar_como,
-                                                   perfiles_carga.a_nombres(seleccion, encabezados), usuario).nombre
-        elif perfil_id:
-            perfil = m.PerfilCarga.get_or_none(m.PerfilCarga.id == perfil_id)
-            if perfil is not None and perfiles_carga.a_seleccion(perfil.asociacion, encabezados,
-                                                                 _separadores()) == seleccion:
-                perfiles_carga.marcar_usado(perfil.id)  # se usó tal cual
-                nombre_perfil = perfil.nombre
-        _guardar(token, {"usuario_id": usuario.id, "archivo": pendiente["archivo"], "creado": pendiente["creado"],
-                         "filas": _traducir(pendiente["crudas"], seleccion),
-                         "asociacion": _describir(seleccion, encabezados), "perfil": nombre_perfil})
+    asoc.asociar(TIPO, token, seleccion, usuario, guardar_como, perfil_id)
 
 
-def _texto(valor) -> str:
-    return " ".join(str(valor or "").split())
+_texto = asoc.texto
 
 
 def _decimal(valor):
@@ -686,14 +448,9 @@ def importar_contenido(contenido: bytes, nombre_archivo: str, usuario):
     """Importa un archivo de una vez, sin vista previa ni carga pendiente en disco (datos de demostración).
     Devuelve la CargaMasiva."""
     _exigir_permiso(usuario)
-    encabezados, filas = archivos.leer_crudo(contenido, nombre_archivo)
-    seleccion = sugerir(encabezados)
-    errores = _validar_seleccion(seleccion, encabezados, filas)
-    if errores:
-        raise AsociacionInvalidaError(errores)
+    filas, descripcion = asoc.directa(TIPO, contenido, nombre_archivo)
     with db.atomic():
-        return _importar_filas(_traducir(filas, seleccion), os.path.basename(nombre_archivo)[:255], usuario,
-                               _describir(seleccion, encabezados))[0]
+        return _importar_filas(filas, os.path.basename(nombre_archivo)[:255], usuario, descripcion)[0]
 
 
 def _importar(token, usuario):
