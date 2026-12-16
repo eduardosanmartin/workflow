@@ -46,7 +46,7 @@
       <bpmn:incoming>F_T_Crear_T_Usuarios</bpmn:incoming>
       <bpmn:outgoing>F_T_Usuarios_T_Carga</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:userTask id="T_Carga" name="Cargar postulantes (carga masiva o manual) y catálogo de carreras">
+    <bpmn:userTask id="T_Carga" name="Cargar el archivo DEMRE (o registrar a mano) e importar el catálogo de carreras">
       <bpmn:documentation>No crea expedientes ni envía correos (§5.2).</bpmn:documentation>
       <bpmn:incoming>F_T_Usuarios_T_Carga</bpmn:incoming>
       <bpmn:outgoing>F_T_Carga_T_Activar</bpmn:outgoing>

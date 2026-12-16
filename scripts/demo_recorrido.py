@@ -5,6 +5,10 @@ Arma el proceso "Matrícula 2027 (DEMO)" (código DEMO) con sus fases, el flujo 
 mostrar el historial y los reportes, y otros detenidos justo antes de la acción que se
 muestra en vivo. No envía correos reales.
 
+Ocho casos vienen en un archivo DEMRE sintético (una fila por postulación, con tipo, estado,
+puntaje y lugar), que se carga como en la carga masiva. Los casos 7 (inicio por QR) y 10
+(inicio por staff) llegan con un RUT nuevo: son matrícula especial.
+
 Solo en un ambiente sin procesos activos ni expedientes. Se elimina con:
     flask --app app:create_app datos-demo --eliminar
 
@@ -17,7 +21,7 @@ from datetime import timedelta
 from app import create_app
 from app import models as m
 from app.db import db
-from app.services import bandeja, inicio, registro
+from app.services import bandeja, carga_masiva, inicio
 from app.services import configuracion as cfg
 from app.services import demo
 from app.services.rut import calcular_dv
@@ -37,6 +41,9 @@ POSTULANTES = [
 ]
 
 
+ESPECIALES = (7, 10)  # llegan sin estar en el archivo DEMRE
+
+
 def datos(caso):
     _, nombres, apellidos, cuerpo, carreras = POSTULANTES[caso - 1]
     usuario = nombres.lower().translate(str.maketrans("áéíóúñ", "aeioun"))
@@ -47,6 +54,27 @@ def datos(caso):
         "carrera1": carreras[0], "carrera2": carreras[1] if len(carreras) > 1 else "",
         "carrera3": carreras[2] if len(carreras) > 2 else "",
     }
+
+
+def archivo_demre() -> bytes:
+    """Archivo DEMRE sintético de los casos que no son especiales: la primera preferencia
+    seleccionada (24) y las demás en lista de espera (25). Preferencias nacionales, no correlativas."""
+    filas = [";".join(c.upper() for c in carga_masiva.COLUMNAS)]
+    for caso, *_, carreras in POSTULANTES:
+        if caso in ESPECIALES:
+            continue
+        d = datos(caso)
+        cuerpo, dv = d["rut"].split("-")
+        apellido_1, _, apellido_2 = d["apellidos"].partition(" ")
+        for n, codigo in enumerate(carreras):
+            estado = 24 if n == 0 else 25
+            tipo = "PACE" if caso == 6 else "REGULAR"
+            puntaje = f"{620 + caso * 17.35 - n * 9.4:.2f}".replace(".", ",")
+            lugar = 3 * caso + n if estado == 24 else 60 + 7 * caso + n
+            filas.append(";".join(str(v) for v in (
+                cuerpo, dv, apellido_1, apellido_2, d["nombres"], 2 + 3 * n, codigo, tipo, estado,
+                puntaje, lugar, "", d["celular"].removeprefix("+56"), d["correo_personal"])))
+    return ("\n".join(filas) + "\n").encode("utf-8")
 
 
 def configurar(admin, hoy):
@@ -93,6 +121,10 @@ def configurar(admin, hoy):
 
 def recorridos(f, flujo, u, admin, ahora):
     ini, bec, fin, mnp = u["inicio"], u["becas"], u["finanzas"], u["mnp"]
+    # Los postulantes DEMRE quedan registrados antes de iniciar, como tras la carga del archivo
+    carga = carga_masiva.importar_contenido(archivo_demre(), "demo_recorrido_DEMRE.csv", admin)
+    if carga.con_error:
+        raise SystemExit("El archivo DEMRE de la demostración tiene filas con error.")
     t0 = ahora - timedelta(minutes=150)
 
     def t(minutos):
@@ -155,17 +187,17 @@ def recorridos(f, flujo, u, admin, ahora):
     e = staff(5, 120, ["BEC"])
     atender(e, bec, 132)
 
-    # Caso 10 · Flujo 2 en curso: espera en Finanzas
+    # Caso 10 · Flujo 2 en curso: espera en Finanzas. Matrícula especial, iniciada por staff
     staff(10, 128, ["FIN"])
 
     # Caso 2 · Flujo 1 en curso: espera en Admisión
     staff(2, 138)
 
-    # Caso 7 · Inicio por QR: espera en Recepción con la ruta que propuso (Becas y Finanzas)
+    # Caso 7 · Inicio por QR con un RUT nuevo (matrícula especial): espera en Recepción con la ruta
+    # que propuso (Becas y Finanzas)
     inicio.iniciar_por_qr(datos(7), [f["BEC"], f["FIN"]], ahora=t(142))
 
-    # Caso 3 · Cargado por el Administrador, sin proceso iniciado (se inicia en vivo)
-    registro.registrar(datos(3), admin)
+    # Caso 3 · Vino en el archivo DEMRE y aún no inicia su proceso (se inicia en vivo)
 
 
 def _exigir_carreras():
@@ -199,7 +231,8 @@ def main():
     print("\nPostulantes:")
     for caso, nombres, apellidos, *_ in POSTULANTES:
         d = datos(caso)
-        print(f"  Caso {caso:2d}  {d['rut']:12s} {nombres} {apellidos}")
+        tipo = "ESPECIAL" if caso in ESPECIALES else "DEMRE"
+        print(f"  Caso {caso:2d}  {d['rut']:12s} {tipo:9s} {nombres} {apellidos}")
 
 
 if __name__ == "__main__":

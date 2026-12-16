@@ -76,11 +76,11 @@
       <bpmn:outgoing>F_G_Registrado_T_Enmascarar</bpmn:outgoing>
       <bpmn:outgoing>F_G_Registrado_T_Completo</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:serviceTask id="T_Enmascarar" name="Mostrar sus datos enmascarados y pedir solo los pendientes">
+    <bpmn:serviceTask id="T_Enmascarar" name="Mostrar sus datos enmascarados, pedir los pendientes y ofrecer corregirlos">
       <bpmn:incoming>F_G_Registrado_T_Enmascarar</bpmn:incoming>
       <bpmn:outgoing>F_T_Enmascarar_M_Datos</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:serviceTask id="T_Completo" name="Mostrar el formulario completo">
+    <bpmn:serviceTask id="T_Completo" name="Mostrar el formulario completo (matrícula especial)">
       <bpmn:incoming>F_G_Registrado_T_Completo</bpmn:incoming>
       <bpmn:outgoing>F_T_Completo_M_Datos</bpmn:outgoing>
     </bpmn:serviceTask>
@@ -89,7 +89,7 @@
       <bpmn:incoming>F_T_Completo_M_Datos</bpmn:incoming>
       <bpmn:outgoing>F_M_Datos_T_Completar</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:userTask id="T_Completar" name="Completa los datos pendientes (y sus dudas, si se preguntan)">
+    <bpmn:userTask id="T_Completar" name="Completa o corrige sus datos (y sus dudas, si se preguntan)">
       <bpmn:incoming>F_M_Datos_T_Completar</bpmn:incoming>
       <bpmn:outgoing>F_T_Completar_T_Crear</bpmn:outgoing>
     </bpmn:userTask>

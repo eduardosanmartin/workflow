@@ -62,7 +62,10 @@ aplicación y Caddy. Al terminar, `https://<dominio>/salud` debe responder `{"es
 ### Catálogo de carreras
 
 El catálogo se carga desde la aplicación: **Carreras → Importar catálogo**, con un archivo
-`.csv` o `.xlsx` con las columnas `codigo_carrera` y `nombre_carrera`. No use
+`.csv` o `.xlsx` con el código y el nombre de cada carrera. Después de subirlo se asocian sus
+columnas con el código y el nombre (con `codigo_carrera` y `nombre_carrera` se asocian solas). El
+archivo DEMRE de carreras viene sin encabezados: marque *«La primera fila no tiene encabezados»*
+y asocie Columna A → Código y Columna B → Nombre. No use
 `seed_carreras.py` en producción: carga un catálogo ficticio de referencia.
 
 ## 3. Actualizar a una nueva versión

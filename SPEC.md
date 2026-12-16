@@ -799,8 +799,8 @@ Se reutiliza el stack y las convenciones del proyecto `firmaDocs`. Como su repos
 |---|---|---|
 | `auth` | `/login`, `/logout`, `/cambiar-password` | Inicio y cierre de sesión, cambio de contraseña (RF-22) |
 | `principal` | `/`, `/salud` | Panel de inicio con los avisos de eliminación (RF-26) y salud del servicio (pública) |
-| `admin` | `/admin/` | Procesos, fases, responsables, flujos alternativos, usuarios, catálogo de carreras y póster del QR |
-| `postulantes` | `/postulantes/` | Carga manual, edición, activación y desactivación, y carga masiva con plantilla, vista previa, resultado y errores |
+| `admin` | `/admin/` | Procesos, fases, responsables, flujos alternativos, usuarios, catálogo de carreras (con su importación, asociación de columnas y perfiles) y póster del QR |
+| `postulantes` | `/postulantes/` | Carga manual, edición, activación y desactivación, y carga masiva con plantilla, asociación de columnas, perfiles, vista previa, resultado y errores |
 | `iniciar` | `/iniciar/` | Inicio de proceso por staff (RF-09) |
 | `bandeja` | `/bandeja/` | Bandeja por fase, módulo, llamados, atender, finalizar y derivar, y abandono (RF-17, RF-30) |
 | `ficha` | `/ficha/` | Búsqueda por RUT, ficha, reactivación, corrección de ruta, reapertura y reenvío del enlace (RF-15, RF-27, RF-28) |
@@ -933,14 +933,14 @@ auditoria (id, fecha_hora, usuario_id NULL, rol[ADMIN|GESTOR|USUARIO_FASE] NULL,
 
 ### 9.2 Carga de datos (no inicia procesos)
 
-1. **Masiva:** el Administrador o el Gestor descarga la plantilla, la completa, la sube, revisa la vista previa, elige la política para los existentes y confirma.
-2. **Manual:** un usuario con permiso registra a un postulante desde el formulario.
+1. **Masiva (archivo DEMRE):** el Administrador o el Gestor sube el archivo de postulaciones, asocia sus columnas con los campos del sistema (o se aplica un perfil guardado), revisa la vista previa y confirma. Los postulantes quedan como **DEMRE**; los ya registrados se sobrescriben con los datos del archivo (RF-08).
+2. **Manual:** un usuario con permiso registra a un postulante desde el formulario. Queda como matrícula **ESPECIAL** (RF-07).
 3. En ambos casos, el postulante queda registrado **sin expediente**, a la espera de iniciar su proceso.
 
 ### 9.3 Inicio de proceso por staff (postulante sin teléfono)
 
 1. Un staff lleva al postulante a Recepción, donde un responsable ingresa su RUT.
-2. Si el RUT existe, ve sus datos completos, completa los pendientes y corrige lo que haya cambiado. Si no existe, ingresa todos los datos.
+2. Si el RUT existe, ve sus datos completos, completa los pendientes y corrige lo que haya cambiado (las carreras de un postulante DEMRE son de solo lectura). Si no existe, ingresa todos los datos y el postulante queda como matrícula ESPECIAL.
 3. Con `preguntar_dudas = no`, la ruta queda directa a Admisión, donde se revisan las dudas. Con `preguntar_dudas = sí`, le pregunta si tiene dudas y define la ruta: directa a Admisión, o con las fases de consulta que correspondan.
 4. Al confirmar, se crea el expediente y se le entrega el número de atención, indicando la fase desde la que será llamado.
 5. El postulante recibe el correo con el resumen y su enlace de seguimiento.
@@ -948,7 +948,7 @@ auditoria (id, fecha_hora, usuario_id NULL, rol[ADMIN|GESTOR|USUARIO_FASE] NULL,
 ### 9.4 Inicio de proceso por QR (vía habitual)
 
 1. El postulante escanea el QR e ingresa su RUT.
-2. Si el RUT existe, ve sus datos (enmascarados, si así está configurado) y completa solo los pendientes. Si no existe, completa todo el formulario.
+2. Si el RUT existe, ve sus datos (enmascarados, si así está configurado) y sus carreras, completa los pendientes y puede corregir sus nombres, apellidos, teléfonos y correo; sus carreras no cambian. Si no existe, completa todo el formulario como matrícula ESPECIAL, con hasta tres carreras.
 3. Al enviar, se crea el expediente, el postulante es redirigido a su enlace de seguimiento con su número de atención y recibe el mismo enlace por correo. Su móvil le indica *"Serás llamado desde: Admisión"*.
 4. Queda en espera directo en Admisión. Su atención de Recepción queda completada al instante, sin responsable.
 5. Con `preguntar_dudas = sí`, el formulario además pregunta si tiene dudas y sobre qué temas; el postulante queda en espera en Recepción (*"Serás llamado desde: Recepción"*), con una ruta propuesta que Recepción confirma o ajusta.
@@ -968,7 +968,7 @@ auditoria (id, fecha_hora, usuario_id NULL, rol[ADMIN|GESTOR|USUARIO_FASE] NULL,
 
 Los diagramas están en formato [Mermaid](https://mermaid.js.org). Se ven directamente en GitHub, GitLab y VS Code (con la extensión *Markdown Preview Mermaid Support*), o pegándolos en [mermaid.live](https://mermaid.live). En `docs/diagramas/` está el fuente (`.mmd`) y la imagen (`.png`) de cada uno: `flujos`, `configuracion-inicio`, `recorrido`, `estados-atencion` y `estados-proceso`.
 
-Además, `docs/diagramas/bpmn/` tiene seis diagramas **BPMN 2.0** descriptivos de la operación (recorrido general, inicio por QR, inicio por staff, atención en una fase, flujo alternativo y ciclo del proceso), editables en Camunda Modeler, con su imagen `.png` y su versión en PDF con la narración de cada proceso (`pdf/`). Están actualizados a la v0.11 (Recepción y Admisión, inicio por QR o por staff sin teléfono, llamado al módulo en la atención de cada fase). `generar/` regenera sus imágenes y PDF desde los `.bpmn` y las narraciones.
+Además, `docs/diagramas/bpmn/` tiene seis diagramas **BPMN 2.0** descriptivos de la operación (recorrido general, inicio por QR, inicio por staff, atención en una fase, flujo alternativo y ciclo del proceso), editables en Camunda Modeler, con su imagen `.png` y su versión en PDF con la narración de cada proceso (`pdf/`). Están actualizados a la v0.14 (Recepción y Admisión, inicio por QR o por staff sin teléfono, llamado al módulo en la atención de cada fase, corrección de datos por QR, matrícula especial y carga del archivo DEMRE con asociación de columnas). `generar/` regenera sus imágenes y PDF desde los `.bpmn` y las narraciones.
 
 #### 9.6.1 Flujos del proceso
 
@@ -1015,7 +1015,7 @@ flowchart TB
 flowchart TD
     %% ── 1. Configuración ──
     subgraph CONF["1 · Configuración — Administrador"]
-        A1["Cargar catálogo de carreras"] --> A2["Crear proceso en BORRADOR<br/>(el sistema crea Recepción y Admisión)"]
+        A1["Importar catálogo de carreras<br/>(asociación de columnas)"] --> A2["Crear proceso en BORRADOR<br/>(el sistema crea Recepción y Admisión)"]
         A2 --> A3["Definir fases de consulta<br/>(ej.: Becas, Beneficios, Finanzas)<br/>y si se ofrecen en el QR"]
         A3 --> A3b["Definir flujos alternativos<br/>(secuencia fija; la última fase<br/>es la fase final manual)"]
         A3b --> A4["Asignar responsables<br/>a cada fase"]
@@ -1026,8 +1026,8 @@ flowchart TD
 
     %% ── 2. Carga de datos ──
     subgraph CARGA["2 · Carga de datos — NO inicia el proceso"]
-        B1["Carga masiva CSV/Excel<br/>Admin · Gestor"] --> B3[("Postulante registrado<br/>SIN expediente")]
-        B2["Carga manual<br/>Admin · Gestor ·<br/>Usuario de fase con permiso"] --> B3
+        B1["Carga DEMRE CSV/Excel<br/>asociar columnas → vista previa<br/>Admin · Gestor<br/>(postulantes DEMRE)"] --> B3[("Postulante registrado<br/>SIN expediente")]
+        B2["Carga manual<br/>Admin · Gestor ·<br/>Usuario de fase con permiso<br/>(matrícula ESPECIAL)"] --> B3
     end
 
     A6 --> P0
@@ -1044,17 +1044,17 @@ flowchart TD
         Q1 --> Q2{"¿Ya tiene<br/>expediente?"}
         Q2 -- Sí --> Q3["Reenvía el enlace a su<br/>correo registrado<br/>(no se muestra en pantalla)"]
         Q2 -- No --> Q4{"¿RUT existe?"}
-        Q4 -- Sí --> Q5["Muestra datos enmascarados<br/>(configurable) y completa<br/>solo los pendientes"]
-        Q4 -- No --> Q6["Completa el<br/>formulario completo"]
-        Q5 --> Q7["Marca sus dudas<br/>= ruta propuesta"]
+        Q4 -- Sí --> Q5["Muestra datos enmascarados<br/>(configurable); completa pendientes<br/>y puede corregir nombres, apellidos,<br/>teléfonos y correo (no carreras)"]
+        Q4 -- No --> Q6["Completa el formulario<br/>(matrícula ESPECIAL,<br/>hasta 3 carreras)"]
+        Q5 --> Q7["Marca sus dudas = ruta propuesta<br/>(solo si el proceso las pregunta)"]
         Q6 --> Q7
 
         C0 -- "Staff" --> S1["Responsable de Recepción<br/>ingresa el RUT"]
         S1 --> S2{"¿Ya tiene<br/>expediente?"}
         S2 -- Sí --> S3["Muestra el expediente<br/>y permite reenviar el enlace"]
         S2 -- No --> S4{"¿RUT existe?"}
-        S4 -- Sí --> S5["Muestra datos completos;<br/>completa pendientes y<br/>corrige (excepto RUT)"]
-        S4 -- No --> S6["Ingresa todos<br/>los datos"]
+        S4 -- Sí --> S5["Muestra datos completos;<br/>completa pendientes y corrige<br/>(excepto RUT y carreras DEMRE)"]
+        S4 -- No --> S6["Ingresa todos los datos<br/>(matrícula ESPECIAL)"]
         S5 --> S7["¿Tiene dudas? Define la ruta:<br/>directa, con consultas<br/>o flujo alternativo"]
         S6 --> S7
 
@@ -1230,10 +1230,10 @@ stateDiagram-v2
 2. **Iniciar proceso** (staff): ingreso de RUT, datos con campos pendientes editables, pregunta *"¿Tiene dudas?"* con selección de fases de consulta, y confirmación con número de atención y fase de destino
 3. Búsqueda por RUT / ficha del postulante con su expediente, historial de correos y botón "Reenviar enlace", y desde ella: **reactivar** tras "Abandonó", **corregir la ruta** y **reabrir** la última atención (cada una con su pantalla de confirmación y motivo), y activar o desactivar al postulante
 4. **Carga manual** de postulante
-5. **Carga masiva**: descarga de plantilla, subida, vista previa y resumen (Administrador y Gestor)
+5. **Carga masiva**: descarga de plantilla, subida, **asociación de columnas** (con ejemplos, combinación y perfiles), vista previa y resumen; y la lista de **perfiles de asociación** (Administrador y Gestor)
 6. Edición de postulante (Administrador y Gestor)
 6b. Panel de inicio, con los avisos de eliminación de datos (RF-26), y páginas de error 403 y 404
-7. Bandeja de trabajo por fase: campo *"Mi módulo"*; en espera (con tiempo de espera y estado del llamado), en atención y próximos; filtros por fecha y carrera; botones *"Llamar"*, *"Volver a llamar"*, *"Cancelar llamado"*, *"Atender"*, *"Finalizar y derivar"* y *"Abandonó"* (con confirmación)
+7. Bandeja de trabajo por fase: campo *"Mi módulo"*; en espera (con tiempo de espera y estado del llamado), en atención y próximos, con la columna *"Tipo"* (DEM o ESP) y la ventana *"Postulaciones"*; filtros por fecha y carrera; botones *"Llamar"*, *"Volver a llamar"*, *"Cancelar llamado"*, *"Atender"*, *"Finalizar y derivar"* y *"Abandonó"* (con confirmación)
 7b. **Finalizar y derivar**: resultado de la atención (completado o con observaciones) y ruta propuesta editable (agregar, quitar o reordenar fases de consulta), y la opción *"Derivar a flujo alternativo"* (flujo y fase de entrada). En un flujo alternativo, la fase siguiente es fija; en su fase final, *"Cerrar matrícula manualmente"* con su detalle obligatorio, y en cualquiera de sus fases, *"Devolver al flujo principal"*
 8. Configuración de procesos y fases (Administrador). Indica si el proceso está iniciado y la estructura bloqueada, e incluye la opción de enmascarar datos del QR y la opción `mostrar_en_qr` de las fases de consulta. El cierre del proceso tiene una pantalla de confirmación con la cantidad de expedientes que quedarán como "Proceso pendiente"
 8b. **Flujos alternativos** (Administrador): nombre, descripción y secuencia de fases, con la fase final manual al final
@@ -1241,8 +1241,8 @@ stateDiagram-v2
 10. Gestión de usuarios y permiso de carga manual (Administrador), con la contraseña temporal que se muestra una sola vez al crear o restablecer
 11. Reportería (Gestor y Administrador): índice de los 12 reportes, filtros, aviso de eliminación de datos y exportación a CSV y Excel
 12. Auditoría (Administrador completa; Gestor solo lectura y filtrada), con detalle de cambios y exportación a CSV y Excel
-13. Catálogo de carreras (Administrador), con importación desde CSV o Excel
-14. **Formulario QR** público (móvil), con modo enmascarado, y sus pantallas de "proceso no abierto" y "enlace enviado"
+13. Catálogo de carreras (Administrador), con importación desde CSV o Excel por la misma asociación de columnas, y sus perfiles
+14. **Formulario QR** público (móvil), con modo enmascarado y corrección de datos personales, y sus pantallas de "proceso no abierto" y "enlace enviado"
 15. Vista de seguimiento del postulante (pública con token, móvil): fases completadas, fase actual con instrucción *"Dirígete a…"* (y el módulo, si lo llamaron) y fase siguiente
 16. Plantillas de correo de inicio y de matrícula completada (HTML y texto), y póster imprimible del QR "Inicia aquí" (Administrador)
 17. **Pantalla de llamados del hall** (pública, televisor): llamado vigente en grande, otros llamados, números en atención con fase y módulo, reloj, y activación de sonido y voz (RF-30)
@@ -1266,7 +1266,7 @@ stateDiagram-v2
 - [ ] Un expediente solo se crea por inicio de staff o por QR, y queda registrada la vía.
 
 **Inicio de proceso**
-- [ ] En el inicio por QR, los campos con datos existentes son de solo lectura. En el inicio por staff se pueden corregir, excepto el RUT. En ambas vías, los campos obligatorios vacíos deben completarse para continuar.
+- [ ] En el inicio por QR, los datos registrados no se muestran en los campos de corrección y las carreras registradas son de solo lectura; los datos personales solo cambian si el postulante escribe uno nuevo (RF-10). En el inicio por staff se pueden corregir, excepto el RUT y las carreras de un DEMRE. En ambas vías, los campos obligatorios vacíos deben completarse para continuar.
 - [ ] Sin un proceso ACTIVO, ninguna vía permite iniciar un recorrido: el QR no muestra el formulario, la pantalla de inicio por staff no lo muestra, y un envío directo a la API es rechazado.
 - [ ] Con `enmascarar_datos_qr = sí`, el formulario QR muestra los datos existentes enmascarados según el formato de RF-10, y la respuesta HTTP no contiene los datos completos.
 - [ ] Con `enmascarar_datos_qr = no`, el formulario QR muestra los datos completos.
@@ -1355,6 +1355,7 @@ stateDiagram-v2
 - [ ] Un campo armado con varias columnas las une en orden con el separador elegido, omitiendo las vacías; un RUT de una sola columna sin DV se rechaza al asociar.
 - [ ] Un perfil guardado se aplica solo a un archivo que trae todas sus columnas, aunque estén en otro orden; no guarda datos del archivo y crearlo, reemplazarlo o eliminarlo queda auditado.
 - [ ] Al confirmar la asociación, la carga pendiente conserva solo las columnas asociadas.
+- [ ] La importación del catálogo de carreras usa la misma asociación de columnas: acepta un archivo sin encabezados y tiene perfiles propios, que no se mezclan con los de postulaciones (RF-25).
 - [ ] Un CSV separado por `;` y uno separado por `,` se importan igual.
 - [ ] Un RUT con `K` y un RUT con ceros a la izquierda en Excel se leen correctamente.
 - [ ] Una carga masiva con filas inválidas importa las filas válidas e informa cada error con su número de fila y motivo.

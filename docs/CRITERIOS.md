@@ -9,6 +9,8 @@ Revisión del 30-11-2026 (SPEC v0.10): se agregan los 6 criterios de las pregunt
 
 Revisión del 10-12-2026 (SPEC v0.12): se agregan 2 criterios del inicio por QR directo a Admisión cuando el proceso no pregunta por dudas. **102 de 102 criterios con prueba asociada.**
 
+Revisión del 15-12-2026 (SPEC v0.13 y v0.14): se agregan los criterios de las postulaciones DEMRE y la matrícula especial (5), de la asociación de columnas y sus perfiles (5) y de la importación del catálogo con asociación (1). Se quitan los 3 de la plantilla fija (alias de columnas, columna obligatoria faltante y política «No modificar»), que ya no existen, y se reemplazan las pruebas renombradas. **110 de 110 criterios con prueba asociada.**
+
 ## Permisos
 
 | Criterio | Prueba |
@@ -27,14 +29,14 @@ Revisión del 10-12-2026 (SPEC v0.12): se agregan 2 criterios del inicio por QR 
 
 | Criterio | Prueba |
 |---|---|
-| Carga manual y masiva no crean expedientes ni envían correos | `test_carga_masiva::test_importar_nuevos_sin_iniciar_proceso`, `test_criterios::test_la_carga_manual_no_crea_expedientes_ni_envia_correos` |
+| Carga manual y masiva no crean expedientes ni envían correos | `test_carga_masiva::test_importar_nuevos_demre_sin_iniciar_proceso`, `test_criterios::test_la_carga_manual_no_crea_expedientes_ni_envia_correos` |
 | El expediente solo nace por staff o QR, con la vía registrada | `test_inicio::test_numero_de_atencion_correlativo_entre_vias`, `test_ficha::test_inicio_por_qr_en_el_historial` |
 
 ## Inicio de proceso
 
 | Criterio | Prueba |
 |---|---|
-| QR: datos existentes de solo lectura; staff: corregibles salvo RUT; obligatorios vacíos exigidos | `test_inicio::test_qr_solo_completa_pendientes_y_no_cambia_datos_registrados`, `test_inicio::test_qr_exige_los_pendientes_obligatorios`, `test_inicio_pantallas::test_rut_existente_muestra_datos_completos_y_pendientes` |
+| QR: campos de corrección vacíos y carreras de solo lectura; staff: corregibles salvo RUT y carreras DEMRE; obligatorios vacíos exigidos | `test_inicio::test_qr_completa_pendientes_corrige_datos_personales_y_no_cambia_carreras`, `test_modalidades::test_qr_demre_muestra_sus_carreras_y_ofrece_corregir_datos`, `test_modalidades::test_pantalla_staff_demre_muestra_carreras_de_solo_lectura`, `test_inicio::test_qr_exige_los_pendientes_obligatorios`, `test_inicio_pantallas::test_rut_existente_muestra_datos_completos_y_pendientes` |
 | Sin proceso ACTIVO ninguna vía inicia (pantallas y API) | `test_inicio::test_sin_proceso_activo_ninguna_via_inicia`, `test_inicio_pantallas::test_sin_proceso_activo_no_muestra_el_formulario_ni_permite_iniciar`, `test_inicio_pantallas::test_qr_sin_proceso_activo` |
 | Enmascarado: el HTML no contiene los datos completos | `test_inicio_pantallas::test_qr_enmascarado_no_envia_los_datos_completos` |
 | Sin enmascarar: datos completos | `test_inicio_pantallas::test_qr_sin_enmascarar_muestra_datos_completos` |
@@ -129,14 +131,22 @@ Revisión del 10-12-2026 (SPEC v0.12): se agregan 2 criterios del inicio por QR 
 |---|---|
 | RUT con DV inválido rechazado en todas las vías | `test_inicio::test_rut_invalido_es_rechazado`, `test_inicio_pantallas::test_rut_invalido`, `test_registro::test_registro_valida_y_rechaza_rut_existente`, `test_postulantes_pantallas::test_carga_masiva_de_punta_a_punta` |
 | Sin correo o sin Carrera 1 no se registra por ninguna vía | `test_inicio::test_staff_datos_invalidos_no_crean_nada`, `test_registro::test_registro_valida_y_rechaza_rut_existente`, `test_criterios::test_sin_correo_o_sin_carrera_1_no_se_registra_por_ninguna_via` |
-| Carrera inexistente o inactiva rechazada en la carga masiva, con fila | `test_carga_masiva::test_vista_previa_en_tres_grupos`, `test_carga_masiva::test_carrera_inactiva_se_rechaza` |
+| Carrera inexistente o inactiva rechazada en la carga masiva, con fila | `test_carga_masiva::test_errores_por_fila`, `test_carga_masiva::test_carrera_inactiva_se_rechaza` |
 | Carrera inactiva fuera de las listas, pero visible en quien la tiene | `test_inicio::test_carrera_inactiva_se_rechaza_para_nuevos_pero_se_conserva_en_existentes`, `test_registro::test_editar_conserva_una_carrera_inactiva` |
-| Alias `telefonos_postulante` | `test_carga_masiva::test_columnas_opcionales_y_alias`, `test_registro::test_csv_con_coma_y_alias` |
-| Sin columna obligatoria se rechaza todo, indicando cuál | `test_carga_masiva::test_columna_obligatoria_faltante_rechaza_el_archivo` |
+| Archivo DEMRE: un postulante DEMRE por RUT, con sus postulaciones en orden; columnas no conservadas descartadas | `test_carga_masiva::test_agrupa_por_rut_y_ordena_por_preferencia`, `test_carga_masiva::test_las_columnas_que_no_se_conservan_se_descartan_al_leer`, `test_postulaciones::test_demre_trae_los_datos_del_archivo_en_orden_de_preferencia` |
+| Un error en una fila deja fuera a toda la persona | `test_carga_masiva::test_un_error_deja_fuera_a_toda_la_persona`, `test_carga_masiva::test_filas_inconsistentes_de_una_persona` |
+| La carga sobrescribe y reemplaza postulaciones; recargar el mismo archivo no cambia nada | `test_carga_masiva::test_existente_se_sobrescribe_y_pasa_a_demre`, `test_carga_masiva::test_una_carga_nueva_reemplaza_las_postulaciones`, `test_carga_masiva::test_recargar_el_mismo_archivo_no_cambia_nada` |
+| Nadie cambia las carreras de un DEMRE; un RUT nuevo por QR, staff o carga manual queda ESPECIAL | `test_modalidades::test_qr_demre_corrige_datos_al_instante_y_no_toca_sus_carreras`, `test_modalidades::test_staff_corrige_datos_de_un_demre_pero_no_sus_carreras`, `test_modalidades::test_editar_demre_no_cambia_carreras`, `test_modalidades::test_las_carreras_de_un_demre_no_se_guardan_ni_por_error`, `test_modalidades::test_qr_rut_nuevo_es_matricula_especial_con_hasta_tres_carreras`, `test_modalidades::test_carga_manual_siempre_es_especial` |
+| QR: un registrado (DEMRE o ESPECIAL) corrige sus datos personales; lo vacío se mantiene, las carreras no cambian y queda auditado | `test_inicio::test_qr_completa_pendientes_corrige_datos_personales_y_no_cambia_carreras`, `test_modalidades::test_qr_demre_corrige_datos_al_instante_y_no_toca_sus_carreras`, `test_modalidades::test_qr_especial_existente_corrige_sus_datos_pero_no_sus_carreras`, `test_modalidades::test_qr_demre_sin_cambios_no_audita_edicion` |
+| Otros nombres de columna, otro orden o sin encabezados se asocian; con DEMRE la sugerencia asocia todo | `test_carga_masiva::test_columnas_con_otros_nombres_y_en_otro_orden`, `test_carga_masiva::test_archivo_sin_encabezados_se_asocia_por_letra`, `test_carga_masiva::test_sugerencia_demre_combina_rut_y_apellidos`, `test_carga_masiva::test_sugerencia_por_nombre_sin_mayusculas_tildes_ni_espacios` |
+| Sin columna para un obligatorio, o con una columna repetida, no hay vista previa | `test_carga_masiva::test_campo_obligatorio_sin_columna_no_deja_continuar`, `test_carga_masiva::test_una_columna_no_puede_usarse_dos_veces`, `test_carga_masiva::test_importar_sin_asociar_no_se_puede`, `test_postulantes_pantallas::test_asociacion_incompleta_vuelve_con_errores` |
+| Combinar columnas en orden, con separador y sin las vacías; RUT de una columna sin DV rechazado | `test_carga_masiva::test_combinar_columnas_con_separador_y_omitiendo_vacias`, `test_carga_masiva::test_rut_sin_digito_verificador_se_rechaza_al_asociar` |
+| Perfil: se aplica solo si el archivo trae sus columnas (en cualquier orden), sin datos del archivo, y queda auditado | `test_perfiles_carga::test_guardar_perfil_al_asociar_y_aplicarlo_solo_en_la_siguiente_carga`, `test_perfiles_carga::test_un_perfil_no_se_ofrece_si_al_archivo_le_falta_una_columna`, `test_perfiles_carga::test_guardar_con_un_nombre_existente_lo_reemplaza`, `test_perfiles_carga::test_eliminar_perfil` |
+| Al asociar, la carga pendiente conserva solo las columnas asociadas | `test_carga_masiva::test_mientras_se_asocia_se_guarda_todo_y_al_asociar_solo_lo_elegido` |
+| Catálogo de carreras: misma asociación, sin encabezados y con perfiles propios | `test_catalogo_asociacion::test_excel_sin_encabezados_como_el_archivo_demre_de_carreras`, `test_catalogo_asociacion::test_los_perfiles_de_carreras_y_postulaciones_no_se_mezclan`, `test_catalogo_asociacion::test_pantallas_de_carreras_con_perfil` |
 | CSV con `;` y con `,` | `test_registro::test_csv_con_punto_y_coma_bom_y_encabezados_libres`, `test_registro::test_csv_con_coma_y_alias` |
-| RUT con K y con ceros a la izquierda en Excel | `test_criterios::test_rut_con_k_y_con_ceros_a_la_izquierda_en_excel`, `test_registro::test_excel_lee_todo_como_texto` |
-| Filas inválidas: se importan las válidas y se informa cada error | `test_carga_masiva::test_filas_con_error_no_impiden_importar` |
-| "No modificar" no altera existentes | `test_carga_masiva::test_politica_no_modificar` |
+| RUT con K y con ceros a la izquierda en Excel | `test_criterios::test_rut_con_k_y_con_ceros_a_la_izquierda_en_excel`, `test_registro::test_excel_lee_todo_como_texto`, `test_carga_masiva::test_excel_con_numeros_y_k` |
+| Filas inválidas: se importan las válidas y se informa cada error | `test_carga_masiva::test_filas_con_error_no_impiden_importar`, `test_carga_masiva::test_errores_por_fila` |
 
 ## Correo y seguimiento
 
