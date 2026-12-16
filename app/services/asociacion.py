@@ -42,11 +42,12 @@ class Opcional(tuple):
 class Campo:
     """Campo del sistema. `alternativas`: formas de armarlo con columnas del archivo, en orden de
     preferencia; cada una es una lista de partes y cada parte, los nombres de columna que la
-    reconocen (normalizados; el primero es el nombre principal, que se busca antes que los demás)."""
+    reconocen (normalizados; el primero es el nombre principal, que se busca antes que los demás).
+    `ejemplo`: cómo debe verse el dato ya asociado (ficticio)."""
 
-    def __init__(self, etiqueta, ayuda, obligatorio, separador, *alternativas):
+    def __init__(self, etiqueta, ayuda, obligatorio, separador, *alternativas, ejemplo=""):
         self.etiqueta, self.ayuda, self.obligatorio, self.separador = etiqueta, ayuda, obligatorio, separador
-        self.alternativas = alternativas
+        self.alternativas, self.ejemplo = alternativas, ejemplo
 
 
 class TipoCarga:
@@ -210,7 +211,8 @@ def pantalla(tipo, token, usuario, seleccion=None, perfil_id=None) -> dict:
         eleccion = seleccion.get(campo) or {"columnas": [], "separador": c.separador}
         resultado = [combinar(v, eleccion["columnas"], eleccion["separador"]) for v in muestra] \
             if eleccion["columnas"] else []
-        campos.append({"clave": campo, "etiqueta": c.etiqueta, "ayuda": c.ayuda, "obligatorio": c.obligatorio,
+        campos.append({"clave": campo, "etiqueta": c.etiqueta, "ayuda": c.ayuda, "ejemplo": c.ejemplo,
+                       "obligatorio": c.obligatorio,
                        "columnas": eleccion["columnas"], "separador": eleccion["separador"],
                        "resultado": [r for r in resultado if r]})
     usadas = {i for c in campos for i in c["columnas"]}
